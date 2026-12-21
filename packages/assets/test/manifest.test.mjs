@@ -45,14 +45,14 @@ test('manifest is complete and has unique, versioned asset paths',()=>{
     assert.match(asset.id,/^AP-[A-Z0-9-]+$/);
     assert.ok(!ids.has(asset.id)); ids.add(asset.id);
     assert.ok(!paths.has(asset.path)); paths.add(asset.path);
-    assert.match(asset.path,/^(images|models)\/[a-z0-9-]+-v[1-9][0-9]*\.(webp|glb)$/);
+    assert.match(asset.path,/^(images|models|icons)\/[a-z0-9-]+-v[1-9][0-9]*\.(webp|glb|svg)$/);
     assert.ok(asset.path.includes('-v'+asset.version+'.'));
     assert.ok(asset.alt.length>12 && asset.provenance && asset.use.length);
     assert.ok(existsSync(path.join(root,asset.source.split('#')[0])));
     assert.ok(['candidate','approved','retired'].includes(asset.reviewState));
     if(asset.reviewState==='approved') assert.equal(asset.rightsReview,'approved');
   }
-  const disk=['images','models'].flatMap(dir=>readdirSync(path.join(root,dir)).filter(name=>/\.(webp|glb)$/.test(name)).map(name=>dir+'/'+name));
+  const disk=['images','models','icons'].flatMap(dir=>readdirSync(path.join(root,dir)).filter(name=>/\.(webp|glb|svg)$/.test(name)).map(name=>dir+'/'+name));
   assert.deepEqual([...paths].sort(),disk.sort());
 });
 
@@ -63,6 +63,12 @@ for(const asset of manifest.assets) test(asset.id+' integrity, budget and format
   assert.equal(createHash('sha256').update(bytes).digest('hex'),asset.sha256);
   if(asset.mediaType==='image/webp') {
     assert.deepEqual(webpSize(bytes),[asset.width,asset.height]);
+  } else if(asset.mediaType==='image/svg+xml') {
+    const svg=bytes.toString('utf8');
+    assert.match(svg,/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 24 24"/);
+    assert.deepEqual([asset.width,asset.height],[24,24]);
+    assert.doesNotMatch(svg,/<(?:script|foreignObject|image|style|a)\b|\bon\w+\s*=|\bhref\s*=|url\(/i);
+    assert.match(svg,/<(?:path|circle)\b/);
   } else {
     assert.equal(asset.mediaType,'model/gltf-binary');
     const model=glbDocument(bytes);

@@ -6,7 +6,7 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
-const types = {'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.webp':'image/webp','.glb':'model/gltf-binary'};
+const types = {'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary'};
 async function main() {
  const server=createServer(async(req,res)=>{
   try {
@@ -40,8 +40,24 @@ async function main() {
    await page.getByRole('button',{name:'Review request draft'}).click();
    assert.match(await page.locator('#roadside-review').textContent(),/Draft only — no request sent/);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.locator('#language-switch').click();
+   assert.equal(await page.locator('html').getAttribute('lang'),'ar');
+   assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+   assert.match(await page.locator('#roadside-review').textContent(), /مسودة فقط/);
+   assert.match(await page.locator('#roadside-review').textContent(), /Synthetic symptom/);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.locator('.brand').click();
+   assert.match(await page.locator('#vehicle-summary').textContent(),/Demo model/);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'ap-rtl-'+viewport.width+'.png'),fullPage:true});
+   await page.locator('#query').fill('مكابح');
+   await page.getByRole('button',{name:'بحث',exact:true}).click();
+   assert.match(await page.locator('#search-result').textContent(),/نظام المكابح التعليمي/);
+   await page.locator('#language-switch').click();
+   assert.equal(await page.locator('html').getAttribute('lang'),'en');
+   assert.match(await page.locator('#search-result').textContent(),/educational brake assembly/);
    assert.deepEqual(errors,[]);
-   console.log('PASS',viewport.width,'px — image load, no overflow, garage draft, catalog, roadside draft');
+   console.log('PASS',viewport.width,'px — image load, no overflow, garage draft, catalog, roadside draft, EN/AR locale and state preservation');
    await page.close();
   }
  } finally {if(browser)await browser.close(); await new Promise(resolve=>server.close(resolve));}

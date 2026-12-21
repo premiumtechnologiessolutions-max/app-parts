@@ -18,10 +18,10 @@ fitment through offer comparison, checkout, maintenance and roadside assistance.
 ## Review locally
 With Node.js 22+ from the repository root:
 ```sh
-node --test packages/domain/test/*.test.mjs apps/api/test/*.test.mjs packages/assets/test/*.test.mjs
+node --test packages/domain/test/*.test.mjs apps/api/test/*.test.mjs packages/assets/test/*.test.mjs prototypes/test/copy.test.mjs
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
-Open `http://127.0.0.1:8080/prototypes/customer-mobile.html`. The interface is an
+Open `http://127.0.0.1:8080/prototypes/customer-mobile.html`. The interface is a bilingual English/Arabic RTL
 interactive prototype; it does not send requests, verify fitment, create real
 orders, access geolocation or charge money. Configure production services,
 authorization, integration, deployment and security gates before any release.

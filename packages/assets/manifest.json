@@ -85,6 +85,101 @@
       "sha256": "67dbaf2b88264c84871bc1ce0a3d4e2f0f63491e92f9542b0a865e8fa9feb25b",
       "reviewState": "candidate",
       "rightsReview": "pending"
+    },
+    {
+      "id": "AP-ICON-EXPLORE",
+      "version": 1,
+      "path": "icons/explore-v1.svg",
+      "mediaType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "maxBytes": 10000,
+      "source": "source/icon-geometry.md",
+      "provenance": "Original authored SVG path geometry",
+      "alt": "Decorative explore navigation icon; visible localized label is authoritative",
+      "use": [
+        "navigation.explore"
+      ],
+      "bytes": 246,
+      "sha256": "74686d976cd40d319f630297c697b02bd44aa9f2e243a8eb81904bd8ce03e905",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
+    },
+    {
+      "id": "AP-ICON-GARAGE",
+      "version": 1,
+      "path": "icons/garage-v1.svg",
+      "mediaType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "maxBytes": 10000,
+      "source": "source/icon-geometry.md",
+      "provenance": "Original authored SVG path geometry",
+      "alt": "Decorative garage navigation icon; visible localized label is authoritative",
+      "use": [
+        "navigation.garage"
+      ],
+      "bytes": 242,
+      "sha256": "f737a8289a93e16704e306c99018ca68809d38eb9adb5dcd883287629f2081d9",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
+    },
+    {
+      "id": "AP-ICON-SERVICES",
+      "version": 1,
+      "path": "icons/services-v1.svg",
+      "mediaType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "maxBytes": 10000,
+      "source": "source/icon-geometry.md",
+      "provenance": "Original authored SVG path geometry",
+      "alt": "Decorative services navigation icon; visible localized label is authoritative",
+      "use": [
+        "navigation.services"
+      ],
+      "bytes": 276,
+      "sha256": "55ae9fab7ba44a989ad04a5ac0ad03c1b50304a95d2124c97a32a5536c1b411f",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
+    },
+    {
+      "id": "AP-ICON-ORDERS",
+      "version": 1,
+      "path": "icons/orders-v1.svg",
+      "mediaType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "maxBytes": 10000,
+      "source": "source/icon-geometry.md",
+      "provenance": "Original authored SVG path geometry",
+      "alt": "Decorative orders navigation icon; visible localized label is authoritative",
+      "use": [
+        "navigation.orders"
+      ],
+      "bytes": 231,
+      "sha256": "5cafd8e9374165b916ffba1cbe2870efe3f7a87f35ddf7d8964a2899eeed78a6",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
+    },
+    {
+      "id": "AP-ICON-ROADSIDE",
+      "version": 1,
+      "path": "icons/roadside-v1.svg",
+      "mediaType": "image/svg+xml",
+      "width": 24,
+      "height": 24,
+      "maxBytes": 10000,
+      "source": "source/icon-geometry.md",
+      "provenance": "Original authored SVG path geometry",
+      "alt": "Decorative roadside navigation icon; visible localized label is authoritative",
+      "use": [
+        "navigation.roadside"
+      ],
+      "bytes": 268,
+      "sha256": "3ad4d2559a81760c2f268783ee01f256d49c6bf8b39f7ba797e92b3d0cc09105",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
     }
   ]
 }

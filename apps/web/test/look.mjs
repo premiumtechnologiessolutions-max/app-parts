@@ -65,6 +65,8 @@ async function check(lang, width) {
   const page = await context.newPage();
   for (const path of screens) {
     const at = `${path.replace(first.id, ':id')} ${lang} ${width}`;
+    // CI refuses to store files with characters such as "?" in their names.
+    const name = path.replace(first.id, 'part').replace(/\W+/g, '-').replace(/^-/, '') || 'home';
     await page.goto(base + path);
     await page.locator('main h1, main .empty h2').first().waitFor();
     await page.evaluate(axe);
@@ -97,7 +99,7 @@ async function check(lang, width) {
     });
     if (shots && width !== 320)
       await page.screenshot({
-        path: `${shots}/${path === '/' ? 'home' : path.replace(first.id, 'part').slice(1).replace('/', '-')}-${lang}-${width}.png`,
+        path: `${shots}/${name}-${lang}-${width}.png`,
         fullPage: true,
       });
     // Last, because it swaps the photograph under the labels.

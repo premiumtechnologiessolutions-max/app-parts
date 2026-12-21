@@ -8,6 +8,9 @@ DECLARE customer uuid:=gen_random_uuid(); tech uuid:=gen_random_uuid();
  unsafe_check uuid:=gen_random_uuid(); fresh_check uuid:=gen_random_uuid();
  unknown_check uuid:=gen_random_uuid(); after_customer_check uuid:=gen_random_uuid();
  stop_at timestamptz; preserved_stop timestamptz; v integer:=0;
+ release1 uuid:=gen_random_uuid(); release2 uuid:=gen_random_uuid(); release3 uuid:=gen_random_uuid();
+ rechecked uuid:=gen_random_uuid(); latest uuid:=gen_random_uuid(); escalation uuid:=gen_random_uuid();
+ tech_stop_at timestamptz; resumption uuid:=gen_random_uuid();
 BEGIN
  INSERT INTO accounts(id) VALUES(customer),(tech),(other_actor);
  INSERT INTO organizations(id,name,status) VALUES(org,'Synthetic roadside fixture','active');
@@ -68,5 +71,52 @@ BEGIN
  EXCEPTION WHEN serialization_failure THEN NULL; END;
  IF (SELECT count(*) FROM outbox WHERE aggregate_id=request_id AND event_type='roadside.service_stopped')<>2
  THEN RAISE EXCEPTION 'Duplicate or missing stop event'; END IF;
+ -- Explicit customer consent is versioned, scope-bound and does not restart.
+ BEGIN
+   PERFORM authorize_roadside_customer_release(gen_random_uuid(),assignment,tech,v,after_customer_check,gen_random_uuid());
+   RAISE EXCEPTION 'Technician could impersonate customer';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+   PERFORM authorize_roadside_customer_release(gen_random_uuid(),assignment,customer,v-1,after_customer_check,gen_random_uuid());
+   RAISE EXCEPTION 'Stale grant accepted';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN
+   PERFORM authorize_roadside_customer_release(gen_random_uuid(),assignment,customer,v,fresh_check,gen_random_uuid());
+   RAISE EXCEPTION 'Old assessment accepted';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ v:=authorize_roadside_customer_release(release1,assignment,customer,v,after_customer_check,gen_random_uuid());
+ IF NOT EXISTS(SELECT 1 FROM roadside_service_executions WHERE assignment_id=assignment AND stopped_at=preserved_stop)
+ THEN RAISE EXCEPTION 'Grant silently resumed'; END IF;
+ -- Owner may reassert the hold while already stopped, invalidating old consent.
+ v:=stop_roadside_service(assignment,customer,v,'Keep stopped',escalation);
+ IF NOT EXISTS(SELECT 1 FROM roadside_stop_escalations WHERE id=escalation AND previous_stop_at=preserved_stop AND previous_stop_by=customer)
+ THEN RAISE EXCEPTION 'Prior customer stop not preserved'; END IF;
+ PERFORM pg_sleep(0.002);
+ v:=record_roadside_assessment(rechecked,assignment,tech,v,'Safe','Review again','safe_to_service');
+ BEGIN
+   PERFORM resume_roadside_service(gen_random_uuid(),assignment,tech,v,rechecked,gen_random_uuid());
+   RAISE EXCEPTION 'Reasserted customer stop bypassed';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ v:=authorize_roadside_customer_release(release2,assignment,customer,v,rechecked,gen_random_uuid());
+ PERFORM pg_sleep(0.002);
+ v:=record_roadside_assessment(latest,assignment,tech,v,'Updated safe assessment','Review again','safe_to_service');
+ BEGIN
+   PERFORM resume_roadside_service(gen_random_uuid(),assignment,tech,v,latest,gen_random_uuid());
+   RAISE EXCEPTION 'Stale consent bypassed';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ v:=authorize_roadside_customer_release(release3,assignment,customer,v,latest,gen_random_uuid());
+ v:=resume_roadside_service(resumption,assignment,tech,v,latest,gen_random_uuid());
+ IF NOT EXISTS(SELECT 1 FROM roadside_execution_resumptions WHERE id=resumption AND customer_release_id=release3)
+ THEN RAISE EXCEPTION 'Resumption not linked to exact customer release'; END IF;
+ IF EXISTS(SELECT 1 FROM roadside_service_executions WHERE assignment_id=assignment AND stopped_at IS NOT NULL)
+ THEN RAISE EXCEPTION 'Authorized resumption did not clear stop'; END IF;
+ -- Unknown on running execution fails closed; customer can reinforce technician pause.
+ v:=record_roadside_assessment(gen_random_uuid(),assignment,tech,v,'Unknown condition','Stop','unknown');
+ SELECT stopped_at INTO tech_stop_at FROM roadside_service_executions WHERE assignment_id=assignment;
+ IF tech_stop_at IS NULL THEN RAISE EXCEPTION 'Unknown safety did not pause execution'; END IF;
+ v:=stop_roadside_service(assignment,customer,v,'Customer reinforces safety hold',gen_random_uuid());
+ IF NOT EXISTS(SELECT 1 FROM roadside_stop_escalations WHERE assignment_id=assignment AND previous_stop_at=tech_stop_at AND previous_stop_by=tech)
+ OR NOT EXISTS(SELECT 1 FROM roadside_service_executions WHERE assignment_id=assignment AND stopped_by=customer)
+ THEN RAISE EXCEPTION 'Customer could not reinforce technician stop'; END IF;
 END $$;
 ROLLBACK;

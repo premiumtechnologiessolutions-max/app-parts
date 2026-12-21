@@ -9,8 +9,8 @@ the triggering assessment. Existing stops retain their actor, time and reason.
 A subsequent safe assessment does not restart work. A separate explicit
 resumption still requires the latest fresh safe assessment, verified provider,
 current request version and resolution of pending change proposals. Customer
-stops remain blocked from technician resumption. The future customer-release
-workflow must not weaken these checks.
+stops remain blocked without the separate version-bound customer release in
+migration 0043. That grant does not weaken the safety checks.
 
 The automated PostgreSQL fixture exercises rejected stale/unauthorized
 assessments, unsafe pause and event, rejection of unsafe resumption, explicit

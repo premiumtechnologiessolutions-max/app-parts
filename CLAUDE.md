@@ -1,0 +1,33 @@
+# App Parts
+Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, and orders it cash on delivery; a supplier confirms and delivers.
+
+## Read first
+- `docs/CUSTOMER-APP.md`: what runs today, why, and what is missing before real customers.
+- `docs/DESIGN-SYSTEM.md`: the current visual direction. The owner rejected an earlier one as unclear and unattractive.
+- `docs/ENGINEERING.md` is an older proposal (Next.js, React Native, NestJS). It does not describe the running code.
+
+## Layout
+- `apps/web/public`: the app. Native ES modules, no build step, no client dependencies.
+- `apps/api/src`: Node HTTP API that also serves the app. New routes go in `app-routes.mjs`.
+- `packages/domain/src`: shared rules, including `taxonomy.mjs` for part kinds and search words.
+- `database/migrations`: PostgreSQL. Stock, order and money rules live here as functions.
+- `prototypes`: superseded by `apps/web`.
+
+## Commands
+```sh
+npm ci
+export DATABASE_URL=postgres://user:password@127.0.0.1/app_parts
+npm run migrate && npm run seed:demo && npm run dev
+npm run test:all
+npm run test:e2e   # needs the seeded app running and Playwright's Chromium
+```
+
+## Rules
+- Never edit an applied migration; the runner checks checksums. Add a new one.
+- Every string exists in Arabic (Lebanese dialect, default) and English. Tests enforce it.
+- The CSP forbids inline styles and scripts. Set dynamic positions through the CSSOM.
+- Build markup with the `html` template so values are escaped.
+- Never claim fit, stock, arrival time or a diagnosis the data does not support.
+- Seeded makers, prices and suppliers are fictional. Never present them as real.
+- Check screens at 320px, 390px and desktop, in both languages.
+- The repository is public: no secrets, customer data or supplier data.

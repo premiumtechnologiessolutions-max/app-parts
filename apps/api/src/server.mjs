@@ -1,8 +1,8 @@
 import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
-export function createApi({logger=console}={}){
- return createServer((req,res)=>{
+export function createApi({logger=console,route=async()=>null}={}){
+ return createServer(async(req,res)=>{
   const id=randomUUID();
   res.setHeader('X-Request-Id',id);
   res.setHeader('Content-Type','application/json; charset=utf-8');
@@ -13,6 +13,12 @@ export function createApi({logger=console}={}){
    if(req.url==='/health/live'){
     if(req.method!=='GET'){res.setHeader('Allow','GET');return send(405,{error:{code:'METHOD_NOT_ALLOWED',requestId:id}});}
     return send(200,{status:'alive'});
+   }
+   const result=await route(req);
+   if(result){
+    for(const [key,value] of Object.entries(result.headers??{}))res.setHeader(key,value);
+    const body=result.body.error?{...result.body,error:{...result.body.error,requestId:id}}:result.body;
+    return send(result.status,body);
    }
    return send(404,{error:{code:'NOT_FOUND',requestId:id}});
   }catch{

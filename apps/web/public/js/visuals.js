@@ -52,12 +52,47 @@ export const carSpots = (car, href) =>
       return html`<a class="spot ${way}" data-zone="${zone}" data-x="${x}" data-y="${y}" href="${href(zone)}"><span>${t.zone[zone]}</span></a>`;
     },
   )}</div>`;
-// The CSP forbids inline styles, so positions are applied through the CSSOM.
+const AIR = 8; // px kept free around every label
+const near = (a, b) => a.left < b.right + AIR && b.left < a.right + AIR;
+
+/**
+ * Pins the labels to the photograph, then keeps them apart: where two would touch, the outer one gets a
+ * longer line, and the frame grows to hold it. The CSP forbids inline styles, so this goes through the CSSOM.
+ */
 export function placeSpots(root) {
-  root.querySelectorAll('.spot').forEach(s => {
+  const frame = root.querySelector('.spots');
+  if (!frame) return;
+  const all = [...frame.querySelectorAll('.spot')];
+  const box = s => s.querySelector('span').getBoundingClientRect();
+  for (const s of all) {
     s.style.left = s.dataset.x + '%';
     s.style.top = s.dataset.y + '%';
-  });
+    s.style.removeProperty('--reach');
+  }
+  for (const way of ['up', 'down']) {
+    const [inner, outer] = all
+      .filter(s => s.classList.contains(way))
+      .sort((a, b) => (way === 'up' ? box(b).top - box(a).top : box(a).top - box(b).top));
+    const i = box(inner),
+      o = box(outer),
+      short = AIR + (way === 'up' ? o.bottom - i.top : i.bottom - o.top);
+    if (near(i, o) && short > 0) {
+      const reach = parseFloat(getComputedStyle(outer).getPropertyValue('--reach'));
+      outer.style.setProperty('--reach', `${Math.ceil(reach + short)}px`);
+    }
+  }
+  const f = frame.getBoundingClientRect(),
+    labels = all.map(box);
+  frame.style.marginTop = `${Math.max(0, Math.ceil(f.top - Math.min(...labels.map(l => l.top)))) + 2 * AIR}px`;
+  frame.style.marginBottom = `${Math.max(0, Math.ceil(Math.max(...labels.map(l => l.bottom)) - f.bottom)) + 2 * AIR}px`;
+}
+/** Places the labels now, and again whenever the frame changes width or the typeface arrives. */
+export function watchSpots(root) {
+  const again = new ResizeObserver(() => placeSpots(root));
+  again.observe(root.querySelector('.spots'));
+  document.fonts.ready.then(() => placeSpots(root));
+  placeSpots(root);
+  return () => again.disconnect();
 }
 
 const icons = {

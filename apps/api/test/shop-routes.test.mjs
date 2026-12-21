@@ -92,9 +92,9 @@ test('site serves screens and assets with a strict policy, and nothing outside i
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
   assert.ok(!/unsafe/.test(page.headers.get('content-security-policy')));
-  const css = await call('/app.css');
+  const css = await call('/css/base.css');
   assert.equal(
-    (await call('/app.css', { headers: { 'If-None-Match': css.headers.get('etag') } })).status,
+    (await call('/css/base.css', { headers: { 'If-None-Match': css.headers.get('etag') } })).status,
     304,
   );
   for (const p of ['/missing.js', '/..%2f..%2fapi%2fpackage.json', '/v1/nope'])

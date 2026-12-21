@@ -2,7 +2,8 @@ import { html } from '../html.js';
 import { api } from '../api.js';
 import { t, pick, money, when } from '../i18n.js';
 import { partPhoto } from '../visuals.js';
-import { $, trip, empty, currentStep, confirmBox, toast, fail, busy } from '../ui.js';
+import { $, confirmBox, toast, fail, busy } from '../ui.js';
+import { trip, empty, currentStep } from '../components.js';
 export async function orders() {
   const list = await api.orders();
   return {

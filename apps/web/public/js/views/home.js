@@ -2,8 +2,8 @@ import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { t, pick } from '../i18n.js';
-import { carSpots, placeSpots, partPhoto, icon } from '../visuals.js';
-import { carLabel, currentStep, trip, finder } from '../ui.js';
+import { carSpots, watchSpots, partPhoto, icon } from '../visuals.js';
+import { carLabel, currentStep, trip, finder } from '../components.js';
 import { symptoms } from '../symptoms.js';
 export const face = {
   brakes: 'brake_disc',
@@ -31,12 +31,13 @@ export async function home({ go }) {
  <section class="section"><h2>${t.symptomsTitle}</h2><p class="muted small">${t.symptomsSub}</p><br>
   <ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?zone=${s.zone}">${partPhoto(face[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></section></div>`,
     mount(root) {
-      placeSpots(root);
+      const stop = watchSpots(root);
       root.querySelector('.finder').addEventListener('submit', e => {
         e.preventDefault();
         const q = e.target.q.value.trim();
         if (q) go('/parts?q=' + encodeURIComponent(q));
       });
+      return stop;
     },
   };
 }

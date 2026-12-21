@@ -41,6 +41,7 @@ jobs:
           npm start &
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/health/ready
           SCREENSHOT_DIR=screens npm run test:e2e
+          SCREENSHOT_DIR=screens/rules npm run test:look
       - uses: actions/upload-artifact@v4
         if: always()
         with:

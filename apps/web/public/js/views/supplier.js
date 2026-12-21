@@ -4,7 +4,8 @@ import { api } from '../api.js';
 import { refreshMe } from '../app.js';
 import { t, pick, money, when } from '../i18n.js';
 import { partPhoto } from '../visuals.js';
-import { empty, currentStep, busy, toast, fail, confirmBox } from '../ui.js';
+import { busy, toast, fail, confirmBox } from '../ui.js';
+import { empty, currentStep } from '../components.js';
 const next = {
   placed: ['confirmed', 'declined'],
   confirmed: ['shipped', 'declined'],

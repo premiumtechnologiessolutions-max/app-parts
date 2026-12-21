@@ -3,7 +3,9 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { t, pick, describe, money, errorText } from '../i18n.js';
 import { partPhoto } from '../visuals.js';
-import { $, mine, finder, partRow, fitTag, empty, busy, toast } from '../ui.js';
+import { $, busy, toast } from '../ui.js';
+import { mine, finder, partGroups, fitTag, fitBand, fitAdvice, stage, field, empty } from '../components.js';
+import { face } from './home.js';
 const zones = ['brakes', 'service', 'battery', 'engine', 'suspension', 'tyres', 'lights', 'exhaust'];
 export async function partsList({ query, go }) {
   const zone = zones.includes(query.get('zone')) ? query.get('zone') : '',
@@ -18,7 +20,7 @@ export async function partsList({ query, go }) {
   ${finder(q)}
   <nav class="chips" aria-label="${t.carMap}"><a href="/parts" ${!zone ? html`aria-current="true"` : ''}>${t.allParts}</a>${zones.map(z => html`<a href="/parts?zone=${z}" ${z === zone ? html`aria-current="true"` : ''}>${t.zone[z]}</a>`)}</nav>
   ${mine(car)}
-  ${items.length ? html`<ul class="rows partlist">${items.map(partRow)}</ul>` : empty(t.noneTitle, t.noneBody, html`<a class="btn" href="/">${t.goHome}</a>`)}</div>`,
+  ${items.length ? partGroups(items) : empty(t.noneTitle, t.noneBody, html`<a class="btn" href="/">${t.goHome}</a>`, face[zone] ?? 'engine')}</div>`,
     mount(root) {
       root.querySelector('.chips [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
       root.querySelector('.finder').addEventListener('submit', e => {
@@ -34,19 +36,17 @@ export async function partPage({ params, go }) {
     p = await api.part(params.id, car?.variantId),
     first = p.offers.find(o => o.condition === 'new') ?? p.offers[0],
     blocked = p.fit === 'incompatible';
-  const note =
-    p.fit === 'verified' ? '' : blocked ? t.neverAsk : p.fit === 'unknown' ? t.unknownAsk : t.noCarAsk;
   return {
     title: pick(p.name),
     body: html`<div class="wrap split">
-  <div class="stack product">${partPhoto(p.kind)}<div><h1>${pick(p.name)}</h1>${fitTag(p.fit)}</div>
-   ${note ? html`<p class="notice ${blocked ? 'bad' : ''}">${note}${car ? '' : html` <a href="/garage/add">${t.addCar}</a>`}</p>` : ''}
+  <div class="stack product">${stage(p.kind)}${fitBand(car, p.fit)}<div><h1>${pick(p.name)}</h1></div>
+   ${fitAdvice(car, p.fit)}
    <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd><span class="ltr">${p.partNumber}</span></dd></dl></div>
   ${
     p.offers.length
       ? html`<form class="stack section"><fieldset><legend><h2>${t.pickOffer}</h2></legend><ul class="offers">${p.offers.map(o => html`<li><label class="offer"><input type="radio" name="offer" value="${o.id}" ${o === first ? html`checked` : ''}><span><strong>${o.supplier}</strong><br><span class="small muted">${t.condition[o.condition]}، ${t.left(o.available)}</span></span><span class="price">${money(o.unitMinor)}</span></label></li>`)}</ul></fieldset>
-   <div class="sumline"><div class="qty" role="group" aria-label="${t.quantity}"><button type="button" data-q="-1" aria-label="${t.less}">−</button><output aria-live="polite">1</output><button type="button" data-q="1" aria-label="${t.more}">+</button></div><div>${t.total} <span class="price" data-total></span></div></div>
-   <div class="buybar"><button class="btn wide" ${blocked ? html`disabled` : ''}>${t.buy}</button></div></form>`
+   <div class="sumline"><span class="label">${t.quantity}</span><div class="qty" role="group" aria-label="${t.quantity}"><button type="button" data-q="-1" aria-label="${t.less}">−</button><output aria-live="polite">1</output><button type="button" data-q="1" aria-label="${t.more}">+</button></div></div>
+   <div class="buybar"><div><small>${t.total}</small><span class="price" data-total></span></div><button class="btn wide" ${blocked ? html`disabled` : ''}>${t.buy}</button></div></form>`
       : empty(t.noOffers, t.noneBody, html`<a class="btn" href="/parts?zone=${p.zone}">${t.zone[p.zone]}</a>`)
   }</div>`,
     mount(root) {
@@ -92,8 +92,6 @@ export async function checkout({ params, query, go }) {
     };
   const n = Math.min(Math.max(1, Math.trunc(Number(query.get('n'))) || 1), o.available, 20),
     saved = store.contact;
-  const field = (name, label, control, hint) =>
-    html`<div class="field"><label for="${name}">${label}</label>${hint ? html`<small id="${name}-h">${hint}</small>` : ''}${control}<p class="error" id="${name}-e" hidden></p></div>`;
   return {
     title: t.checkout,
     body: html`<div class="wrap split"><form class="stack" novalidate><h1>${t.checkout}</h1>

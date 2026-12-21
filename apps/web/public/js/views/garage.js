@@ -4,7 +4,8 @@ import { api } from '../api.js';
 import { refreshMe } from '../app.js';
 import { t, when } from '../i18n.js';
 import { carPhoto, icon } from '../visuals.js';
-import { $, carLabel, empty, confirmBox, toast, fail, busy } from '../ui.js';
+import { $, confirmBox, toast, fail, busy } from '../ui.js';
+import { carLabel, empty } from '../components.js';
 export async function garage({ reload }) {
   const cars = store.garage;
   return {

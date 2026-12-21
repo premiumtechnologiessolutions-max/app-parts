@@ -1,14 +1,21 @@
 # App Parts design system
-Implemented in `apps/web/public/app.css` and `js/visuals.js`. The first version (flat drawings, heavy display type) was rejected by the owner as unclear and unattractive. This one is not yet tested with real drivers.
+Implemented in `apps/web/public/css`, `js/components.js` and `js/visuals.js`. The first version (flat drawings, heavy display type) was rejected by the owner as unclear and unattractive. This one is not yet tested with real drivers.
 
 ## The idea
 Clear first. White space, one typeface, and real-looking photographs of the driver's own car and the exact kind of part. The car photo is also the way in: tap the bonnet, lamp or wheel to reach that section.
+
+## The library
+- `packages/design-tokens/tokens.json` is the only place a colour, size, space, radius, shadow or duration is defined. `npm run tokens` writes `css/tokens.css` from it; a test fails if they drift or if a stylesheet uses a raw value.
+- `css/base.css` holds the page frame, `css/components.css` the reusable pieces, `css/screens.css` what belongs to one screen.
+- `js/components.js` holds the markup of every reusable piece. Screens compose these and do not invent their own.
+- `/library` shows every piece in every state. It opens only when the app runs with demo data. Add a new piece there in the same change.
+- `npm run test:look` opens the main screens at 320, 390 and 1280px in both languages and fails on: WCAG A/AA problems found by axe, text under 12.5px, targets under 44px, sideways scroll, stretched photographs, and car labels that touch or leave their frame on any car photograph.
 
 ## Colour
 White page, mist `#F2F4F7` behind photographs, ink `#14181F` for text. Red `#E0261B` is the brand and the next action: one filled red button per screen area. Green is verified fit only. Amber text is unconfirmed fit. Never signal with colour alone.
 
 ## Type
-Alexandria (OFL, self-hosted) for everything, 400 to 700. Titles 27px, body 15.5px, nothing under 12.5px. Latin digits in both languages.
+Alexandria (OFL, self-hosted) for everything, 400 to 700. Seven sizes from 13 to 32px (48px on desktop); body is 16px. Latin digits in both languages.
 
 ## Photographs
 - Every image is a transparent cutout on mist or white. No room backgrounds, no text inside images.
@@ -21,5 +28,6 @@ Lebanese dialect, as a mechanic you trust would say it. Buttons say what happens
 
 ## Rules
 - Works from 320px, both directions, by keyboard, 44px targets.
-- Motion only answers an action and stops under reduced motion.
+- Motion only answers an action or fills a wait, and stops under reduced motion.
+- A wait longer than 180ms shows the outline of the page that is coming, never the old page.
 - A new part kind needs an entry in `taxonomy.mjs` and a photo named after it. The tests enforce it.

@@ -1,5 +1,5 @@
 // Network first, so a release is live on the next load; the cached shell only covers lost signal.
-const CACHE = 'shell-1';
+const CACHE = 'shell-2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e =>
   e.waitUntil(

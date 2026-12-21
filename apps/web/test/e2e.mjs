@@ -42,10 +42,10 @@ try {
   await snap(buyer, 'home-car');
   await buyer.locator('[data-zone=brakes]').focus();
   await buyer.keyboard.press('Enter');
-  await buyer.locator('.partrow').first().waitFor();
+  await buyer.locator('.partcard').first().waitFor();
   await snap(buyer, 'parts');
   await buyer
-    .locator('.partrow')
+    .locator('.partcard')
     .filter({ has: buyer.locator('.fit.verified') })
     .filter({ has: buyer.locator('.price') })
     .first()

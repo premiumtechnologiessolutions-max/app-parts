@@ -1,0 +1,16 @@
+{
+  "name": "app-parts",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "node --test packages/domain/test/*.test.mjs"
+  }
+}

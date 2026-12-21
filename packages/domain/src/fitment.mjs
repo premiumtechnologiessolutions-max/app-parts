@@ -1,0 +1,7 @@
+// Evidence is supplied by a trusted catalog repository, not by the customer.
+export function resolveFitment(partId,variantId,evidence) {
+ if(typeof partId!=='string'||!partId.trim()||typeof variantId!=='string'||!variantId.trim()||!Array.isArray(evidence)) throw new TypeError('Invalid fitment query');
+ const relevant=evidence.filter(e=>e&&e.partId===partId&&e.variantId===variantId&&e.active===true&&e.reviewed===true&&typeof e.source==='string'&&e.source.trim()&&typeof e.revision==='string'&&e.revision.trim()&&['verified','incompatible'].includes(e.status));
+ const statuses=new Set(relevant.map(e=>e.status));
+ return {status:statuses.size===1?[...statuses][0]:'unknown',requiresReview:statuses.size>1,evidence:relevant.map(e=>({source:e.source,revision:e.revision,status:e.status}))};
+}

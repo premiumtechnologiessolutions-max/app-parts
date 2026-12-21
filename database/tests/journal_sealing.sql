@@ -1,0 +1,13 @@
+BEGIN;
+INSERT INTO ledger_accounts(id,currency,name) VALUES('30000000-0000-0000-0000-000000000001','USD','Fixture cash'),('30000000-0000-0000-0000-000000000002','USD','Fixture liability');
+SELECT post_journal('30000000-0000-0000-0000-000000000003','USD','fixture-sealed','[{"accountId":"30000000-0000-0000-0000-000000000001","amountMinor":"100"},{"accountId":"30000000-0000-0000-0000-000000000002","amountMinor":"-100"}]');
+DO $$
+BEGIN
+ BEGIN
+ INSERT INTO journal_lines VALUES('30000000-0000-0000-0000-000000000003','USD','30000000-0000-0000-0000-000000000001',3,1);
+ RAISE EXCEPTION 'unexpected success';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'journal closed' THEN RAISE; END IF; END;
+ IF NOT (SELECT sealed FROM journal_entries WHERE reference='fixture-sealed') THEN RAISE EXCEPTION 'not sealed'; END IF;
+END $$;
+SET CONSTRAINTS ALL IMMEDIATE;
+ROLLBACK;

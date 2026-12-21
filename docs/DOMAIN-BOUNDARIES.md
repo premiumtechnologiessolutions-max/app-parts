@@ -1,0 +1,3 @@
+# Domain boundaries
+Identity owns accounts and role assignments. Garage owns vehicles and maintenance records. Catalog owns part identities and fitment evidence. Offers owns supplier inventory and prices. Orders owns purchase lifecycle and immutable price snapshots. Dispatch owns service requests, assignment and status transitions. Payments owns payment intents and verified provider events. Audit records actor, action, target and timestamp.
+Modules communicate through explicit application interfaces; no direct cross-module writes. Transactional outbox for durable asynchronous events. All user-scoped reads and writes enforce ownership or authorized role. Use synthetic fixtures only in public CI.

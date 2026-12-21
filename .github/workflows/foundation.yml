@@ -1,0 +1,17 @@
+name: Foundation checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate foundation files
+        run: |
+          test -s docs/ENGINEERING.md
+          test -s .gitignore
+          git diff --check HEAD

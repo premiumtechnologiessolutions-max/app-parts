@@ -46,3 +46,11 @@ Two six-tile sheets, each cropped equally. Every image is a candidate
 approximation, not an OEM photo, exact trim, proof of local availability, VIN
 identity, fitment or part compatibility. Exact visual/generation verification
 and rights review required before model-specific display in production.
+
+## Lebanon model candidates batch 2
+
+Four original photoreal studio contact sheets, each with six separate model/year
+references. Consistent neutral backgrounds, front three-quarter angle, no
+license plates, no claims of actual condition, OEM endorsement or fitment.
+The individual square WebP tiles are indexed by make, model, generation and
+reference year. All remain candidates pending visual and rights review.

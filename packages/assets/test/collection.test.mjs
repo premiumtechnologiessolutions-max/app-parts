@@ -19,6 +19,6 @@ test('visual library references versioned assets and complete localized copy',()
    assert.ok(Number.isInteger(asset.referenceYear));assert.ok(existsSync(new URL('../'+asset.marketSource,import.meta.url)));
   }
  }
- assert.equal(collection.items.filter(x=>x.group==='lebanon').length,12);
+ assert.equal(collection.items.filter(x=>x.group==='lebanon').length,36);
  assert.equal(collection.items.filter(x=>x.group==='models').length,3);
 });

@@ -1,5 +1,8 @@
 // Explicit copy keys, shared by both locales. Keep semantic keys stable.
 export const copy = {
+  "referenceVisual": {"en":"Generated model/year illustration. Actual trim, color and appearance may differ.","ar":"صورة مولّدة للطراز والسنة. قد تختلف الفئة واللون والشكل الفعلي."},
+  "missingVisual": {"en":"No matching model/year image yet. Generic vehicle shown.","ar":"لا تتوفر صورة مطابقة للطراز والسنة بعد. تظهر سيارة عامة."},
+  "referenceAlt": {"en":"Generated vehicle model/year reference","ar":"صورة مولّدة مرجعية لطراز السيارة وسنتها"},
   "lebanonCollection": {"en":"Explore the Lebanon vehicle collection","ar":"استكشف مجموعة السيارات في لبنان"},
   "skip": {
     "en": "Skip to content",

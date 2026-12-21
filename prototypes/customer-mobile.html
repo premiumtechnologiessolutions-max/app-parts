@@ -31,8 +31,8 @@
         <button type="submit" class="button"><span data-copy="search">Search</span></button>
       </form>
       <section class="garage-hero">
-        <div class="hero-copy"><p class="label"><span data-copy="myGarage">My garage</span></p><h2><span data-copy="garageHero">The right parts start with your car.</span></h2><p id="vehicle-summary" dir="auto"><span data-copy="emptyGarage">Add your vehicle to keep your details and service history together.</span></p><a class="button" href="#garage" id="garage-action"><span data-copy="addVehicle">Add a vehicle</span> <span aria-hidden="true">›</span></a></div>
-        <img src="../packages/assets/images/garage-crossover-v1.webp" alt="Graphite crossover vehicle, illustrative studio photograph" data-copy-alt="heroAlt" width="1440" height="810" fetchpriority="high">
+        <div class="hero-copy"><p class="label"><span data-copy="myGarage">My garage</span></p><h2><span data-copy="garageHero">The right parts start with your car.</span></h2><p id="vehicle-summary" dir="auto"><span data-copy="emptyGarage">Add your vehicle to keep your details and service history together.</span></p><p class="form-note" id="hero-visual-status" hidden></p><a class="button" href="#garage" id="garage-action"><span data-copy="addVehicle">Add a vehicle</span> <span aria-hidden="true">›</span></a></div>
+        <img id="hero-vehicle-image" src="../packages/assets/images/garage-crossover-v1.webp" alt="Graphite crossover vehicle, illustrative studio photograph" data-copy-alt="heroAlt" width="1440" height="810" fetchpriority="high">
       </section>
       <a class="collection-link" href="./visual-library.html"><span data-copy="lebanonCollection">Explore the Lebanon vehicle collection</span> <span aria-hidden="true">›</span></a>
       <div class="section-heading"><h2><span data-copy="exploreCar">Explore your car</span></h2><a href="#parts"><span data-copy="viewParts">View parts</span> <span aria-hidden="true">›</span></a></div>
@@ -52,13 +52,13 @@
       <div class="split">
         <form id="vehicle-form" class="panel form-panel">
           <h2><span data-copy="vehicleDetails">Vehicle details</span></h2>
-          <label for="make"><span data-copy="make">Make</span></label><input id="make" name="make" required maxlength="60" autocomplete="off">
-          <label for="model"><span data-copy="model">Model</span></label><input id="model" name="model" required maxlength="60" autocomplete="off">
-          <div class="form-grid"><div><label for="year"><span data-copy="year">Year</span></label><input id="year" name="year" type="number" required min="1900" max="2028"></div><div><label for="engine"><span data-copy="engine">Engine</span></label><input id="engine" name="engine" required maxlength="60" autocomplete="off"></div></div>
-          <button class="button" type="submit"><span data-copy="saveDraft">Save vehicle draft</span></button>
+          <label for="make"><span data-copy="make">Make</span></label><input id="make" name="make" list="vehicle-makes" required maxlength="60" autocomplete="off">
+          <label for="model"><span data-copy="model">Model</span></label><input id="model" name="model" list="vehicle-models" required maxlength="60" autocomplete="off">
+          <div class="form-grid"><div><label for="year"><span data-copy="year">Year</span></label><input id="year" name="year" list="vehicle-years" type="number" required min="1900" max="2028"></div><div><label for="engine"><span data-copy="engine">Engine</span></label><input id="engine" name="engine" required maxlength="60" autocomplete="off"></div></div>
+          <datalist id="vehicle-makes"></datalist><datalist id="vehicle-models"></datalist><datalist id="vehicle-years"></datalist><button class="button" type="submit"><span data-copy="saveDraft">Save vehicle draft</span></button>
           <p class="form-note" role="status" id="garage-status"></p>
         </form>
-        <div class="panel garage-preview"><img src="../packages/assets/images/garage-crossover-v1.webp" alt="Illustrative vehicle, not the selected make or model" data-copy-alt="genericVehicleAlt" width="1440" height="810"><h2 id="saved-vehicle" dir="auto"><span data-copy="noVehicle">No vehicle selected</span></h2><p><span data-copy="fitmentUnknown">Vehicle fitment is not verified in this prototype.</span></p></div>
+        <div class="panel garage-preview"><img id="garage-vehicle-image" src="../packages/assets/images/garage-crossover-v1.webp" alt="Illustrative vehicle, not the selected make or model" data-copy-alt="genericVehicleAlt" width="1440" height="810"><h2 id="saved-vehicle" dir="auto"><span data-copy="noVehicle">No vehicle selected</span></h2><p id="garage-visual-status" role="status" hidden></p><p><span data-copy="fitmentUnknown">Vehicle fitment is not verified in this prototype.</span></p></div>
       </div>
     </section>
     <section id="parts" data-screen hidden>

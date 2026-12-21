@@ -46,3 +46,23 @@ for stem in battery-assembly coilover-assembly; do
   magick "packages/assets/images/$stem-v1.png" -strip -quality 84 "packages/assets/images/$stem-v1.webp"
 done
 ```
+
+### Personalized garage and coverage
+
+The customer prototype resolves the Lebanon visual manifest by normalized make,
+model and exact reference year. Suggestions come from the same manifest; the
+driver can still enter any missing vehicle. Unknown years, ambiguous references
+or unavailable assets use a clearly labelled generic visual. Candidate images
+are not exact trim/color/condition or fitment evidence. All local model images
+remain pending accuracy and rights review.
+
+Coverage is currently a count of model/year references, not a percentage of
+the Lebanese registered fleet. To reach broad coverage, ingest a licensed
+vehicle catalog with regional make/model/generation/body/market-year variants,
+record verified Lebanon presence, acquire individual reference images, review
+each one and maintain missing/reference/approved states per variant. Do not
+infer year ranges from a single image or use a visual to resolve parts.
+
+Run `node scripts/vehicle-visual-coverage.mjs` for current coverage counts, or
+pass a JSON array of known make/model/year requests to produce a missing-image
+worklist. This is deliberately not a claim of full-fleet coverage.

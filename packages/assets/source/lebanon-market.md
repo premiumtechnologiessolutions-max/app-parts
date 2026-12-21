@@ -27,3 +27,24 @@ The first 12 candidates combine new-sales evidence and older used models. They
 are not exhaustive. Expansion should capture make/model/generation/year range
 from an authoritative catalog and acquire reviewed per-generation pictures;
 the database—not visual similarity—must remain the fitment authority.
+
+## Second cohort — used listings
+
+Observed make/model references in OLX Lebanon search results on December 21,
+2026. These dynamic listings support local market relevance, not the exact
+generation identification, registration counts or relative popularity.
+- https://www.olx.com.lb/vehicles/west-bekaa/q-other.-vehicle/
+- https://www.olx.com.lb/vehicles/cars-for-sale/adlieh/q-for.sale
+- https://www.olx.com.lb/vehicles/cars-for-sale/q-5-5/
+- https://www.olx.com.lb/vehicles/cars-for-sale/?page=8
+- https://www.olx.com.lb/vehicles/cars-for-sale/?filter=extra_features_eq_16,price_max_9999
+
+Additional candidates acquired, awaiting accuracy and rights review: Hyundai Elantra 2018,
+Kia Rio 2019, Toyota Corolla 2001, Mitsubishi Lancer 2016, Chevrolet Spark
+2010, Kia Forte 2021, Hyundai i20 2013, BMW M4 2016, Mercedes-Benz C-Class
+2018, GMC Terrain 2015, Cadillac SRX 2015 and BMW 3 Series 2014.
+
+Additional listing searches for sedan and mixed cohorts:
+- https://www.olx.com.lb/vehicles/cars-for-sale/?filter=extra_features_eq_28,price_max_9999
+- https://www.olx.com.lb/vehicles/cars-for-sale/?filter=air_con_eq_manual,body_type_eq_3
+- https://www.olx.com.lb/vehicles/west-bekaa/q-used-car/

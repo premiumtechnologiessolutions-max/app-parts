@@ -1,4 +1,9 @@
 import {copy} from './customer-copy.mjs';
+import {createVehicleVisualIndex} from './vehicle-visual.mjs';
+const assetBase=new URL('../packages/assets/',import.meta.url);
+let visualIndex=createVehicleVisualIndex(null);
+const fallbackPath='images/garage-crossover-v1.webp';
+const failedVisuals=new Set();
 const byId = id => document.getElementById(id);
 const screens = [...document.querySelectorAll('[data-screen]')];
 const navLinks = [...document.querySelectorAll('[data-nav]')];
@@ -13,7 +18,33 @@ const t = key => {
   if (!Object.hasOwn(copy,key)) throw new Error('Missing copy key: '+key);
   return copy[key][locale];
 };
+function renderVisual() {
+  const match=vehicle ? visualIndex.resolve(vehicle) : null;
+  const asset=match&&!failedVisuals.has(match.path)?match:null;
+  for(const [imageId,statusId,genericAlt] of [
+    ['hero-vehicle-image','hero-visual-status','heroAlt'],
+    ['garage-vehicle-image','garage-visual-status','genericVehicleAlt']
+  ]) {
+    const image=byId(imageId),status=byId(statusId);
+    const url=new URL(asset?.path??fallbackPath,assetBase).href;
+    if(image.src!==url) image.src=url;
+    image.alt=asset ? t('referenceAlt')+' — '+asset.referenceMake+' '+asset.referenceModel+' '+asset.referenceYear : t(genericAlt);
+    image.width=asset?.width??1440; image.height=asset?.height??810;
+    status.hidden=!vehicle;
+    status.textContent=vehicle?t(asset?'referenceVisual':'missingVisual'):'';
+  }
+}
+function options(id,values) {
+  byId(id).replaceChildren(...values.map(value=>{const option=document.createElement('option');option.value=String(value);return option;}));
+}
+function updateSuggestions() {
+  const make=byId('make').value,model=byId('model').value;
+  options('vehicle-makes',visualIndex.makes);
+  options('vehicle-models',visualIndex.models(make));
+  options('vehicle-years',visualIndex.years(make,model));
+}
 function renderState() {
+  renderVisual();
   if (vehicle) {
     const name = [vehicle.year, vehicle.make, vehicle.model, vehicle.engine].join(' · ');
     byId('saved-vehicle').textContent = name;
@@ -98,3 +129,23 @@ byId('roadside-form').addEventListener('submit', event => {
   if (!roadsideError) roadsideDraft = {issueKey, description, location};
   renderState();
 });
+
+for(const id of ['make','model']) byId(id).addEventListener('input',updateSuggestions);
+fetch(new URL('manifest.json',assetBase)).then(response=>{
+  if(!response.ok) throw Error('Visual manifest unavailable');
+  return response.json();
+}).then(manifest=>{
+  visualIndex=createVehicleVisualIndex(manifest);
+  updateSuggestions();
+  renderVisual();
+}).catch(()=>{renderVisual();}); // vehicle draft works even when visuals fail
+
+for(const id of ['hero-vehicle-image','garage-vehicle-image']) {
+  byId(id).addEventListener('error',()=>{
+    const match=vehicle?visualIndex.resolve(vehicle):null;
+    if(match && byId(id).src===new URL(match.path,assetBase).href) {
+      failedVisuals.add(match.path);
+      renderVisual();
+    }
+  });
+}

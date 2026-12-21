@@ -40,8 +40,19 @@ async function main() {
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'ap-'+viewport.width+'.png'),fullPage:true});
    await page.locator('#garage-action').click();
+   await page.waitForFunction(()=>document.querySelector('#vehicle-makes').options.length>0);
+   await page.locator('#make').fill('Toyota'); await page.locator('#model').fill('Corolla'); await page.locator('#year').fill('2016'); await page.locator('#engine').fill('1.8 petrol');
+   await page.getByRole('button',{name:'Save vehicle draft'}).click();
+   assert.match(await page.locator('#garage-vehicle-image').getAttribute('src'),/lb-toyota-corolla-2016-v1.webp$/);
+   assert.match(await page.locator('#garage-visual-status').textContent(),/Generated model\/year/);
+   await page.locator('#garage-vehicle-image').evaluate(img=>img.decode());
+   await page.locator('#language-switch').click();
+   assert.match(await page.locator('#garage-visual-status').textContent(),/صورة مولّدة/);
+   await page.locator('#language-switch').click();
    await page.locator('#make').fill('Demo make'); await page.locator('#model').fill('Demo model'); await page.locator('#year').fill('2022');await page.locator('#engine').fill('2.0 petrol');
    await page.getByRole('button',{name:'Save vehicle draft'}).click(); assert.match(await page.locator('#garage-status').textContent(),/session only/);
+   assert.match(await page.locator('#garage-visual-status').textContent(),/No matching model\/year/);
+   assert.match(await page.locator('#garage-vehicle-image').getAttribute('src'),/garage-crossover-v1.webp$/);
    await page.locator('.brand').click(); assert.match(await page.locator('#vehicle-summary').textContent(),/Demo model/);
    await page.locator('#query').fill('brakes'); await page.getByRole('button',{name:'Search',exact:true}).click(); assert.match(await page.locator('#search-result').textContent(),/educational brake assembly/);
    await page.locator('.roadside-link').click(); await page.locator('#issue').selectOption('Battery'); await page.locator('#description').fill('Synthetic symptom'); await page.locator('#location').fill('Example town'); await page.locator('input[name=consent]').check();
@@ -66,7 +77,7 @@ async function main() {
    assert.match(await page.locator('#search-result').textContent(),/educational brake assembly/);
    await page.goto('http://127.0.0.1:'+server.address().port+'/prototypes/visual-library.html');
    await page.waitForSelector('.asset-card');
-   assert.equal(await page.locator('.asset-card').count(),12);
+   assert.equal(await page.locator('.asset-card').count(),36);
    await decodeGallery(page);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), true);
    await page.locator('#search').fill('Picanto');

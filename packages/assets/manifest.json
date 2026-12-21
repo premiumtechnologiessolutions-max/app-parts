@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "AP-VEHICLE-CROSSOVER",
+      "version": 1,
+      "path": "images/garage-crossover-v1.webp",
+      "mediaType": "image/webp",
+      "width": 1440,
+      "height": 810,
+      "maxBytes": 250000,
+      "source": "source/generation-briefs.md#ap-vehicle-crossover",
+      "provenance": "OpenAI-generated original studio image",
+      "alt": "Illustrative graphite crossover vehicle in a neutral studio",
+      "use": [
+        "garage.hero",
+        "explore.garage"
+      ],
+      "bytes": 76118,
+      "sha256": "d71f1f44df2e6b9e634ab75461e0c38b39180261a983120ac268341746282f66",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
+    },
+    {
+      "id": "AP-SERVICE-ROADSIDE",
+      "version": 1,
+      "path": "images/roadside-support-v1.webp",
+      "mediaType": "image/webp",
+      "width": 960,
+      "height": 640,
+      "maxBytes": 180000,
+      "source": "source/generation-briefs.md#ap-service-roadside",
+      "provenance": "OpenAI-generated original editorial scene",
+      "alt": "Illustrative roadside technician inspecting a parked vehicle with its owner",
+      "use": [
+        "explore.roadside",
+        "services.roadside"
+      ],
+      "bytes": 120574,
+      "sha256": "54b8c0d6253ba1dba14c6b59daa52ba1bee597aa9a7f60bc3c8db393db4e8dba",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
+    },
+    {
+      "id": "AP-PART-BRAKE-PREVIEW",
+      "version": 1,
+      "path": "images/brake-assembly-v1.webp",
+      "mediaType": "image/webp",
+      "width": 800,
+      "height": 600,
+      "maxBytes": 80000,
+      "source": "source/build_brake_assembly.py",
+      "provenance": "Blender render of original procedural geometry",
+      "alt": "Illustrative vented brake rotor with cobalt caliper",
+      "use": [
+        "parts.brakes.preview",
+        "explore.component"
+      ],
+      "bytes": 20840,
+      "sha256": "21b5b257487c8304c53009f33ace96d78f755965f7e2a27d945a2f64c57612e3",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
+    },
+    {
+      "id": "AP-3D-BRAKE-ASSEMBLY",
+      "version": 1,
+      "path": "models/brake-assembly-v1.glb",
+      "mediaType": "model/gltf-binary",
+      "maxBytes": 2000000,
+      "source": "source/build_brake_assembly.py",
+      "provenance": "Original procedural Blender geometry",
+      "alt": "Simplified brake disc, pads, caliper, rotor hat and hub collar",
+      "use": [
+        "parts.brakes.model"
+      ],
+      "fallback": "AP-PART-BRAKE-PREVIEW",
+      "componentIds": [
+        "brake_rotor",
+        "rotor_hat",
+        "hub_collar",
+        "brake_pad",
+        "caliper"
+      ],
+      "bytes": 454312,
+      "sha256": "67dbaf2b88264c84871bc1ce0a3d4e2f0f63491e92f9542b0a865e8fa9feb25b",
+      "reviewState": "candidate",
+      "rightsReview": "pending"
+    }
+  ]
+}

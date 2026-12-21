@@ -1,0 +1,3 @@
+# Local Blender render intermediates; only reviewed versioned WebPs are published.
+images/*.png
+*.blend1

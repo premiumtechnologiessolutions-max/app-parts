@@ -1,0 +1,23 @@
+# Image-generation briefs, original assets, v1
+
+## AP-VEHICLE-CROSSOVER
+Generated with OpenAI image generation for App Parts. A generic original
+unbranded graphite crossover in three-quarter front view on a warm off-white
+studio cyclorama. Restrained cobalt details, realistic automotive photography,
+no text, manufacturer badges, plates, humans, watermark or UI. Original
+generated PNG encoded as 1440×810 WebP. For empty garage and generic vehicle
+context only; never represents a customer's selected model.
+
+## AP-SERVICE-ROADSIDE
+Generated with OpenAI image generation for App Parts. Documentary editorial
+photograph of an unbranded roadside technician with graphite workwear, safely
+parked crossover, customer and Mediterranean limestone landscape. Natural
+light, restrained cobalt accent, no logos or text. Original generated PNG
+encoded as 960×640 WebP. For educational/service navigation only; not evidence
+of staffing, service coverage or completed dispatch.
+
+## AP-3D-BRAKE-ASSEMBLY
+Original procedural Blender geometry authored for this project. Generic vented
+disc, hat, collar, caliper and pads, with PBR materials; illustrative dimensions
+and shape. See build_brake_assembly.py for editable source, and the GLB for the
+actual exported asset. The WebP is a Blender render of the same geometry.

@@ -24,7 +24,8 @@ AP-PART: mechanical category illustrations; technical reviewer validates labels,
 AP-3D: editable source plus GLB, LODs, material atlas, component IDs mapped to taxonomy, accessible 2D fallback.
 AP-SERVICE: roadside, workshop, delivery and onboarding illustrations.
 AP-MOTION: reduced-motion alternatives, no animation blocking task completion.
-Every asset records author/source, rights, version, dimensions, bytes, intended use and alt text. Initial budgets: icons <=10KB SVG, thumbnails <=80KB, hero <=250KB, mobile 3D initial payload <=2MB compressed; validate on representative low-end devices before finalizing. No real 3D assets exist yet.
+Every asset records author/source, rights, version, dimensions, bytes, intended use and alt text. Initial budgets: icons <=10KB SVG, thumbnails <=80KB, hero <=250KB, mobile 3D initial payload <=2MB compressed; validate on representative low-end devices before finalizing. The initial real GLB candidate and its rendered fallback are tracked in packages/assets/manifest.json; interactive viewer, technical review and LOD validation remain pending.
 
 ## Release gates
 Review first-click navigation, vehicle identification, unknown fitment, stock conflict, payment retry, emergency escalation, quote changes, Arabic RTL and assistive technology. Set quantitative targets after pilot baseline. No release with unresolved critical security, accessibility or transaction integrity defects.
+

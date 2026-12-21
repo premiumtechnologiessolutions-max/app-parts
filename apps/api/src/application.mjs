@@ -8,6 +8,7 @@ import {createGarageService} from './garage-service.mjs';
 import {createGarageRepository} from './garage-repository.mjs';
 import {createMaintenanceService} from './maintenance.mjs';
 import {createMaintenanceRoute} from './maintenance-route.mjs';
+import {createCatalogRoute} from './catalog-route.mjs';
 export function createApplication({client,verifyToken,findAccount,logger}){
  if(typeof client?.query!=='function'||typeof verifyToken!=='function'||typeof findAccount!=='function')throw new TypeError('Missing application dependencies');
  const authenticate=createAuthenticator({verifyToken,findAccount});
@@ -15,5 +16,6 @@ export function createApplication({client,verifyToken,findAccount,logger}){
  const vehicleRoute=createVehicleRoute({authenticate,vehicles});
  const garageRoute=createGarageRoute({authenticate,garage:createGarageService(createGarageRepository(client))});
  const maintenanceRoute=createMaintenanceRoute({authenticate,maintenance:createMaintenanceService(client)});
- return createApi({logger,route:async req=>(await maintenanceRoute(req))??(await garageRoute(req))??(await vehicleRoute(req))});
+ const catalogRoute=createCatalogRoute({client});
+ return createApi({logger,route:async req=>(await catalogRoute(req))??(await maintenanceRoute(req))??(await garageRoute(req))??(await vehicleRoute(req))});
 }

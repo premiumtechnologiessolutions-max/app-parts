@@ -1,0 +1,55 @@
+name: Customer app
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: app_parts
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U app -d app_parts" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://app:ci-only-password@localhost:5432/app_parts
+      DEMO_DATA: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run test:all
+      - run: npm run migrate && npm run migrate && npm run seed:demo
+      - run: npx playwright install --with-deps chromium
+      - name: Order a part end to end
+        run: |
+          npm start &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/health/ready
+          SCREENSHOT_DIR=screens npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-screens
+          path: screens
+          if-no-files-found: ignore
+          retention-days: 7
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t app-parts .

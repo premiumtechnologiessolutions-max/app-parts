@@ -1,0 +1,66 @@
+import {store} from './store.js';
+const words={
+ ar:{
+  home:'سيارتي',parts:'القطع',orders:'طلباتي',garage:'الكراج',roadside:'علقت عالطريق',skip:'روح عالمحتوى',language:'English',
+  demo:'نسخة تجريبية: الأسعار والمورّدين مش حقيقيين.',
+  ask:'شو بدها سيارتك؟',askSub:'كبّس على القطعة يلي بدك ياها.',search:'اسم القطعة أو رقمها',searchGo:'فتّش',addCar:'زيد سيارتك',addCarHint:'لنقلّك شو بيركب عليها',changeCar:'غيّر السيارة',
+  symptomsTitle:'ما بتعرف شو القطعة؟',symptomsSub:'اختار شو عم يصير معك. هيدا مش تشخيص، بس بيوصّلك عالقسم الصح.',openOrder:'طلبك ماشي',
+  zone:{engine:'موتور',service:'فلاتر',battery:'بطارية',lights:'أضوية',brakes:'بريك',tyres:'دواليب',suspension:'تعليق',exhaust:'إشكمان'},carMap:'خريطة السيارة',allParts:'كل القطع',
+  fits:'بتركب عسيارتك',unknown:'مش مأكّد إنها بتركب',never:'ما بتركب عسيارتك',from:'من',noOffers:'مش متوفّرة هلّق',offersN:n=>n===1?'مورّد واحد':n===2?'مورّدين':`${n} مورّدين`,
+  noneTitle:'ما لقينا شي',noneBody:'جرّب كلمة تانية، أو اختار القسم من خريطة السيارة.',forCar:'لسيارة',noCarFit:'زيد سيارتك لتعرف إذا بتركب.',
+  partNo:'رقم القطعة',maker:'الشركة',pickOffer:'اختار المورّد',condition:{new:'جديدة',used:'مستعملة',remanufactured:'مجدّدة'},left:n=>`باقي ${n}`,quantity:'الكمية',more:'زيد حبّة',less:'نقّص حبّة',buy:'كمّل الطلب',
+  unknownAsk:'ما عنا تأكيد إنها بتركب. اسأل المورّد لما يحكيك قبل ما يبعتها.',neverAsk:'هالقطعة ما بتركب على سيارتك. رجاع اختار غيرها.',noCarAsk:'ما اخترت سيارة، فما فينا نتأكد إنها بتركب.',
+  checkout:'لوين منبعتها؟',name:'اسمك',phone:'رقم تلفونك',phoneHint:'المورّد بيحكيك عليه ليأكّد الطلب.',governorate:'المحافظة',choose:'اختار',address:'العنوان',addressHint:'البلدة، الشارع، البناية، وعلامة قريبة.',note:'ملاحظة للمورّد، إذا في',place:'أكّد الطلب',placing:'عم نبعت الطلب…',
+  pay:'بتدفع كاش لما توصل',payNote:'أجرة التوصيل بيقلّك ياها المورّد قبل ما يبعت.',total:'المجموع',shareNote:'اسمك ورقمك وعنوانك بيوصلوا لهالمورّد بس.',
+  gov:{beirut:'بيروت',mount_lebanon:'جبل لبنان',keserwan_jbeil:'كسروان وجبيل',north:'الشمال',akkar:'عكار',bekaa:'البقاع',baalbek_hermel:'بعلبك والهرمل',south:'الجنوب',nabatieh:'النبطية'},
+  step:{placed:'وصل الطلب',confirmed:'المورّد أكّد',shipped:'عالطريق',delivered:'وصلت',declined:'المورّد رفض الطلب',cancelled:'انلغى الطلب'},
+  stepNote:{placed:'ناطرين المورّد يحكيك ليأكّد.',confirmed:'عم يحضّرها لتطلع.',shipped:'حضّر المبلغ كاش.',delivered:'مبروك. فيك تسجّلها بتاريخ سيارتك.',declined:'ما دفعت شي. جرّب مورّد تاني.',cancelled:'ما دفعت شي، وما في شي تعملو.'},
+  noOrders:'ما عندك طلبات بعد',noOrdersBody:'لما تطلب قطعة، بتلحّقها من هون.',findPart:'فتّش عقطعة',cancelOrder:'إلغي الطلب',cancelSure:'أكيد بدك تلغي الطلب؟',cancelled:'انلغى الطلب',orderDetails:'تفاصيل الطلب',supplier:'المورّد',deliverTo:'التوصيل',
+  yourGarage:'سياراتك',noCars:'الكراج فاضي',make:'شو ماركتها؟',model:'أي موديل؟',year:'أي سنة؟',engine:'أي موتور؟',litre:'ليتر',nick:'سمّيها، إذا بتحب',nickHint:'مثلاً: سيارة ماما',saveCar:'ضيفها عالكراج',back:'رجوع',carSaved:'صارت بالكراج',active:'المختارة',use:'اختارها',remove:'شيلها',removeSure:'أكيد بدك تشيلها من الكراج؟',removed:'انشالت من الكراج',notListed:'سيارتك مش بالليستة؟ فيك تفتّش عالقطع بلا ما تضيفها.',
+  history:'شو تصلّح فيها',noHistory:'ما في شي مسجّل. سجّل أول تصليحة لتتذكّر إيمتى ووين صارت.',addHistory:'سجّل تصليحة',what:'شو تصلّح؟',when:'إيمتى؟',km:'العدّاد (كلم)',details:'تفاصيل',saveHistory:'احفظ التصليحة',historySaved:'انحفظت التصليحة',
+  stuckTitle:'علقت عالطريق؟',danger:'إذا في إصابة أو خطر، اتصل هلّق:',redCross:'الصليب الأحمر',civil:'الدفاع المدني',police:'قوى الأمن',fire:'الإطفاء',
+  safe:['ضوّي الفلاشر ووقّف عاليمين.','طلاع من السيارة من جهة الرصيف، وابعد عن السير.','حطّ المثلّث وراك إذا فيك بأمان.'],
+  problem:'شو صار؟',cat:{breakdown:'وقفت فجأة',battery:'البطارية',tire:'دولاب مبنشر',lockout:'المفتاح جوّا',tow:'بدها ونش',other:'شي تاني'},where:'وينك؟',locate:'حدّد مكاني',located:'أخدنا مكانك',locateFail:'ما قدرنا ناخد مكانك. اسمح للموقع من إعدادات المتصفّح وجرّب مرّة تانية.',describe:'احكيلنا أكتر',describeHint:'لون السيارة، علامة قريبة، شو سمعت.',consent:'بقبل شارك مكاني مع يلي بيستلم الطلب.',sendRoadside:'ابعت الطلب',roadsideSent:'انبعت الطلب',
+  pilotRoadside:'ما في مزوّدين مشتركين بعد، فالطلب بيتسجّل بس ما حدا بيطلع لعندك. إذا علقان هلّق، اتصل بونش تعرفو.',
+  rstate:{requested:'ناطرين مزوّد يستلم',assigned:'في مزوّد استلم',en_route:'عالطريق لعندك',arrived:'وصل لعندك',completed:'خلصت',cancelled:'ملغى'},cancelRequest:'إلغي الطلب',yourRequests:'طلبات المساعدة',
+  supplierTitle:'طلبات الزباين',supplierNone:'ما في طلبات بعد. لما يطلب زبون من عندك، بيبيّن هون.',supplierDenied:'هالصفحة للمورّدين',supplierDeniedBody:'افتح رابط الدعوة يلي وصلك. الرابط بيشتغل مرّة وحدة.',supplierJoined:'أهلا فيك. صرت موصول.',inviteDead:'هالرابط مستعمل أو خلصت مدّتو. اطلب واحد جديد.',call:'اتصل',do:{confirmed:'أكّد الطلب',shipped:'طلعت للتوصيل',delivered:'تسلّمت وانقبضت',declined:'ارفض الطلب'},declineSure:'أكيد بدك ترفض الطلب؟ القطعة بترجع عالمخزون.',
+  retry:'جرّب مرّة تانية',notFound:'هالصفحة مش موجودة',notFoundBody:'يمكن الرابط قديم.',goHome:'ارجع عسيارتي',
+  err:{OFFLINE:'ما في اتصال. تأكّد من الإنترنت وجرّب مرّة تانية.',SLOW_DOWN:'محاولات كتير ورا بعضا. نطور دقيقة وجرّب.',INVALID_NAME:'اكتب اسمك، حرفين عالقليلة.',INVALID_PHONE:'الرقم مش مظبوط. اكتب رقم لبناني، مثلاً 70 123 456.',INVALID_GOVERNORATE:'اختار المحافظة.',INVALID_ADDRESS:'اكتب عنوان أوضح ليعرف يوصلك.',INVALID_NOTE:'الملاحظة طويلة كتير.',OFFER_CHANGED:'السعر أو الكمية تغيّروا. رجاع عالقطعة وشوف العرض الجديد.',OFFER_UNAVAILABLE:'هالعرض ما بقى متوفّر. اختار مورّد تاني.',TOO_MANY_OPEN_ORDERS:'عندك 5 طلبات ناطرة تأكيد. نطور المورّدين يردّوا، أو إلغي واحد.',ALREADY_CONFIRMED:'المورّد أكّد الطلب، فما عاد فيك تلغيه من هون. احكي المورّد.',ORDER_CONFLICT:'الطلب تغيّر. حدّثنا الصفحة، جرّب مرّة تانية.',NOT_FOUND:'ما لقيناها.',other:'صار خطأ عنّا. جرّب بعد شوي.'}
+ },
+ en:{
+  home:'My car',parts:'Parts',orders:'Orders',garage:'Garage',roadside:'I’m stuck',skip:'Skip to content',language:'العربية',
+  demo:'Demo version: prices and suppliers are not real.',
+  ask:'What does your car need?',askSub:'Tap the part you’re after.',search:'Part name or number',searchGo:'Search',addCar:'Add your car',addCarHint:'So we can tell you what fits it',changeCar:'Change car',
+  symptomsTitle:'Not sure which part?',symptomsSub:'Pick what’s happening. It isn’t a diagnosis, it just takes you to the right section.',openOrder:'Your order is moving',
+  zone:{engine:'Engine',service:'Filters',battery:'Battery',lights:'Lights',brakes:'Brakes',tyres:'Tyres',suspension:'Suspension',exhaust:'Exhaust'},carMap:'Car map',allParts:'All parts',
+  fits:'Fits your car',unknown:'Fit not confirmed',never:'Doesn’t fit your car',from:'from',noOffers:'Out of stock right now',offersN:n=>n===1?'1 supplier':`${n} suppliers`,
+  noneTitle:'Nothing found',noneBody:'Try another word, or pick a section from the car map.',forCar:'For',noCarFit:'Add your car to see if it fits.',
+  partNo:'Part number',maker:'Maker',pickOffer:'Choose a supplier',condition:{new:'New',used:'Used',remanufactured:'Remanufactured'},left:n=>`${n} left`,quantity:'Quantity',more:'Add one',less:'Remove one',buy:'Continue to order',
+  unknownAsk:'We have no confirmation that this fits. Ask the supplier when they call, before they send it.',neverAsk:'This part doesn’t fit your car. Go back and choose another.',noCarAsk:'You haven’t chosen a car, so we can’t check that this fits.',
+  checkout:'Where should it go?',name:'Your name',phone:'Your phone number',phoneHint:'The supplier will call it to confirm.',governorate:'Governorate',choose:'Choose',address:'Address',addressHint:'Town, street, building and a nearby landmark.',note:'Note for the supplier, if any',place:'Place order',placing:'Sending your order…',
+  pay:'Pay cash on delivery',payNote:'The supplier will tell you the delivery fee before sending it.',total:'Total',shareNote:'Only this supplier sees your name, number and address.',
+  gov:{beirut:'Beirut',mount_lebanon:'Mount Lebanon',keserwan_jbeil:'Keserwan and Jbeil',north:'North',akkar:'Akkar',bekaa:'Bekaa',baalbek_hermel:'Baalbek and Hermel',south:'South',nabatieh:'Nabatieh'},
+  step:{placed:'Order placed',confirmed:'Supplier confirmed',shipped:'On the road',delivered:'Delivered',declined:'Supplier declined',cancelled:'Order cancelled'},
+  stepNote:{placed:'Waiting for the supplier to call and confirm.',confirmed:'They’re getting it ready to go.',shipped:'Have the cash ready.',delivered:'All done. You can log it in your car’s history.',declined:'You haven’t paid anything. Try another supplier.',cancelled:'You haven’t paid anything and there’s nothing left to do.'},
+  noOrders:'No orders yet',noOrdersBody:'When you order a part, you’ll follow it from here.',findPart:'Find a part',cancelOrder:'Cancel order',cancelSure:'Cancel this order?',cancelled:'Order cancelled',orderDetails:'Order details',supplier:'Supplier',deliverTo:'Deliver to',
+  yourGarage:'Your cars',noCars:'Your garage is empty',make:'What make is it?',model:'Which model?',year:'Which year?',engine:'Which engine?',litre:'litre',nick:'Give it a name, if you like',nickHint:'For example: Mum’s car',saveCar:'Add to garage',back:'Back',carSaved:'Added to your garage',active:'Selected',use:'Use this car',remove:'Remove',removeSure:'Remove this car from your garage?',removed:'Removed from your garage',notListed:'Car not listed? You can still search parts without adding it.',
+  history:'Repair history',noHistory:'Nothing logged yet. Log the first repair so you remember when and where it was done.',addHistory:'Log a repair',what:'What was repaired?',when:'When?',km:'Odometer (km)',details:'Details',saveHistory:'Save repair',historySaved:'Repair saved',
+  stuckTitle:'Stuck on the road?',danger:'If anyone is hurt or in danger, call now:',redCross:'Red Cross',civil:'Civil Defence',police:'Police',fire:'Fire',
+  safe:['Turn on your hazards and stop on the right.','Get out on the kerb side and move away from traffic.','Put your triangle behind the car if it’s safe.'],
+  problem:'What happened?',cat:{breakdown:'It just stopped',battery:'Battery',tire:'Flat tyre',lockout:'Keys inside',tow:'Needs a tow',other:'Something else'},where:'Where are you?',locate:'Use my location',located:'Location added',locateFail:'We couldn’t get your location. Allow it in your browser settings and try again.',describe:'Tell us more',describeHint:'Car colour, a landmark, what you heard.',consent:'I agree to share my location with whoever takes the request.',sendRoadside:'Send request',roadsideSent:'Request sent',
+  pilotRoadside:'No roadside providers have joined yet, so your request is recorded but nobody will come. If you’re stuck now, call a tow truck you know.',
+  rstate:{requested:'Waiting for a provider',assigned:'A provider took it',en_route:'On the way to you',arrived:'Arrived',completed:'Completed',cancelled:'Cancelled'},cancelRequest:'Cancel request',yourRequests:'Your requests',
+  supplierTitle:'Customer orders',supplierNone:'No orders yet. When a customer orders from you, it will show here.',supplierDenied:'This page is for suppliers',supplierDeniedBody:'Open the invite link you were sent. It works once.',supplierJoined:'Welcome. You’re connected.',inviteDead:'This link was already used or has expired. Ask for a new one.',call:'Call',do:{confirmed:'Confirm order',shipped:'Out for delivery',delivered:'Delivered and paid',declined:'Decline order'},declineSure:'Decline this order? The part goes back into stock.',
+  retry:'Try again',notFound:'This page doesn’t exist',notFoundBody:'The link may be old.',goHome:'Back to my car',
+  err:{OFFLINE:'No connection. Check your internet and try again.',SLOW_DOWN:'Too many tries in a row. Wait a minute and try again.',INVALID_NAME:'Enter your name, at least two letters.',INVALID_PHONE:'That number isn’t right. Enter a Lebanese number, like 70 123 456.',INVALID_GOVERNORATE:'Choose a governorate.',INVALID_ADDRESS:'Enter a clearer address so they can find you.',INVALID_NOTE:'The note is too long.',OFFER_CHANGED:'The price or stock changed. Go back to the part and check the new offer.',OFFER_UNAVAILABLE:'This offer is no longer available. Choose another supplier.',TOO_MANY_OPEN_ORDERS:'You have 5 orders waiting for confirmation. Wait for the suppliers or cancel one.',ALREADY_CONFIRMED:'The supplier already confirmed, so you can’t cancel it here. Call the supplier.',ORDER_CONFLICT:'The order changed. We refreshed the page, try again.',NOT_FOUND:'We couldn’t find it.',other:'Something went wrong on our side. Try again shortly.'}
+ }
+};
+export const dictionaries=words;
+export const t=new Proxy({},{get:(_,k)=>words[store.lang][k]});
+export const errorText=e=>t.err[e?.code]??t.err.other;
+export const pick=o=>o?.[store.lang]??'';
+export const carName=c=>store.lang==='ar'?`${c.makeAr??c.make} ${c.modelAr??c.model}`:`${c.make} ${c.model}`;
+export const money=minor=>{const v=Number(minor)/100;return '$'+v.toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2});};
+export const when=d=>new Date(d).toLocaleDateString(store.lang==='ar'?'ar-LB-u-nu-latn':'en-GB',{day:'numeric',month:'long',year:'numeric'});
+// Seeded descriptions carry both languages as "ar | en"; plain text shows as is.
+export const describe=s=>{const [a,b]=String(s??'').split(' | ');return b?(store.lang==='ar'?a:b):a;};

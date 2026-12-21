@@ -1,7 +1,7 @@
 import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
-export function createApi({logger=console,route=async()=>null}={}){
+export function createApi({logger=console,route=async()=>null,ready=null,site=null}={}){
  return createServer(async(req,res)=>{
   const id=randomUUID();
   res.setHeader('X-Request-Id',id);
@@ -10,6 +10,10 @@ export function createApi({logger=console,route=async()=>null}={}){
   res.setHeader('X-Content-Type-Options','nosniff');
   const send=(status,body)=>{res.statusCode=status;res.end(JSON.stringify(body));};
   try{
+   if(site?.(req,res))return;
+   if(ready&&req.url==='/health/ready'&&req.method==='GET'){
+    try{await ready();return send(200,{status:'ready'});}catch{return send(503,{status:'unavailable'});}
+   }
    if(req.url==='/health/live'){
     if(req.method!=='GET'){res.setHeader('Allow','GET');return send(405,{error:{code:'METHOD_NOT_ALLOWED',requestId:id}});}
     return send(200,{status:'alive'});
@@ -21,8 +25,9 @@ export function createApi({logger=console,route=async()=>null}={}){
     return send(result.status,body);
    }
    return send(404,{error:{code:'NOT_FOUND',requestId:id}});
-  }catch{
-   logger.error({requestId:id,code:'INTERNAL_ERROR'});
+  }catch(e){
+   // SQLSTATE and error class only: messages can carry customer data.
+   logger.error({requestId:id,code:'INTERNAL_ERROR',error:e?.name,sqlState:e?.code});
    if(!res.headersSent)send(500,{error:{code:'INTERNAL_ERROR',requestId:id}});else res.destroy();
   }
  });

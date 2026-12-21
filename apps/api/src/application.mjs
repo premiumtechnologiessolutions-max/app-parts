@@ -20,13 +20,24 @@ import {createOrderRead} from './order-read.mjs';
 import {createOrderCancel} from './order-cancel.mjs';
 import {createCheckoutRoute} from './checkout-route.mjs';
 import {createCheckoutService} from './checkout-service.mjs';
-export function createApplication({client,verifyToken,findAccount,logger}){
+import {createSessions,requireSameOriginWrite} from './session.mjs';
+import {createAppRoutes} from './app-routes.mjs';
+export function createApplication({client,verifyToken,findAccount,logger,site=null,limit,secureCookies=false,demo=false}){
  if(typeof client?.query!=='function'||typeof verifyToken!=='function'||typeof findAccount!=='function')throw new TypeError('Missing application dependencies');
  const authenticate=createAuthenticator({verifyToken,findAccount});
+ const sessions=createSessions(client,{secure:secureCookies});
+ // A bearer token always wins; the device cookie is only consulted without one.
+ const authenticateRequest=async req=>{
+  if(req.headers.authorization)return authenticate(req.headers.authorization);
+  const ctx=await sessions.resolve(req.headers.cookie);
+  if(ctx)requireSameOriginWrite(req);
+  return ctx;
+ };
+ const appRoutes=createAppRoutes({client,sessions,authenticate:authenticateRequest,limit,demo});
  const vehicles=createVehicleService(createVehicleRepository(client));
  const vehicleRoute=createVehicleRoute({authenticate,vehicles});
- const garageRoute=createGarageRoute({authenticate,garage:createGarageService(createGarageRepository(client))});
- const maintenanceRoute=createMaintenanceRoute({authenticate,maintenance:createMaintenanceService(client)});
+ const garageRoute=createGarageRoute({authenticate:(_,req)=>authenticateRequest(req),garage:createGarageService(createGarageRepository(client))});
+ const maintenanceRoute=createMaintenanceRoute({authenticate:(_,req)=>authenticateRequest(req),maintenance:createMaintenanceService(client)});
  const catalogRoute=createCatalogRoute({client});
  const partsRoute=createPartsRoute({client});
  const offersRoute=createOffersRoute({client});
@@ -34,5 +45,5 @@ export function createApplication({client,verifyToken,findAccount,logger}){
  const revisionRoute=createOfferRevisionRoute({authenticate,revise:createOfferRevision(client)});
  const orderRoute=createOrderRoute({authenticate,read:createOrderRead(client),cancel:createOrderCancel(client)});
  const checkoutRoute=createCheckoutRoute({authenticate,checkout:createCheckoutService(client)});
- return createApi({logger,route:async req=>(await checkoutRoute(req))??(await orderRoute(req))??(await revisionRoute(req))??(await supplierRoute(req))??(await offersRoute(req))??(await partsRoute(req))??(await catalogRoute(req))??(await maintenanceRoute(req))??(await garageRoute(req))??(await vehicleRoute(req))});
+ return createApi({logger,site,ready:()=>client.query('SELECT 1'),route:async req=>(await appRoutes(req))??(await checkoutRoute(req))??(await orderRoute(req))??(await revisionRoute(req))??(await supplierRoute(req))??(await offersRoute(req))??(await partsRoute(req))??(await catalogRoute(req))??(await maintenanceRoute(req))??(await garageRoute(req))??(await vehicleRoute(req))});
 }

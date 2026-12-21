@@ -1,0 +1,30 @@
+import {createServer} from 'node:http';
+import {randomUUID} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+export function createApi({logger=console}={}){
+ return createServer((req,res)=>{
+  const id=randomUUID();
+  res.setHeader('X-Request-Id',id);
+  res.setHeader('Content-Type','application/json; charset=utf-8');
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  const send=(status,body)=>{res.statusCode=status;res.end(JSON.stringify(body));};
+  try{
+   if(req.url==='/health/live'){
+    if(req.method!=='GET'){res.setHeader('Allow','GET');return send(405,{error:{code:'METHOD_NOT_ALLOWED',requestId:id}});}
+    return send(200,{status:'alive'});
+   }
+   return send(404,{error:{code:'NOT_FOUND',requestId:id}});
+  }catch{
+   logger.error({requestId:id,code:'INTERNAL_ERROR'});
+   if(!res.headersSent)send(500,{error:{code:'INTERNAL_ERROR',requestId:id}});else res.destroy();
+  }
+ });
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const port=Number(process.env.PORT??3000);
+ if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid PORT');
+ const server=createApi();server.requestTimeout=10000;server.headersTimeout=5000;
+ server.listen(port,'127.0.0.1');
+ for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>server.close(()=>process.exit(0)));
+}

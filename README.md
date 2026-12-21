@@ -23,7 +23,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ```
 Open `http://127.0.0.1:8080/prototypes/customer-mobile.html`. The interface is a bilingual English/Arabic RTL
 interactive prototype; it does not send requests, verify fitment, create real
-orders, access geolocation or charge money. Configure production services,
+orders, access geolocation or charge money. Review the Lebanon-focused visual
+asset gallery at `http://127.0.0.1:8080/prototypes/visual-library.html`.
+Configure production services,
 authorization, integration, deployment and security gates before any release.
 
 GitHub Actions runs domain, API, PostgreSQL and visual checks. See

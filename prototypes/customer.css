@@ -21,3 +21,5 @@
 [dir=rtl] .brand-mark span{transform:none}
 @media(max-width:900px){.primary.mobile a[data-icon]{flex-direction:column;gap:2px;padding:7px 4px;min-height:58px;font-size:.8rem}}
 @media(max-width:600px){.top-inner{gap:8px;flex-wrap:wrap}.brand{font-size:1.25rem;gap:5px}.brand-dot{margin:0 -5px}.brand-mark{font-size:1.05rem;padding:2px 7px 4px}.roadside-link{font-size:.78rem;gap:3px}.roadside-symbol{width:18px;height:18px;flex-basis:18px}.language-switch{padding:5px 9px;font-size:.8rem}.primary.mobile a[data-icon]{font-size:.72rem}main{padding-bottom:104px}}
+
+.brand-image{width:36px;height:36px;border-radius:8px;flex:none}.collection-link{min-height:44px;display:flex;align-items:center;gap:8px;color:var(--action);font-weight:650;margin-top:12px;text-decoration:none}.collection-link:hover{text-decoration:underline}

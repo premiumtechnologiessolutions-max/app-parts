@@ -21,3 +21,28 @@ Original procedural Blender geometry authored for this project. Generic vented
 disc, hat, collar, caliper and pads, with PBR materials; illustrative dimensions
 and shape. See build_brake_assembly.py for editable source, and the GLB for the
 actual exported asset. The WebP is a Blender render of the same geometry.
+
+## vehicle-studio
+OpenAI image generation, original six-tile studio collection of illustrative
+sedan, hatchback, SUV, pickup, van and electric fastback. Cropped equally from
+a 1536×1024 contact sheet; each 512×512 tile is independently versioned.
+Generic body styles only; not a model or fitment identification.
+
+## parts-studio
+Original generated studio collection: generic engine, gearbox, battery,
+suspension strut, wheel/tire and oil filter. Same crop policy as vehicle-studio.
+Illustrations do not establish part numbers, availability or interchange.
+
+## app-brand
+Original generated Mediterranean automotive campaign with generic cars, and
+a graphite/titanium/cobalt icon concept. Icon master and small browser variant
+are derivatives of the same generated artwork. Brand/trademark review pending;
+not app store production exports.
+
+## lebanon-model-candidates
+Original generated studio images guided by specific make/model/year references
+observed in Lebanese new-vehicle market reports and used-vehicle listings.
+Two six-tile sheets, each cropped equally. Every image is a candidate
+approximation, not an OEM photo, exact trim, proof of local availability, VIN
+identity, fitment or part compatibility. Exact visual/generation verification
+and rights review required before model-specific display in production.

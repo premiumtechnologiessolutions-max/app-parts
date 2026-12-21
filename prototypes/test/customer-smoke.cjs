@@ -6,7 +6,7 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
-const types = {'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary'};
+const types = {'.json':'application/json','.html':'text/html','.css':'text/css','.mjs':'text/javascript','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary'};
 async function main() {
  const server=createServer(async(req,res)=>{
   try {
@@ -56,6 +56,25 @@ async function main() {
    await page.locator('#language-switch').click();
    assert.equal(await page.locator('html').getAttribute('lang'),'en');
    assert.match(await page.locator('#search-result').textContent(),/educational brake assembly/);
+   await page.goto('http://127.0.0.1:'+server.address().port+'/prototypes/visual-library.html');
+   await page.waitForSelector('.asset-card');
+   assert.equal(await page.locator('.asset-card').count(),12);
+   await page.locator('.asset-card img').evaluateAll(imgs=>Promise.all(imgs.map(x=>x.decode())));
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), true);
+   await page.locator('#search').fill('Picanto');
+   assert.equal(await page.locator('.asset-card').count(),1);
+   await page.locator('#locale').click();
+   assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+   assert.match(await page.locator('.asset-card h2').textContent(), /بيكانتو/);
+   await page.locator('#search').fill('');
+   await page.locator('[data-group=models]').first().click();
+   assert.equal(await page.locator('.asset-card').count(),3);
+   assert.equal(await page.locator('.asset-card a[href$=".glb"]').count(),3);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), true);
+   if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'ap-library-rtl-'+viewport.width+'.png'),fullPage:true});
+   await page.locator('[data-group=lebanon]').first().click();
+   await page.locator('#locale').click();
+   if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'ap-library-'+viewport.width+'.png'),fullPage:true});
    assert.deepEqual(errors,[]);
    console.log('PASS',viewport.width,'px — image load, no overflow, garage draft, catalog, roadside draft, EN/AR locale and state preservation');
    await page.close();

@@ -1,5 +1,6 @@
 // Explicit copy keys, shared by both locales. Keep semantic keys stable.
 export const copy = {
+  "lebanonCollection": {"en":"Explore the Lebanon vehicle collection","ar":"استكشف مجموعة السيارات في لبنان"},
   "skip": {
     "en": "Skip to content",
     "ar": "تخطَّ إلى المحتوى"

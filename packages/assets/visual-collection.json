@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "group": "lebanon",
+      "image": "AP-LB-TOYOTA-HILUX-2019",
+      "en": "Toyota Hilux · 2019",
+      "ar": "تويوتا هايلوكس 2019",
+      "keywords": [
+        "Toyota",
+        "Hilux",
+        "AN120/AN130",
+        "2019"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-TOYOTA-LAND-CRUISER-2016",
+      "en": "Toyota Land Cruiser · 2016",
+      "ar": "تويوتا لاند كروزر 2016",
+      "keywords": [
+        "Toyota",
+        "Land Cruiser",
+        "J200",
+        "2016"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-TOYOTA-PRADO-2018",
+      "en": "Toyota Land Cruiser Prado · 2018",
+      "ar": "تويوتا برادو 2018",
+      "keywords": [
+        "Toyota",
+        "Land Cruiser Prado",
+        "J150",
+        "2018"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-NISSAN-SUNNY-2019",
+      "en": "Nissan Sunny · 2019",
+      "ar": "نيسان صني 2019",
+      "keywords": [
+        "Nissan",
+        "Sunny",
+        "N17",
+        "2019"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-MITSUBISHI-L200-2019",
+      "en": "Mitsubishi L200 · 2019",
+      "ar": "ميتسوبيشي L200 2019",
+      "keywords": [
+        "Mitsubishi",
+        "L200",
+        "KJ/KK/KL",
+        "2019"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-NISSAN-PATROL-2017",
+      "en": "Nissan Patrol · 2017",
+      "ar": "نيسان باترول 2017",
+      "keywords": [
+        "Nissan",
+        "Patrol",
+        "Y62",
+        "2017"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-KIA-PICANTO-2015",
+      "en": "Kia Picanto · 2015",
+      "ar": "كيا بيكانتو 2015",
+      "keywords": [
+        "Kia",
+        "Picanto",
+        "TA",
+        "2015"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-HYUNDAI-I10-2018",
+      "en": "Hyundai i10 · 2018",
+      "ar": "هيونداي i10 2018",
+      "keywords": [
+        "Hyundai",
+        "i10",
+        "IA",
+        "2018"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-TOYOTA-COROLLA-2016",
+      "en": "Toyota Corolla · 2016",
+      "ar": "تويوتا كورولا 2016",
+      "keywords": [
+        "Toyota",
+        "Corolla",
+        "E170",
+        "2016"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-BMW-3-SERIES-2006",
+      "en": "BMW 3 Series · 2006",
+      "ar": "بي إم دبليو الفئة الثالثة 2006",
+      "keywords": [
+        "BMW",
+        "3 Series",
+        "E90",
+        "2006"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-MERCEDES-C-CLASS-2012",
+      "en": "Mercedes-Benz C-Class · 2012",
+      "ar": "مرسيدس الفئة C 2012",
+      "keywords": [
+        "Mercedes-Benz",
+        "C-Class",
+        "W204",
+        "2012"
+      ]
+    },
+    {
+      "group": "lebanon",
+      "image": "AP-LB-AUDI-A4-2010",
+      "en": "Audi A4 · 2010",
+      "ar": "أودي A4 2010",
+      "keywords": [
+        "Audi",
+        "A4",
+        "B8",
+        "2010"
+      ]
+    },
+    {
+      "group": "vehicles",
+      "image": "AP-BODY-SEDAN",
+      "en": "Sedan",
+      "ar": "سيدان"
+    },
+    {
+      "group": "vehicles",
+      "image": "AP-BODY-HATCHBACK",
+      "en": "Hatchback",
+      "ar": "هاتشباك"
+    },
+    {
+      "group": "vehicles",
+      "image": "AP-BODY-SUV",
+      "en": "SUV / Crossover",
+      "ar": "دفع رباعي / كروس أوفر"
+    },
+    {
+      "group": "vehicles",
+      "image": "AP-BODY-PICKUP",
+      "en": "Pickup",
+      "ar": "بيك أب"
+    },
+    {
+      "group": "vehicles",
+      "image": "AP-BODY-VAN",
+      "en": "Commercial van",
+      "ar": "فان تجاري"
+    },
+    {
+      "group": "vehicles",
+      "image": "AP-BODY-ELECTRIC-FASTBACK",
+      "en": "Electric fastback",
+      "ar": "سيارة كهربائية"
+    },
+    {
+      "group": "parts",
+      "image": "AP-PART-ENGINE",
+      "en": "Engine assembly",
+      "ar": "المحرّك"
+    },
+    {
+      "group": "parts",
+      "image": "AP-PART-TRANSMISSION",
+      "en": "Transmission",
+      "ar": "ناقل الحركة"
+    },
+    {
+      "group": "parts",
+      "image": "AP-PART-BATTERY",
+      "en": "Battery",
+      "ar": "بطارية"
+    },
+    {
+      "group": "parts",
+      "image": "AP-PART-SUSPENSION",
+      "en": "Suspension strut",
+      "ar": "نظام التعليق"
+    },
+    {
+      "group": "parts",
+      "image": "AP-PART-WHEEL",
+      "en": "Wheel and tire",
+      "ar": "العجلة والإطار"
+    },
+    {
+      "group": "parts",
+      "image": "AP-PART-OIL-FILTER",
+      "en": "Oil filter",
+      "ar": "فلتر الزيت"
+    },
+    {
+      "group": "models",
+      "image": "AP-PART-BRAKE-PREVIEW",
+      "en": "Disc brake assembly",
+      "ar": "نظام المكابح القرصية",
+      "model": "AP-3D-BRAKE-ASSEMBLY"
+    },
+    {
+      "group": "models",
+      "image": "AP-PREVIEW-BATTERY-ASSEMBLY",
+      "en": "Battery assembly",
+      "ar": "مجسّم البطارية",
+      "model": "AP-3D-BATTERY-ASSEMBLY"
+    },
+    {
+      "group": "models",
+      "image": "AP-PREVIEW-COILOVER-ASSEMBLY",
+      "en": "Coilover assembly",
+      "ar": "مجسّم نظام التعليق",
+      "model": "AP-3D-COILOVER-ASSEMBLY"
+    },
+    {
+      "group": "brand",
+      "image": "AP-BRAND-CAMPAIGN",
+      "en": "Lebanon-inspired automotive campaign",
+      "ar": "صورة الحملة بطابع لبناني"
+    },
+    {
+      "group": "brand",
+      "image": "AP-APP-ICON-MASTER",
+      "en": "App icon concept",
+      "ar": "تصميم أيقونة التطبيق"
+    },
+    {
+      "group": "brand",
+      "image": "AP-APP-ICON-SMALL",
+      "en": "Compact icon variant",
+      "ar": "نسخة الأيقونة المصغرة"
+    }
+  ]
+}

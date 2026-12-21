@@ -29,3 +29,20 @@ download. A production viewer, draco/meshopt LOD policy, technical translation r
 representative-device profiling remain future release work.
 
 Run validation from root: `node --test packages/assets/test/*.test.mjs`.
+
+## Lebanon visual collection
+
+The second collection expands the local model-reference, generic body-style,
+parts and brand candidates. See `source/lebanon-market.md` for selection
+evidence and limitations. Run the local static server in the repository README
+and open `prototypes/visual-library.html` to search/filter the bilingual
+collection and download lightweight images and editable GLBs. Model references
+are illustrative, not exact OEM photos or fitment data.
+
+Build the two additional procedural models:
+```sh
+blender -b --factory-startup -t 4 -P packages/assets/source/build_component_collection.py
+for stem in battery-assembly coilover-assembly; do
+  magick "packages/assets/images/$stem-v1.png" -strip -quality 84 "packages/assets/images/$stem-v1.webp"
+done
+```

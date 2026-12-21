@@ -1,20 +1,45 @@
-import test from 'node:test';import assert from 'node:assert/strict';
-import {dictionaries} from '../public/js/i18n.js';import {html,raw} from '../public/js/html.js';
-import {symptoms} from '../public/js/symptoms.js';import {existsSync,readFileSync} from 'node:fs';import {photos} from '../public/js/photos.js';
-import * as domain from '../../../packages/domain/src/taxonomy.mjs';import {governorates} from '../../api/src/customer.mjs';
-const shape=o=>Object.entries(o).map(([k,v])=>typeof v==='object'&&!Array.isArray(v)?[k,shape(v)]:[k,Array.isArray(v)?v.length:typeof v]).sort((a,b)=>a[0]<b[0]?-1:1);
-test('Arabic and English have the same strings',()=>assert.deepEqual(shape(dictionaries.ar),shape(dictionaries.en)));
-test('client vocabulary matches the domain',()=>{
- assert.deepEqual(symptoms,[...domain.symptoms]);
- for(const d of Object.values(dictionaries)){assert.deepEqual(Object.keys(d.zone).sort(),[...domain.zones].sort());assert.deepEqual(Object.keys(d.gov).sort(),[...governorates].sort());}
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dictionaries } from '../public/js/i18n.js';
+import { html, raw } from '../public/js/html.js';
+import { symptoms } from '../public/js/symptoms.js';
+import { existsSync } from 'node:fs';
+import { photos } from '../public/js/photos.js';
+import { generations } from '../public/js/visuals.js';
+import * as domain from '../../../packages/domain/src/taxonomy.mjs';
+import { governorates } from '../../api/src/customer.mjs';
+const shape = o =>
+  Object.entries(o)
+    .map(([k, v]) =>
+      typeof v === 'object' && !Array.isArray(v)
+        ? [k, shape(v)]
+        : [k, Array.isArray(v) ? v.length : typeof v],
+    )
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+test('Arabic and English have the same strings', () =>
+  assert.deepEqual(shape(dictionaries.ar), shape(dictionaries.en)));
+test('client vocabulary matches the domain', () => {
+  assert.deepEqual(symptoms, [...domain.symptoms]);
+  for (const d of Object.values(dictionaries)) {
+    assert.deepEqual(Object.keys(d.zone).sort(), [...domain.zones].sort());
+    assert.deepEqual(Object.keys(d.gov).sort(), [...governorates].sort());
+  }
 });
-const file=p=>new URL('../public/img/'+p,import.meta.url);
-test('every part kind has a photo, and every referenced car photo exists with spots inside it',()=>{
- for(const k of Object.keys(domain.kinds))assert.ok(existsSync(file(`parts/${k}.webp`)),k);
- const used=[...readFileSync(new URL('../public/js/visuals.js',import.meta.url),'utf8').matchAll(/,\d{4},'([a-z0-9-]+)'\]/g)].map(m=>m[1]);assert.ok(used.length>20);
- for(const k of [...used,'body-sedan','body-hatch','body-suv','body-pickup']){assert.ok(photos[k]&&existsSync(file(`cars/${k}.webp`)),k);for(const s of ['lamp','hood','front','rear'])for(const v of photos[k][s])assert.ok(v>0&&v<100,k);}
+const file = p => new URL('../public/img/' + p, import.meta.url);
+test('every part kind has a photo, and every referenced car photo exists with spots inside it', () => {
+  for (const k of Object.keys(domain.kinds)) assert.ok(existsSync(file(`parts/${k}.webp`)), k);
+  const used = generations.map(g => g[4]);
+  assert.ok(used.length > 20);
+  for (const k of [...used, 'body-sedan', 'body-hatch', 'body-suv', 'body-pickup']) {
+    assert.ok(photos[k] && existsSync(file(`cars/${k}.webp`)), k);
+    for (const s of ['lamp', 'hood', 'front', 'rear'])
+      for (const v of photos[k][s]) assert.ok(v > 0 && v < 100, k);
+  }
 });
-test('templates escape everything except explicit markup',()=>{
- assert.equal(String(html`<b title="${'"><script>'}">${'<i>'}</b>`),'<b title="&quot;&gt;&lt;script&gt;">&lt;i&gt;</b>');
- assert.equal(String(html`${[raw('<i>'),null,false,0]}`),'<i>0');
+test('templates escape everything except explicit markup', () => {
+  assert.equal(
+    String(html`<b title="${'"><script>'}">${'<i>'}</b>`),
+    '<b title="&quot;&gt;&lt;script&gt;">&lt;i&gt;</b>',
+  );
+  assert.equal(String(html`${[raw('<i>'), null, false, 0]}`), '<i>0');
 });

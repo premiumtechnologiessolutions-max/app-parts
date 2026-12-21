@@ -1,11 +1,43 @@
 // Per-device conveniences only. Anything that matters lives on the server.
-const read=(k,d)=>{try{return localStorage.getItem('ap.'+k)??d;}catch{return d;}};
-const write=(k,v)=>{try{v==null?localStorage.removeItem('ap.'+k):localStorage.setItem('ap.'+k,v);}catch{/* private mode */}};
-export const store={
- garage:[],suppliers:[],demo:false,
- get lang(){return read('lang','ar')==='en'?'en':'ar';},set lang(v){write('lang',v);},
- get car(){const id=read('car');return this.garage.find(c=>c.id===id)??this.garage[0]??null;},
- set car(id){write('car',id);},
- get contact(){try{return JSON.parse(read('contact','{}'));}catch{return {};}},
- set contact(v){write('contact',JSON.stringify(v));}
+const read = (k, d) => {
+  try {
+    return localStorage.getItem('ap.' + k) ?? d;
+  } catch {
+    return d;
+  }
+};
+const write = (k, v) => {
+  try {
+    v == null ? localStorage.removeItem('ap.' + k) : localStorage.setItem('ap.' + k, v);
+  } catch {
+    /* private mode */
+  }
+};
+export const store = {
+  garage: [],
+  suppliers: [],
+  demo: false,
+  get lang() {
+    return read('lang', 'ar') === 'en' ? 'en' : 'ar';
+  },
+  set lang(v) {
+    write('lang', v);
+  },
+  get car() {
+    const id = read('car');
+    return this.garage.find(c => c.id === id) ?? this.garage[0] ?? null;
+  },
+  set car(id) {
+    write('car', id);
+  },
+  get contact() {
+    try {
+      return JSON.parse(read('contact', '{}'));
+    } catch {
+      return {};
+    }
+  },
+  set contact(v) {
+    write('contact', JSON.stringify(v));
+  },
 };

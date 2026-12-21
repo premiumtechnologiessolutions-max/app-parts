@@ -18,6 +18,8 @@ import {createOfferRevision} from './offer-revision.mjs';
 import {createOrderRoute} from './order-route.mjs';
 import {createOrderRead} from './order-read.mjs';
 import {createOrderCancel} from './order-cancel.mjs';
+import {createCheckoutRoute} from './checkout-route.mjs';
+import {createCheckoutService} from './checkout-service.mjs';
 export function createApplication({client,verifyToken,findAccount,logger}){
  if(typeof client?.query!=='function'||typeof verifyToken!=='function'||typeof findAccount!=='function')throw new TypeError('Missing application dependencies');
  const authenticate=createAuthenticator({verifyToken,findAccount});
@@ -31,5 +33,6 @@ export function createApplication({client,verifyToken,findAccount,logger}){
  const supplierRoute=createSupplierRoute({authenticate,supplier:createSupplierService(client)});
  const revisionRoute=createOfferRevisionRoute({authenticate,revise:createOfferRevision(client)});
  const orderRoute=createOrderRoute({authenticate,read:createOrderRead(client),cancel:createOrderCancel(client)});
- return createApi({logger,route:async req=>(await orderRoute(req))??(await revisionRoute(req))??(await supplierRoute(req))??(await offersRoute(req))??(await partsRoute(req))??(await catalogRoute(req))??(await maintenanceRoute(req))??(await garageRoute(req))??(await vehicleRoute(req))});
+ const checkoutRoute=createCheckoutRoute({authenticate,checkout:createCheckoutService(client)});
+ return createApi({logger,route:async req=>(await checkoutRoute(req))??(await orderRoute(req))??(await revisionRoute(req))??(await supplierRoute(req))??(await offersRoute(req))??(await partsRoute(req))??(await catalogRoute(req))??(await maintenanceRoute(req))??(await garageRoute(req))??(await vehicleRoute(req))});
 }

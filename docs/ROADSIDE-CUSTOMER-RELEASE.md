@@ -18,6 +18,6 @@ The technician cannot reassert an existing stop or release it as the customer.
 Internal API adapters bind identity from authenticated context, validate the
 request shape and send parameterized SQL. No public route, notification
 delivery, physical-safety certification or real dispatch has been enabled.
-Expired unresolved changes remain blocking; explicit expiry/withdrawal
-workflow, operational access controls and production user experience are
-separate gates.
+Expired unresolved changes remain blocking until explicitly closed by the
+0044 expiry/withdrawal commands. Scheduling, operational access controls and
+production user experience are separate gates.

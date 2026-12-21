@@ -13,6 +13,8 @@ import {createPartsRoute} from './parts-route.mjs';
 import {createOffersRoute} from './offers-route.mjs';
 import {createSupplierRoute} from './supplier-route.mjs';
 import {createSupplierService} from './supplier-service.mjs';
+import {createOfferRevisionRoute} from './offer-revision-route.mjs';
+import {createOfferRevision} from './offer-revision.mjs';
 export function createApplication({client,verifyToken,findAccount,logger}){
  if(typeof client?.query!=='function'||typeof verifyToken!=='function'||typeof findAccount!=='function')throw new TypeError('Missing application dependencies');
  const authenticate=createAuthenticator({verifyToken,findAccount});
@@ -24,5 +26,6 @@ export function createApplication({client,verifyToken,findAccount,logger}){
  const partsRoute=createPartsRoute({client});
  const offersRoute=createOffersRoute({client});
  const supplierRoute=createSupplierRoute({authenticate,supplier:createSupplierService(client)});
- return createApi({logger,route:async req=>(await supplierRoute(req))??(await offersRoute(req))??(await partsRoute(req))??(await catalogRoute(req))??(await maintenanceRoute(req))??(await garageRoute(req))??(await vehicleRoute(req))});
+ const revisionRoute=createOfferRevisionRoute({authenticate,revise:createOfferRevision(client)});
+ return createApi({logger,route:async req=>(await revisionRoute(req))??(await supplierRoute(req))??(await offersRoute(req))??(await partsRoute(req))??(await catalogRoute(req))??(await maintenanceRoute(req))??(await garageRoute(req))??(await vehicleRoute(req))});
 }

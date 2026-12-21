@@ -29,7 +29,7 @@ try{
  const thief=await open();await thief.goto(invite);await thief.locator('.notice.bad').waitFor();
  const url=buyer.url();await buyer.reload();await buyer.locator('.trip [aria-current]').waitFor();assert.equal((await buyer.locator('h1').textContent()).trim(),'وصلت');
  await thief.goto(url);await thief.locator('[role=alert]').waitFor();
- await buyer.goto(base+'/garage');await buyer.locator('.actions a').click();await buyer.locator('#what').fill('كوليهات بريك');await buyer.locator('form .btn').click();await buyer.locator('.partrow h3').waitFor();
+ await buyer.goto(base+'/garage');await buyer.locator('.actions a').click();await buyer.locator('#what').fill('كوليهات بريك');await buyer.locator('form .btn').click();await buyer.locator('.entry h3').waitFor();
  for(const width of [320,1280])for(const lang of ['ar','en']){
   await buyer.setViewportSize({width,height:800});await buyer.evaluate(l=>localStorage.setItem('ap.lang',l),lang);
   for(const path of ['','garage','garage/add','parts','orders','roadside']){await buyer.goto(`${base}/${path}`);await buyer.locator('main h1').first().waitFor();await snap(buyer,`${path.replace('/','-')||'home'}-${lang}-${width}`);}

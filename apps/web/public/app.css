@@ -157,6 +157,6 @@ dialog .actions{margin-top:20px;gap:10px;flex-wrap:nowrap}dialog .btn{flex:1}dia
  .split{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start}.split>*{margin-top:0!important}.buybar{position:static}
  .spot[data-zone=engine]{--reach:112px}.spot[data-zone=lights]{--reach:150px}.spots,.spots:first-child{margin-block:60px 48px}
 }
-@media(max-width:380px){:root{--gut:14px}.stuck{padding:0 11px;font-size:12.5px}.stuck .icon{display:none}.logo b{font-size:16px}.logo svg{width:30px;height:30px}.lang{padding:0 7px;font-size:13px}.partrow{grid-template-columns:84px 1fr}.partrow .shot{width:84px}.spot span{padding:9px 10px;font-size:12.5px}.choices label{padding-inline:12px;font-size:14.5px}}
+@media(max-width:380px){:root{--gut:14px}.stuck{padding:0 11px;font-size:12.5px}.stuck .icon{display:none}.logo b{font-size:16px}.logo svg{width:30px;height:30px}.lang{padding:0 7px;font-size:13px}.partrow{grid-template-columns:84px 1fr}.partrow .shot{width:84px}.spot span{padding:9px 10px;font-size:12.5px}.spot[data-zone=engine] span{transform:translateX(-72%)}.choices label{padding-inline:12px;font-size:14.5px}}
 @media(prefers-reduced-motion:no-preference){.btn,.spot span,.tiles a,.pick{transition:background-color .15s,color .15s}}
 @media(prefers-reduced-motion:reduce){.wait{animation:none;width:100%}}

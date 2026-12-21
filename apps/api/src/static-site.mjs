@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {join,relative,extname,sep} from 'node:path';
 
-const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8'};
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8'};
 const security={
  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
  'Referrer-Policy':'same-origin','X-Content-Type-Options':'nosniff','Cross-Origin-Opener-Policy':'same-origin','Permissions-Policy':'geolocation=(self), camera=(), microphone=(), payment=()'
@@ -15,7 +15,7 @@ export async function loadSite(root){
  for(const entry of await readdir(root,{recursive:true,withFileTypes:true})){
   if(!entry.isFile()||!types[extname(entry.name)])continue;
   const full=join(entry.parentPath,entry.name),body=await readFile(full),ext=extname(entry.name);
-  files.set('/'+relative(root,full).split(sep).join('/'),{body,type:types[ext],etag:'"'+createHash('sha256').update(body).digest('base64url').slice(0,22)+'"',gzip:['.woff2','.png'].includes(ext)?null:gzipSync(body),font:ext==='.woff2'});
+  files.set('/'+relative(root,full).split(sep).join('/'),{body,type:types[ext],etag:'"'+createHash('sha256').update(body).digest('base64url').slice(0,22)+'"',gzip:['.woff2','.png','.webp'].includes(ext)?null:gzipSync(body),font:ext==='.woff2'});
  }
  if(!files.has('/index.html'))throw new Error('Site has no index.html');
  return function serve(req,res){

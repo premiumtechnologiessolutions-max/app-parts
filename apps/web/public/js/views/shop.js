@@ -2,8 +2,8 @@ import {html} from '../html.js';
 import {store} from '../store.js';
 import {api} from '../api.js';
 import {t,pick,describe,money,errorText} from '../i18n.js';
-import {partArt} from '../drawings.js';
-import {$,plate,partRow,fitTag,empty,busy,toast} from '../ui.js';
+import {partPhoto} from '../visuals.js';
+import {$,mine,finder,partRow,fitTag,empty,busy,toast} from '../ui.js';
 const zones=['brakes','service','battery','engine','suspension','tyres','lights','exhaust'];
 export async function partsList({query,go}){
  const zone=zones.includes(query.get('zone'))?query.get('zone'):'',q=query.get('q')??'',car=store.car;
@@ -11,9 +11,9 @@ export async function partsList({query,go}){
  const title=zone?t.zone[zone]:t.parts;
  return {title,body:html`<div class="wrap">
   <div class="head"><h1>${q?`«${q}»`:title}</h1></div>
-  <form class="finder" role="search"><input class="input" name="q" type="search" maxlength="80" value="${q}" aria-label="${t.search}" placeholder="${t.search}" enterkeyhint="search"><button class="btn">${t.searchGo}</button></form>
+  ${finder(q)}
   <nav class="chips" aria-label="${t.carMap}"><a href="/parts" ${!zone?html`aria-current="true"`:''}>${t.allParts}</a>${zones.map(z=>html`<a href="/parts?zone=${z}" ${z===zone?html`aria-current="true"`:''}>${t.zone[z]}</a>`)}</nav>
-  <p class="mine">${car?html`<a class="plate" href="/garage" aria-label="${t.changeCar}">${plate(car)}</a>`:html`<a class="plate blank" href="/garage/add"><span class="body"><b>${t.addCar}</b><small>${t.addCarHint}</small></span></a>`}</p>
+  ${mine(car)}
   ${items.length?html`<ul class="rows partlist">${items.map(partRow)}</ul>`:empty(t.noneTitle,t.noneBody,html`<a class="btn" href="/">${t.goHome}</a>`)}</div>`,
  mount(root){
   root.querySelector('.chips [aria-current]')?.scrollIntoView({block:'nearest',inline:'center'});
@@ -24,12 +24,12 @@ export async function partPage({params,go}){
  const car=store.car,p=await api.part(params.id,car?.variantId),first=p.offers.find(o=>o.condition==='new')??p.offers[0],blocked=p.fit==='incompatible';
  const note=p.fit==='verified'?'':blocked?t.neverAsk:p.fit==='unknown'?t.unknownAsk:t.noCarAsk;
  return {title:pick(p.name),body:html`<div class="wrap split">
-  <div class="stack"><div class="hero-part">${partArt(p.kind)}<div><h1>${pick(p.name)}</h1>${fitTag(p.fit)}</div></div>
+  <div class="stack product">${partPhoto(p.kind)}<div><h1>${pick(p.name)}</h1>${fitTag(p.fit)}</div>
    ${note?html`<p class="notice ${blocked?'bad':''}">${note}${car?'':html` <a href="/garage/add">${t.addCar}</a>`}</p>`:''}
    <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd><span class="ltr">${p.partNumber}</span></dd></dl></div>
-  ${p.offers.length?html`<form class="stack section"><fieldset><legend><h2>${t.pickOffer}</h2></legend><ul class="rows">${p.offers.map(o=>html`<li><label class="offer"><input type="radio" name="offer" value="${o.id}" ${o===first?html`checked`:''}><span><strong>${o.supplier}</strong><br><span class="small muted">${t.condition[o.condition]}، ${t.left(o.available)}</span></span><span class="price">${money(o.unitMinor)}</span></label></li>`)}</ul></fieldset>
+  ${p.offers.length?html`<form class="stack section"><fieldset><legend><h2>${t.pickOffer}</h2></legend><ul class="offers">${p.offers.map(o=>html`<li><label class="offer"><input type="radio" name="offer" value="${o.id}" ${o===first?html`checked`:''}><span><strong>${o.supplier}</strong><br><span class="small muted">${t.condition[o.condition]}، ${t.left(o.available)}</span></span><span class="price">${money(o.unitMinor)}</span></label></li>`)}</ul></fieldset>
    <div class="sumline"><div class="qty" role="group" aria-label="${t.quantity}"><button type="button" data-q="-1" aria-label="${t.less}">−</button><output aria-live="polite">1</output><button type="button" data-q="1" aria-label="${t.more}">+</button></div><div>${t.total} <span class="price" data-total></span></div></div>
-   <button class="btn wide" ${blocked?html`disabled`:''}>${t.buy}</button></form>`:empty(t.noOffers,t.noneBody,html`<a class="btn" href="/parts?zone=${p.zone}">${t.zone[p.zone]}</a>`)}</div>`,
+   <div class="buybar"><button class="btn wide" ${blocked?html`disabled`:''}>${t.buy}</button></div></form>`:empty(t.noOffers,t.noneBody,html`<a class="btn" href="/parts?zone=${p.zone}">${t.zone[p.zone]}</a>`)}</div>`,
  mount(root){
   const form=$('form',root);if(!form)return;let n=1;
   const paint=()=>{const o=p.offers.find(x=>x.id===form.offer.value)??p.offers[0],max=Math.min(o.available,20);n=Math.min(Math.max(1,n),max);
@@ -52,7 +52,7 @@ export async function checkout({params,query,go}){
    ${field('note',t.note,html`<input class="input" id="note" name="note" maxlength="500">`)}
    <div class="notice good"><strong>${t.pay}</strong><br><span class="small">${t.payNote}</span></div>
    <p class="error" data-form role="alert" hidden></p><button class="btn wide">${t.place}</button><p class="small muted">${t.shareNote}</p></form>
-  <aside class="receipt stack"><div class="hero-part">${partArt(p.kind)}<div><h2>${pick(p.name)}</h2>${fitTag(p.fit)}</div></div>
+  <aside class="receipt stack"><div class="brief">${partPhoto(p.kind)}<div><h2>${pick(p.name)}</h2>${fitTag(p.fit)}</div></div>
    <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${n}</dd><dt>${t.total}</dt><dd class="price">${money(BigInt(o.unitMinor)*BigInt(n))}</dd></dl></aside></div>`,
  mount(root){
   const form=$('form',root);

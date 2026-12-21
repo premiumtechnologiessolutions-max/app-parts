@@ -3,13 +3,13 @@ import {store} from '../store.js';
 import {api} from '../api.js';
 import {refreshMe} from '../app.js';
 import {t,carName,when} from '../i18n.js';
-import {carSide} from '../drawings.js';
-import {$,plate,empty,confirmBox,toast,fail,busy} from '../ui.js';
+import {carPhoto,icon} from '../visuals.js';
+import {$,carLabel,empty,confirmBox,toast,fail,busy} from '../ui.js';
 export async function garage({reload}){
  const cars=store.garage;
- return {title:t.garage,body:html`<div class="wrap narrow"><div class="head"><h1>${t.yourGarage}</h1>${cars.length?html`<a class="btn" href="/garage/add">${t.addCar}</a>`:''}</div>
-  ${cars.length?html`<ul class="rows">${cars.map(c=>html`<li class="carcard">${carSide(c.body)}<div><span class="plate">${plate(c)}</span><div class="actions">
-   ${store.car?.id===c.id?html`<strong class="fit verified">${t.active}</strong>`:html`<button class="textlink" type="button" data-use="${c.id}">${t.use}</button>`}<a class="textlink" href="/garage/${c.id}">${t.history}</a><button class="textlink" type="button" data-remove="${c.id}">${t.remove}</button></div></div></li>`)}</ul>`
+ return {title:t.garage,body:html`<div class="wrap narrow"><div class="head"><h1>${t.yourGarage}</h1>${cars.length?html`<a class="btn sm" href="/garage/add">${t.addCar}</a>`:''}</div>
+  ${cars.length?html`<ul class="cars">${cars.map(c=>html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c)}<div class="actions">
+   ${store.car?.id===c.id?html`<span class="fit verified">${icon('check')}${t.active}</span>`:html`<button class="textlink" type="button" data-use="${c.id}">${t.use}</button>`}<a class="textlink" href="/garage/${c.id}">${t.history}</a><button class="textlink" type="button" data-remove="${c.id}">${t.remove}</button></div></li>`)}</ul><p class="small muted section">${t.photoNote}</p>`
   :empty(t.noCars,t.addCarHint,html`<a class="btn" href="/garage/add">${t.addCar}</a>`)}</div>`,
  mount(root){
   const click=async e=>{
@@ -28,10 +28,10 @@ export async function addCar({go}){
   function draw(focus=true){
    const crumbs=[make&&(ar?make.makeAr:make.make),model&&(ar?model.modelAr:model.model),year].filter(Boolean);
    const years=model?uniq(model.variants.map(v=>v.year)):[],engines=year?model.variants.filter(v=>v.year===year):[];
-   const [title,list]=!make?[t.make,makes.map((m,i)=>[i,ar?m.makeAr:m.make])]:!model?[t.model,make.models.map((m,i)=>[i,ar?m.modelAr:m.model])]:!year?[t.year,years.map(y=>[y,y])]:!variant?[t.engine,engines.map((v,i)=>[i,`${v.engine} ${t.litre}`])]:[t.nick,null];
-   box.innerHTML=html`<h1 tabindex="-1">${title}</h1>${crumbs.length?html`<div class="crumbs"><span class="plate"><span class="body"><b>${crumbs.slice(0,2).join(' ')}</b><small class="ltr">${crumbs[2]}</small></span></span></div>`:html`<p class="muted">${t.addCarHint}</p><br>`}
-    ${list?html`<div class="pickgrid">${list.map(([v,l])=>html`<button class="pick" type="button" data-v="${v}">${l}</button>`)}</div>`
-    :html`<form class="stack">${carSide(variant.body)}<div class="field"><label for="nick">${t.nick}</label><small>${t.nickHint}</small><input class="input" id="nick" name="nick" maxlength="80"></div><button class="btn wide">${t.saveCar}</button></form>`}
+   const [title,list]=!make?[t.make,makes.map((m,i)=>[i,ar?m.makeAr:m.make])]:!model?[t.model,make.models.map((m,i)=>[i,ar?m.modelAr:m.model,{make:make.make,model:m.model,...m.variants[0]}])]:!year?[t.year,years.map(y=>[y,y,{make:make.make,model:model.model,...model.variants.find(v=>v.year===y)}])]:!variant?[t.engine,engines.map((v,i)=>[i,`${v.engine} ${t.litre}`])]:[t.nick,null];
+   box.innerHTML=html`<h1 tabindex="-1">${title}</h1>${crumbs.length?html`<p class="muted">${crumbs.join(' ')}</p>`:html`<p class="muted">${t.addCarHint}</p>`}
+    ${list?html`<div class="pickgrid">${list.map(([v,l,photo])=>html`<button class="pick" type="button" data-v="${v}">${photo?carPhoto(photo):''}${l}</button>`)}</div>`
+    :html`<form class="stack">${carPhoto({make:make.make,model:model.model,...variant})}<div class="field"><label for="nick">${t.nick}</label><small>${t.nickHint}</small><input class="input" id="nick" name="nick" maxlength="80"></div><button class="btn wide">${t.saveCar}</button></form>`}
     ${make?html`<button class="textlink" type="button" data-back>${t.back}</button>`:html`<p class="small muted section">${t.notListed} <a href="/parts">${t.allParts}</a></p>`}`.s;
    if(focus)$('h1',box).focus();
   }
@@ -55,8 +55,8 @@ export async function carHistory({params,reload}){
  const car=store.garage.find(c=>c.id===params.id);
  if(!car)throw Object.assign(new Error('missing'),{code:'NOT_FOUND',status:404});
  const rows=await api.history(car.id),now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
- return {title:t.history,body:html`<div class="wrap split"><section class="stack"><span class="plate">${plate(car)}</span><h1>${t.history}</h1>
-  ${rows.length?html`<ul class="rows">${rows.map(r=>html`<li class="log"><div class="partrow"><strong>${when(r.performed_at)}</strong><div><h3>${r.category}</h3>${r.description!==r.category?html`<p>${r.description}</p>`:''}${r.odometer_km!=null?html`<p class="small muted"><span class="ltr">${r.odometer_km.toLocaleString('en-US')} km</span></p>`:''}</div></div></li>`)}</ul>`:html`<p class="muted">${t.noHistory}</p>`}</section>
+ return {title:t.history,body:html`<div class="wrap split"><section class="stack"><div class="carcard"><div class="mycar">${carLabel(car)}</div>${carPhoto(car)}</div><h1>${t.history}</h1>
+  ${rows.length?html`<ul class="rows">${rows.map(r=>html`<li class="entry"><div><p class="small muted">${when(r.performed_at)}</p><h3>${r.category}</h3>${r.description!==r.category?html`<p>${r.description}</p>`:''}${r.odometer_km!=null?html`<p class="small muted"><span class="ltr">${r.odometer_km.toLocaleString('en-US')} km</span></p>`:''}</div></li>`)}</ul>`:html`<p class="muted">${t.noHistory}</p>`}</section>
   <form class="stack section receipt"><h2>${t.addHistory}</h2><div class="field"><label for="what">${t.what}</label><input class="input" id="what" name="what" maxlength="80" required></div>
    <div class="two"><div class="field"><label for="date">${t.when}</label><input class="input" id="date" name="date" type="date" max="${today}" value="${today}" required></div><div class="field"><label for="km">${t.km}</label><input class="input" id="km" name="km" type="number" inputmode="numeric" min="0" max="2000000" dir="ltr"></div></div>
    <div class="field"><label for="more">${t.details}</label><textarea class="input" id="more" name="more" maxlength="2000"></textarea></div><button class="btn wide">${t.saveHistory}</button></form></div>`,

@@ -2,7 +2,7 @@ import {html} from './html.js';
 import {api} from './api.js';
 import {store} from './store.js';
 import {t,errorText} from './i18n.js';
-import {icon,logo} from './drawings.js';
+import {icon,logo} from './visuals.js';
 import {$,empty} from './ui.js';
 import {home} from './views/home.js';
 import {partsList,partPage,checkout} from './views/shop.js';

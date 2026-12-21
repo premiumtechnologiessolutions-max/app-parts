@@ -11,9 +11,9 @@ const snap=async(p,name)=>{
 };
 try{
  const buyer=await open();
- await buyer.goto(base);await buyer.locator('.carmap').waitFor();assert.equal(await buyer.locator('html').getAttribute('dir'),'rtl');await snap(buyer,'home-new');
- await buyer.locator('.plate.blank').click();for(const x of ['تويوتا','كورولا','2016'])await buyer.getByRole('button',{name:x,exact:true}).click();
- await buyer.locator('form .btn').click();await buyer.locator('.bay .plate:not(.blank)').waitFor();await snap(buyer,'home-car');
+ await buyer.goto(base);await buyer.locator('.spots').waitFor();assert.equal(await buyer.locator('html').getAttribute('dir'),'rtl');await snap(buyer,'home-new');
+ await buyer.locator('.bay .btn').click();for(const x of ['تويوتا','كورولا','2016'])await buyer.getByRole('button',{name:x,exact:true}).click();
+ await buyer.locator('form .btn').click();await buyer.locator('.bay .mycar').waitFor();await snap(buyer,'home-car');
  await buyer.locator('[data-zone=brakes]').focus();await buyer.keyboard.press('Enter');
  await buyer.locator('.partrow').first().waitFor();await snap(buyer,'parts');
  await buyer.locator('.partrow').filter({has:buyer.locator('.fit.verified')}).filter({has:buyer.locator('.price')}).first().click();

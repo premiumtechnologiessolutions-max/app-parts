@@ -1,13 +1,13 @@
 import {store} from './store.js';
 const words={
  ar:{
-  home:'سيارتي',parts:'القطع',orders:'طلباتي',garage:'الكراج',roadside:'علقت عالطريق',skip:'روح عالمحتوى',language:'English',
+  home:'سيارتي',parts:'القطع',orders:'طلباتي',garage:'الكراج',roadside:'علقت؟',skip:'روح عالمحتوى',language:'English',
   demo:'نسخة تجريبية: الأسعار والمورّدين مش حقيقيين.',
-  ask:'شو بدها سيارتك؟',askSub:'كبّس على القطعة يلي بدك ياها.',search:'اسم القطعة أو رقمها',searchGo:'فتّش',addCar:'زيد سيارتك',addCarHint:'لنقلّك شو بيركب عليها',changeCar:'غيّر السيارة',
+  ask:'شو بدها سيارتك؟',askSub:'فتّش عن قطعة، أو كبّس عالسيارة.',sections:'الأقسام',photoNote:'الصور للتوضيح، ممكن تختلف عن سيارتك.',search:'اسم القطعة أو رقمها',searchGo:'فتّش',addCar:'زيد سيارتك',addCarHint:'لنقلّك شو بيركب عليها',changeCar:'غيّرها',
   symptomsTitle:'ما بتعرف شو القطعة؟',symptomsSub:'اختار شو عم يصير معك. هيدا مش تشخيص، بس بيوصّلك عالقسم الصح.',openOrder:'طلبك ماشي',
   zone:{engine:'موتور',service:'فلاتر',battery:'بطارية',lights:'أضوية',brakes:'بريك',tyres:'دواليب',suspension:'تعليق',exhaust:'إشكمان'},carMap:'خريطة السيارة',allParts:'كل القطع',
   fits:'بتركب عسيارتك',unknown:'مش مأكّد إنها بتركب',never:'ما بتركب عسيارتك',from:'من',noOffers:'مش متوفّرة هلّق',offersN:n=>n===1?'مورّد واحد':n===2?'مورّدين':`${n} مورّدين`,
-  noneTitle:'ما لقينا شي',noneBody:'جرّب كلمة تانية، أو اختار القسم من خريطة السيارة.',forCar:'لسيارة',noCarFit:'زيد سيارتك لتعرف إذا بتركب.',
+  noneTitle:'ما لقينا شي',noneBody:'جرّب كلمة تانية، أو اختار القسم من فوق.',forCar:'لسيارة',noCarFit:'زيد سيارتك لتعرف إذا بتركب.',
   partNo:'رقم القطعة',maker:'الشركة',pickOffer:'اختار المورّد',condition:{new:'جديدة',used:'مستعملة',remanufactured:'مجدّدة'},left:n=>`باقي ${n}`,quantity:'الكمية',more:'زيد حبّة',less:'نقّص حبّة',buy:'كمّل الطلب',
   unknownAsk:'ما عنا تأكيد إنها بتركب. اسأل المورّد لما يحكيك قبل ما يبعتها.',neverAsk:'هالقطعة ما بتركب على سيارتك. رجاع اختار غيرها.',noCarAsk:'ما اخترت سيارة، فما فينا نتأكد إنها بتركب.',
   checkout:'لوين منبعتها؟',name:'اسمك',phone:'رقم تلفونك',phoneHint:'المورّد بيحكيك عليه ليأكّد الطلب.',governorate:'المحافظة',choose:'اختار',address:'العنوان',addressHint:'البلدة، الشارع، البناية، وعلامة قريبة.',note:'ملاحظة للمورّد، إذا في',place:'أكّد الطلب',placing:'عم نبعت الطلب…',
@@ -28,13 +28,13 @@ const words={
   err:{OFFLINE:'ما في اتصال. تأكّد من الإنترنت وجرّب مرّة تانية.',SLOW_DOWN:'محاولات كتير ورا بعضا. نطور دقيقة وجرّب.',INVALID_NAME:'اكتب اسمك، حرفين عالقليلة.',INVALID_PHONE:'الرقم مش مظبوط. اكتب رقم لبناني، مثلاً 70 123 456.',INVALID_GOVERNORATE:'اختار المحافظة.',INVALID_ADDRESS:'اكتب عنوان أوضح ليعرف يوصلك.',INVALID_NOTE:'الملاحظة طويلة كتير.',OFFER_CHANGED:'السعر أو الكمية تغيّروا. رجاع عالقطعة وشوف العرض الجديد.',OFFER_UNAVAILABLE:'هالعرض ما بقى متوفّر. اختار مورّد تاني.',TOO_MANY_OPEN_ORDERS:'عندك 5 طلبات ناطرة تأكيد. نطور المورّدين يردّوا، أو إلغي واحد.',ALREADY_CONFIRMED:'المورّد أكّد الطلب، فما عاد فيك تلغيه من هون. احكي المورّد.',ORDER_CONFLICT:'الطلب تغيّر. حدّثنا الصفحة، جرّب مرّة تانية.',NOT_FOUND:'ما لقيناها.',other:'صار خطأ عنّا. جرّب بعد شوي.'}
  },
  en:{
-  home:'My car',parts:'Parts',orders:'Orders',garage:'Garage',roadside:'I’m stuck',skip:'Skip to content',language:'العربية',
+  home:'My car',parts:'Parts',orders:'Orders',garage:'Garage',roadside:'Stuck?',skip:'Skip to content',language:'العربية',
   demo:'Demo version: prices and suppliers are not real.',
-  ask:'What does your car need?',askSub:'Tap the part you’re after.',search:'Part name or number',searchGo:'Search',addCar:'Add your car',addCarHint:'So we can tell you what fits it',changeCar:'Change car',
+  ask:'What does your car need?',askSub:'Search for a part, or tap the car.',sections:'Sections',photoNote:'Photos are illustrative and may differ from your car.',search:'Part name or number',searchGo:'Search',addCar:'Add your car',addCarHint:'So we can tell you what fits it',changeCar:'Change',
   symptomsTitle:'Not sure which part?',symptomsSub:'Pick what’s happening. It isn’t a diagnosis, it just takes you to the right section.',openOrder:'Your order is moving',
   zone:{engine:'Engine',service:'Filters',battery:'Battery',lights:'Lights',brakes:'Brakes',tyres:'Tyres',suspension:'Suspension',exhaust:'Exhaust'},carMap:'Car map',allParts:'All parts',
   fits:'Fits your car',unknown:'Fit not confirmed',never:'Doesn’t fit your car',from:'from',noOffers:'Out of stock right now',offersN:n=>n===1?'1 supplier':`${n} suppliers`,
-  noneTitle:'Nothing found',noneBody:'Try another word, or pick a section from the car map.',forCar:'For',noCarFit:'Add your car to see if it fits.',
+  noneTitle:'Nothing found',noneBody:'Try another word, or pick a section above.',forCar:'For',noCarFit:'Add your car to see if it fits.',
   partNo:'Part number',maker:'Maker',pickOffer:'Choose a supplier',condition:{new:'New',used:'Used',remanufactured:'Remanufactured'},left:n=>`${n} left`,quantity:'Quantity',more:'Add one',less:'Remove one',buy:'Continue to order',
   unknownAsk:'We have no confirmation that this fits. Ask the supplier when they call, before they send it.',neverAsk:'This part doesn’t fit your car. Go back and choose another.',noCarAsk:'You haven’t chosen a car, so we can’t check that this fits.',
   checkout:'Where should it go?',name:'Your name',phone:'Your phone number',phoneHint:'The supplier will call it to confirm.',governorate:'Governorate',choose:'Choose',address:'Address',addressHint:'Town, street, building and a nearby landmark.',note:'Note for the supplier, if any',place:'Place order',placing:'Sending your order…',

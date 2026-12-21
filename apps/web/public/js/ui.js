@@ -1,6 +1,6 @@
 import {html} from './html.js';
 import {t,errorText,pick,describe,money,carName} from './i18n.js';
-import {partArt,carSide} from './drawings.js';
+import {partPhoto,carPhoto,icon} from './visuals.js';
 export const $=(s,r=document)=>r.querySelector(s);
 let timer;
 export function toast(message,bad=false){
@@ -22,19 +22,16 @@ export async function busy(button,label,work){
  try{return await work();}finally{button.disabled=false;button.textContent=before;}
 }
 export const fail=e=>toast(errorText(e),true);
-export const plate=c=>html`<span class="body"><b>${c.nickname||carName(c)}</b><small>${c.nickname?carName(c)+' ':''}<span class="ltr">${c.year}</span></small></span>`;
-export const fitTag=fit=>fit?html`<span class="fit ${fit}">${{verified:t.fits,unknown:t.unknown,incompatible:t.never}[fit]}</span>`:'';
-export const partRow=p=>html`<li><a class="partrow" href="/parts/${p.id}">${partArt(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${describe(p.description)}، ${p.manufacturer}</p>${fitTag(p.fit)}
+export const carLabel=c=>html`<span><b>${c.nickname||carName(c)}</b><small>${c.nickname?carName(c)+' ':''}<span class="ltr">${c.year}</span></small></span>`;
+export const mine=c=>html`<div class="mine">${c?html`<a class="mycar" href="/garage">${carPhoto(c)}${carLabel(c)}<span class="swap">${t.changeCar}</span></a>`:html`<a class="mycar" href="/garage/add">${carPhoto(null)}<span><b>${t.addCar}</b><small>${t.addCarHint}</small></span>${icon('plus')}</a>`}</div>`;
+export const finder=q=>html`<form class="finder" role="search" action="/parts">${icon('search')}<input class="input" name="q" type="search" maxlength="80" value="${q}" aria-label="${t.search}" placeholder="${t.search}" enterkeyhint="search"><button class="btn" aria-label="${t.searchGo}">${icon('next')}</button></form>`;
+export const fitTag=fit=>fit?html`<span class="fit ${fit}">${icon(fit==='verified'?'check':'triangle')}${{verified:t.fits,unknown:t.unknown,incompatible:t.never}[fit]}</span>`:'';
+export const partRow=p=>html`<li><a class="partrow" href="/parts/${p.id}">${partPhoto(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${describe(p.description)}، ${p.manufacturer}</p>${fitTag(p.fit)}
  <div class="foot">${p.offers?html`<span class="small muted">${t.offersN(p.offers)}</span><span><span class="small muted">${p.offers>1?t.from:''}</span> <span class="price">${money(p.fromMinor)}</span></span>`:html`<span class="small muted">${t.noOffers}</span>`}</div></div></a></li>`;
 export const empty=(title,body,action)=>html`<div class="empty"><h2>${title}</h2><p class="muted">${body}</p>${action??''}</div>`;
 export const currentStep=o=>o.events.at(-1).step;
 export const steps=['placed','confirmed','shipped','delivered'];
-export function trip(order,rtl){
+export function trip(order){
  const at=Math.max(0,steps.indexOf(currentStep(order)));
- // Reading direction decides where the drive starts; the car always faces where it is going.
- const x=i=>rtl?350-i*100:50+i*100;
- const dashes=Array.from({length:15},(_,i)=>{const dx=8+i*26,done=rtl?dx>x(at)-10:dx<x(at)-10;return html`<rect class="dash ${done?'done':''}" x="${dx}" y="77" width="15" height="3"/>`;});
- return html`<div class="trip"><svg viewBox="0 0 400 98" aria-hidden="true"><rect class="asphalt" y="64" width="400" height="28"/>${dashes}${steps.map((s,i)=>html`<rect class="post ${i<=at?'done':''}" x="${x(i)-2}" y="90" width="4" height="8"/>`)}
-  <svg class="rider" x="${x(at)-46}" y="28" width="92" height="44"><g ${rtl?'':html`transform="translate(92 0) scale(-1 1)"`}>${carSide(order.body??'pickup','')}</g></svg></svg>
-  <ol class="stops">${steps.map((s,i)=>html`<li class="${i<at?'done':''}" ${i===at?html`aria-current="step"`:''}>${t.step[s]}</li>`)}</ol></div>`;
+ return html`<ol class="trip">${steps.map((s,i)=>html`<li class="${i<at?'done':''} ${i===at&&at===3?'end':''}" ${i===at?html`aria-current="step"`:''}><i>${icon('check')}</i>${t.step[s]}</li>`)}</ol>`;
 }

@@ -7,6 +7,14 @@ const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const types = {'.json':'application/json','.html':'text/html','.css':'text/css','.mjs':'text/javascript','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary'};
+async function decodeGallery(page){
+ await page.locator('.asset-card img').evaluateAll(async imgs=>{
+  for(const img of imgs)img.loading='eager';
+  let timer;
+  try{await Promise.race([Promise.all(imgs.map(img=>img.decode())),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('gallery image decode timed out')),15000)})]);}
+  finally{clearTimeout(timer);}
+ });
+}
 async function main() {
  const server=createServer(async(req,res)=>{
   try {
@@ -59,7 +67,7 @@ async function main() {
    await page.goto('http://127.0.0.1:'+server.address().port+'/prototypes/visual-library.html');
    await page.waitForSelector('.asset-card');
    assert.equal(await page.locator('.asset-card').count(),12);
-   await page.locator('.asset-card img').evaluateAll(imgs=>Promise.all(imgs.map(x=>x.decode())));
+   await decodeGallery(page);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), true);
    await page.locator('#search').fill('Picanto');
    assert.equal(await page.locator('.asset-card').count(),1);
@@ -71,9 +79,11 @@ async function main() {
    assert.equal(await page.locator('.asset-card').count(),3);
    assert.equal(await page.locator('.asset-card a[href$=".glb"]').count(),3);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), true);
+   await decodeGallery(page);
    if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'ap-library-rtl-'+viewport.width+'.png'),fullPage:true});
    await page.locator('[data-group=lebanon]').first().click();
    await page.locator('#locale').click();
+   await decodeGallery(page);
    if(process.env.SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'ap-library-'+viewport.width+'.png'),fullPage:true});
    assert.deepEqual(errors,[]);
    console.log('PASS',viewport.width,'px — image load, no overflow, garage draft, catalog, roadside draft, EN/AR locale and state preservation');

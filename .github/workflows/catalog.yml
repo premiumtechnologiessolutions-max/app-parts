@@ -1,0 +1,28 @@
+name: Catalog and identity integration
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: app_parts
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U app -d app_parts" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: |
+          for f in database/migrations/*.sql; do psql -h localhost -U app -d app_parts -v ON_ERROR_STOP=1 -f "$f" || exit 1; done
+          for f in database/tests/*.sql; do psql -h localhost -U app -d app_parts -v ON_ERROR_STOP=1 -f "$f" || exit 1; done

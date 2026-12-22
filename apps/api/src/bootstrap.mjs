@@ -4,6 +4,7 @@ import { createAccountLookup } from './identity-repository.mjs';
 import { createRateLimiter } from './rate-limit.mjs';
 import { loadSite } from './static-site.mjs';
 import { createTestCodes } from './phone-codes.mjs';
+import { createWhatsAppCodes } from './whatsapp.mjs';
 import { createPushSender, createPushWorker, runPush } from './push.mjs';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
@@ -42,6 +43,7 @@ const verifyToken = async token => {
     throw e;
   }
 };
+const codes = { test: createTestCodes, whatsapp: () => createWhatsAppCodes(config.whatsapp) };
 const site = await loadSite(fileURLToPath(new URL('../../web/public', import.meta.url)));
 const server = createApplication({
   client: pool,
@@ -52,7 +54,7 @@ const server = createApplication({
   secureCookies: config.production,
   demo: config.demo,
   push: config.push,
-  codes: config.phoneCodes === 'test' ? createTestCodes() : null,
+  codes: codes[config.phoneCodes]?.() ?? null,
 });
 server.requestTimeout = 10000;
 server.headersTimeout = 5000;

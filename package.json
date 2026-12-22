@@ -17,6 +17,7 @@
     "cars": "node scripts/import-cars.mjs",
     "seed:demo": "node scripts/seed-demo.mjs",
     "push:keys": "node scripts/push-keys.mjs",
+    "whatsapp:template": "node scripts/whatsapp-template.mjs",
     "invite": "node scripts/invite-supplier.mjs",
     "test": "node --test packages/domain/test/*.test.mjs",
     "test:all": "node --test packages/domain/test/*.test.mjs apps/api/test/*.test.mjs apps/web/test/*.test.mjs packages/assets/test/*.test.mjs packages/catalog/test/*.test.mjs prototypes/test/copy.test.mjs",

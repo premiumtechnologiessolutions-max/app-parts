@@ -53,7 +53,7 @@ test('a message that could not be sent is said, forgotten and logged without the
   await assert.rejects(codes.ask(ctx, id, { lang: 'ar' }), { code: 'CODE_NOT_SENT', status: 502 });
   assert.match(client.asked[1][0], /^DELETE FROM phone_codes/);
   assert.equal(client.asked[1][1][0], client.asked[0][1][0]);
-  assert.deepEqual(lines, [{ code: 'PHONE_CODE_NOT_SENT', error: 'TypeError' }]);
+  assert.deepEqual(lines, [{ code: 'PHONE_CODE_NOT_SENT', error: 'TypeError', reason: undefined }]);
   assert.ok(!JSON.stringify(lines).includes(secret));
 });
 test('nothing is sent when the database says no', async () => {

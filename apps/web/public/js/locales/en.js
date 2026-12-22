@@ -22,14 +22,15 @@ export const en = {
   proof: {
     title: 'Confirm your number',
     why: phone =>
-      `We send a code to ${phone}, once on this device. Your order reached the supplier either way.`,
-    send: 'Send me the code',
-    sentTo: phone => `Type the 6 digits we sent to ${phone}.`,
+      `We send a code by WhatsApp to ${phone}, once on this device. Your order reached the supplier either way.`,
+    send: 'Send the code by WhatsApp',
+    sentTo: phone => `Type the 6 digits we sent by WhatsApp to ${phone}.`,
     code: 'Code',
     check: 'Confirm number',
     again: 'Send me a new code',
     againIn: clock => `You can ask for a new code in ${clock}`,
-    noWorry: 'Nothing arrived? Your order goes on, but the supplier sees the number is not confirmed.',
+    noWorry:
+      'Nothing arrived, or no WhatsApp on this number? Your order goes on, but the supplier sees the number is not confirmed.',
     change: 'Wrong number? Change it',
     changeTitle: 'Change your number',
     landline: phone =>

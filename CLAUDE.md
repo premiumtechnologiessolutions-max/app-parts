@@ -25,6 +25,7 @@ npm run lint       # ESLint and Prettier; npm run format fixes layout
 npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
 npm run test:look  # same needs; accessibility and layout rules on every main screen
 npm run push:keys  # prints new notification keys as environment variables; never commit them
+npm run whatsapp:template  # creates the phone-code message in the owner's WhatsApp account; needs its key
 ```
 
 ## Rules

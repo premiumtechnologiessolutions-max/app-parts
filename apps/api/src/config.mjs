@@ -1,9 +1,20 @@
+const need = (env, k) => {
+  const v = env[k];
+  if (typeof v !== 'string' || !v.trim()) throw new Error('Missing ' + k);
+  return v;
+};
+/** The key to the owner's WhatsApp Business account, one of its ids (`k`, returned as `as`) and the message's name. */
+export function readWhatsApp(env, k, as) {
+  const token = need(env, 'WHATSAPP_TOKEN').trim(),
+    id = need(env, k).trim(),
+    template = env.WHATSAPP_TEMPLATE || 'app_parts_code';
+  // Meta's ids are digits. A phone number here is the likely mistake, and only its + gives it away.
+  if (!/^\d{5,20}$/.test(id)) throw new Error(`Invalid ${k}: it is the id Meta shows, not the phone number`);
+  if (!/^[a-z0-9_]{1,512}$/.test(template)) throw new Error('Invalid WHATSAPP_TEMPLATE');
+  return { token, [as]: id, template };
+}
 export function readConfig(env) {
-  const required = k => {
-    const v = env[k];
-    if (typeof v !== 'string' || !v.trim()) throw new Error('Missing ' + k);
-    return v;
-  };
+  const required = k => need(env, k);
   const https = k => {
     const u = new URL(required(k));
     if (u.protocol !== 'https:' || u.username || u.password || u.hash) throw new Error('Invalid ' + k);
@@ -41,10 +52,10 @@ export function readConfig(env) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
   const production = env.NODE_ENV === 'production',
     demo = env.DEMO_DATA === '1';
-  // Codes that prove a phone number. No SMS or WhatsApp company is connected yet, so the only choice is a stand-in
-  // that shows the code on the screen. That proves nothing, so it never runs beside real customers.
+  // Codes that prove a phone number: sent by WhatsApp, or by a stand-in that shows the code on the screen. The
+  // stand-in proves nothing, so it never runs beside real customers.
   const phoneCodes = env.PHONE_CODES || null;
-  if (phoneCodes !== null && phoneCodes !== 'test') throw new Error('Invalid PHONE_CODES');
+  if (![null, 'test', 'whatsapp'].includes(phoneCodes)) throw new Error('Invalid PHONE_CODES');
   if (phoneCodes === 'test' && (production || !demo))
     throw new Error('PHONE_CODES=test is for the demo only');
   return {
@@ -52,6 +63,7 @@ export function readConfig(env) {
     ...oidc,
     push,
     phoneCodes,
+    whatsapp: phoneCodes === 'whatsapp' ? readWhatsApp(env, 'WHATSAPP_PHONE_ID', 'phoneId') : null,
     port,
     host: env.HOST ?? '127.0.0.1',
     production,

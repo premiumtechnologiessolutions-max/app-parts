@@ -54,8 +54,18 @@ Once an order is sent, its page offers to confirm the number: one code, once for
 
 - A code has six digits, lasts ten minutes and allows five tries. The newest one is the only one that works. Limits: one a minute and five a day for a number, eight a day for a device. It can only go to the number on one of the device's own open orders, so the site cannot be used to message strangers at will.
 - The database holds a digest of the code, for two days. Six digits can be guessed from a digest, so what protects a code is its short life. Neither the code nor the number is ever logged.
-- **No SMS or WhatsApp company is connected.** `PHONE_CODES=test`, which `npm run dev` sets, shows the code on the screen instead of sending it. It proves nothing, so the server refuses to start with it in production or without demo data. Without `PHONE_CODES` nobody is asked for a code and suppliers are told nothing about it.
-- To connect a company, write a function like `createTestCodes` in `apps/api/src/phone-codes.mjs`, accept its name in `config.mjs` and choose it in `bootstrap.mjs`. Its key belongs in the environment. The rest stays as it is.
+- `PHONE_CODES=whatsapp` sends the code by WhatsApp, straight through Meta (`apps/api/src/whatsapp.mjs`). There is no SMS: a customer without WhatsApp on that number stays "not confirmed" and the order goes on.
+- `PHONE_CODES=test`, which `npm run dev` sets, shows the code on the screen instead of sending it. It proves nothing, so the server refuses to start with it in production or without demo data.
+- Without `PHONE_CODES` nobody is asked for a code and suppliers are told nothing about it.
+- Meta accepts a message before it knows whether it can be delivered. A number without WhatsApp fails later, and so does every message once the account cannot pay. The app does not hear about either (that needs Meta's webhook), so no screen says that a code arrived. Watch the delivery figures in WhatsApp Manager.
+- A code Meta refuses at once is logged as `PHONE_CODE_NOT_SENT` with Meta's error number in `reason`.
+
+### Turning WhatsApp on
+1. In Meta Business, create the business and a WhatsApp Business account, add the number that will send the codes, and add a way to pay.
+2. Create a system user with access to both, and a token for it with `whatsapp_business_messaging` and `whatsapp_business_management`. The token is a secret: it lives in the server's environment and nowhere else.
+3. With `WHATSAPP_TOKEN` and `WHATSAPP_ACCOUNT_ID` set, run `npm run whatsapp:template`. It creates the message in Arabic and English; Meta writes the words. Wait until both are approved.
+4. Start the server with `PHONE_CODES=whatsapp`, `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` (Meta's id for the number, not the number). `WHATSAPP_TEMPLATE` is needed only for a template with another name.
+5. Prove a real number before opening to customers. A new business may write to 250 people a day until Meta raises the limit.
 
 ## Limits
 Signed-in requests are counted per account, because Lebanese mobile networks put many customers behind one address. New devices (30 a minute), orders whose form is right (20), phone codes (20), invites and roadside requests (10) are counted per address. A wrong form never uses up an order. The counts live in one process; use a shared limiter before running several.
@@ -93,7 +103,7 @@ A lock screen is public, so a notice carries the part, quantity and total and ne
 - Someone who reviews the parts and fit claims suppliers add. There is no screen for it yet.
 - A supplier who loses a phone has to ask you: revoke its row in `customer_sessions`. There is no button for it yet.
 - A new part needs a part number and one of the kinds in `taxonomy.mjs`.
-- A company that sends the phone codes. Until then numbers are checked for shape, not ownership.
+- The owner's WhatsApp Business account, to send phone codes. The code is written and tested against a stand-in for Meta, never against Meta itself. Until it is on, numbers are checked for shape, not ownership.
 - Orders a supplier never answers hold stock until someone declines or cancels.
 - A privacy notice and a retention period for addresses and roadside locations.
 - Roadside requests are recorded, but no provider is connected. The screen says so; keep that text until it stops being true.

@@ -5,7 +5,7 @@ import { normalizeLebanesePhone, readCode } from '../../../packages/domain/src/p
 
 /**
  * How a code reaches a phone: `send({phone, code, lang})` resolves once the message is accepted and throws when it
- * is not. It must give up by itself within 8 seconds. An SMS or WhatsApp company plugs in here.
+ * is not. It must give up by itself within 8 seconds. `whatsapp.mjs` is the real one.
  *
  * This one sends nothing and hands the code back to be shown, so the whole road can be tried.
  */
@@ -58,7 +58,7 @@ export function createPhoneCodes(client, { send, logger = console } = {}) {
         return { proof: 'sent', again: WAIT, ...(sent?.shown && { shown: sent.shown }) };
       } catch (e) {
         // Neither the number nor the code belongs in a log. Nothing went out, so the wait does not count.
-        logger.error({ code: 'PHONE_CODE_NOT_SENT', error: e?.name });
+        logger.error({ code: 'PHONE_CODE_NOT_SENT', error: e?.name, reason: e?.reason });
         await client.query('DELETE FROM phone_codes WHERE id=$1', [id]);
         throw new ServiceError('CODE_NOT_SENT', 502);
       }

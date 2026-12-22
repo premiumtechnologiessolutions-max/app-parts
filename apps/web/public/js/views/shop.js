@@ -28,7 +28,7 @@ export async function partPage({ params, query, go }) {
    <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd>${partNo(p)}</dd><dt>${t.guide.match}</dt><dd>${pick(guide[p.kind].match)}</dd></dl>${guideNote()}</div>
   ${
     p.offers.length
-      ? html`<form class="stack section">
+      ? html`<form class="stack buyform">
    ${conditionPicker(
      kinds.map(c => ({
        condition: c,

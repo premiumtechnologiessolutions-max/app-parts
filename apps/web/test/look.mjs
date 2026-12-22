@@ -275,6 +275,14 @@ async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
             out.push(`${e.className || e.tagName} sticks out of ${box.className}`);
         }
       }
+      // The order button is never half behind the tabs, from the first moment on.
+      const bar = document.querySelector('.buybar'),
+        tabs = document.querySelector('.tabs');
+      if (bar && tabs.checkVisibility()) {
+        scrollTo(0, 0);
+        const over = bar.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top;
+        if (Math.abs(over) > 1) out.push(`the order bar is ${Math.round(over)}px away from the tabs`);
+      }
       const result = await globalThis.axe.run(document, {
         runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
       });

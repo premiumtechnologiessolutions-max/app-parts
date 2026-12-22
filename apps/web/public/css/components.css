@@ -508,6 +508,14 @@ select.input {
   align-items: center;
   gap: var(--space-4);
 }
+/* The form has no box of its own on a phone: a bar only sticks inside its parent, and the price and the order button
+   must be on screen from the first moment, above the photograph too. */
+.buyform {
+  display: contents;
+}
+.buyform > :first-child {
+  margin-top: var(--space-8);
+}
 .buybar {
   position: sticky;
   bottom: calc(var(--nav) + env(safe-area-inset-bottom));

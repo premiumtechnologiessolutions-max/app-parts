@@ -858,6 +858,12 @@ section > .rows + .places {
     min-width: 0;
     margin-top: 0 !important;
   }
+  .buyform {
+    display: block;
+  }
+  .buyform > :first-child {
+    margin-top: 0;
+  }
   .buybar {
     position: static;
   }

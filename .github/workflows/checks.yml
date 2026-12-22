@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev --audit-level=high
@@ -36,8 +36,8 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U app -d app_parts" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - name: From nothing to today, and again with nothing to do
@@ -70,8 +70,8 @@ jobs:
       PUSH_TEST_ORIGIN: http://127.0.0.1:4010
       APP_DB_PASSWORD: ci-only-password-for-the-app
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
@@ -86,7 +86,7 @@ jobs:
       - run: for t in ${{ matrix.tests }}; do SCREENSHOT_DIR=screens/$t npm run test:$t || exit 1; done
       - run: cat app.log
         if: failure()
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: screens-${{ strategy.job-index }}
@@ -104,7 +104,7 @@ jobs:
       matrix:
         machine: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install, back up, restore, update and go back, as docs/HOSTING.md says
         run: deploy/test.sh
 

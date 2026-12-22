@@ -122,9 +122,8 @@ A lock screen is public, so a notice carries the part, quantity and total and ne
 ## Before real customers
 - Reviewed fitment evidence and real suppliers. The cars are real; every seeded part, price and supplier is invented.
 - A mechanic who reads `guide.mjs` and puts their name in `reviewedBy`.
-- HTTPS, `NODE_ENV=production`, `TRUST_PROXY=1` behind exactly one proxy, and database backups.
-- A database role limited to what the app needs. The app currently connects as the schema owner.
-- Notification keys on the server, and a trial on real Android and iPhone devices. So far delivery is proven only against a test push service and Chromium.
+- A server set up as `HOSTING.md` says. It brings HTTPS, a database role that owns nothing, nightly backups and notification keys. Copy the backups to another place.
+- A trial of notifications on real Android and iPhone devices. So far delivery is proven only against a test push service and Chromium.
 - Someone who goes through `/admin` every day: suppliers' parts and fit claims wait there, and so do orders nobody answers.
 - A new part needs a part number and one of the kinds in `taxonomy.mjs`.
 - The owner's WhatsApp Business account, to send phone codes. The code is written and tested against a stand-in for Meta, never against Meta itself. Until it is on, numbers are checked for shape, not ownership.

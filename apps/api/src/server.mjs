@@ -32,6 +32,10 @@ export function createApi({ logger = console, route = async () => null, ready = 
       const result = await route(req);
       if (result) {
         for (const [key, value] of Object.entries(result.headers ?? {})) res.setHeader(key, value);
+        if (result.text !== undefined) {
+          res.statusCode = result.status;
+          return res.end(result.text);
+        }
         const body = result.body.error
           ? { ...result.body, error: { ...result.body.error, requestId: id } }
           : result.body;

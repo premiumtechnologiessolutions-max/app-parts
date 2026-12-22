@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { chromium } from 'playwright';
 import { createReceiver } from '../../api/test/push-receiver.mjs';
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3000',
@@ -79,6 +79,30 @@ const fakeSubscription = ({ endpoint, p256dh, auth }) => {
     return current();
   };
 };
+/** The same site through a network that can stop delivering the page itself. */
+const weak = await (async () => {
+  let stalled = false,
+    silent = false,
+    owed = 0;
+  const server = createServer((req, res) => {
+    if (stalled && req.url === '/') return void owed++; // never answered
+    if (silent) return res.destroy();
+    const to = request(base + req.url, { method: req.method, headers: req.headers }, from => {
+      res.writeHead(from.statusCode, from.headers);
+      from.pipe(res);
+    });
+    to.on('error', () => res.destroy());
+    req.pipe(to);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  return {
+    address: `http://127.0.0.1:${server.address().port}/`,
+    stall: () => (stalled = true),
+    silence: on => (silent = on),
+    owed: () => owed,
+    close: () => (server.closeAllConnections(), server.close()),
+  };
+})();
 try {
   const buyer = await open();
   await buyer.goto(base);
@@ -450,6 +474,67 @@ try {
   await buyer.context().setOffline(false);
   await buyer.locator('.rows .partrow').first().waitFor();
 
+  // Parts are offered while the word is still being typed, by touch and by keyboard.
+  await buyer.goto(base + '/');
+  const box = buyer.locator('.finder input');
+  await box.pressSequentially('batar');
+  await buyer.locator('.suggest [role=option]').first().waitFor();
+  await snap(buyer, 'suggest');
+  await box.press('ArrowDown');
+  assert.equal(await box.getAttribute('aria-activedescendant'), 'suggest-0');
+  await box.press('Enter');
+  await buyer.locator('.guide').waitFor(); // the address changes first, then the page
+  assert.match(buyer.url(), /\/parts\?kind=battery$/);
+  await box.fill('فرا');
+  await buyer.locator('.suggest [data-to="/parts?zone=brakes"]').click();
+  await buyer.locator('.partlist').waitFor();
+  assert.match(buyer.url(), /\/parts\?zone=brakes$/);
+  await box.fill('zzzz');
+  assert.ok(await buyer.locator('.suggest').isHidden());
+  await box.fill('fren');
+  await box.press('Escape');
+  assert.ok(await buyer.locator('.suggest').isHidden());
+  assert.equal(await box.inputValue(), 'fren');
+  await box.press('Enter');
+  await buyer.waitForURL('**/parts?q=fren');
+
+  // A phone that has been here before opens from what it kept: at once without a signal, soon with a weak one.
+  const again = await open({ serviceWorkers: 'allow' });
+  await again.goto(weak.address);
+  await until('the page is kept', () => again.evaluate(async () => !!(await caches.match('/'))));
+  const releases = await again.evaluate(async () => {
+    const all = await (await caches.open((await caches.keys())[0])).keys();
+    return [
+      ...new Set(
+        all
+          .map(r => new URL(r.url).pathname.split('/'))
+          .filter(p => p[1] === 'r')
+          .map(p => p[2]),
+      ),
+    ];
+  });
+  assert.equal(releases.length, 1);
+  await again.context().setOffline(true);
+  await again.reload();
+  await again.locator('[role=alert] [data-retry]').waitFor(); // our own page, not the browser's
+  await again.context().setOffline(false);
+  await again.locator('.spots').waitFor();
+  // The same without the phone ever noticing: it was online all along and only the answers were missing.
+  weak.silence(true);
+  await again.locator('.tabs a[href="/parts"]').click();
+  await again.locator('[role=alert] [data-retry]').waitFor();
+  weak.silence(false);
+  await again.locator('.kinds').first().waitFor();
+  weak.stall();
+  await again.goto(weak.address, { waitUntil: 'commit' });
+  await again.locator('.spots').waitFor(); // while the network still owes us the page
+  assert.equal(weak.owed(), 1);
+  assert.equal(
+    await again.evaluate(async () => (await caches.match('/v1/shop/config')) ?? null),
+    null,
+    'answers about a person are never kept',
+  );
+
   // A second device joins with a code, once.
   await seller.goto(base + '/supplier/shop');
   await seller.locator('[data-devices] .btn').click();
@@ -466,15 +551,13 @@ try {
   await snap(late, 'supplier-code');
 
   await buyer.goto(base + '/garage');
-  await buyer.locator('.actions a').click();
-  await buyer.locator('#what').fill('كوليهات بريك');
-  await buyer.locator('form .btn').click();
-  await buyer.locator('.entry h3').waitFor();
+  await buyer.locator('.carcard a.btn').click();
+  await buyer.locator('[data-quick]').waitFor();
   for (const width of [320, 1280])
     for (const lang of ['ar', 'en']) {
       await buyer.setViewportSize({ width, height: 800 });
       await buyer.evaluate(l => localStorage.setItem('ap.lang', l), lang);
-      for (const path of ['', 'garage', 'garage/add', 'parts', 'orders', 'roadside']) {
+      for (const path of ['', 'garage', 'garage/add', 'parts', 'orders', 'services', 'lights', 'roadside']) {
         await buyer.goto(`${base}/${path}`);
         await buyer.locator('main h1').first().waitFor();
         await snap(buyer, `${path.replace('/', '-') || 'home'}-${lang}-${width}`);
@@ -494,4 +577,5 @@ try {
 } finally {
   await browser.close();
   pushService.close();
+  weak.close();
 }

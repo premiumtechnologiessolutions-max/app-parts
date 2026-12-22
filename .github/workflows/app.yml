@@ -46,10 +46,14 @@ jobs:
           # Fresh keys for each run; a real site keeps its own out of the repository.
           npm run -s push:keys | sed 's/^/export /' > "$RUNNER_TEMP/push-keys"
           . "$RUNNER_TEMP/push-keys"
-          npm start &
+          # As on a real server: the app's own database role, which owns nothing.
+          export APP_DB_PASSWORD=ci-only-password-for-the-app
+          node scripts/grant-app.mjs
+          DATABASE_URL=postgres://app_web:$APP_DB_PASSWORD@localhost:5432/app_parts npm start &
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/health/ready
           SCREENSHOT_DIR=screens npm run test:e2e
           SCREENSHOT_DIR=screens/admin npm run test:admin
+          SCREENSHOT_DIR=screens/book npm run test:book
           SCREENSHOT_DIR=screens/rules npm run test:look
       - uses: actions/upload-artifact@v4
         if: always()
@@ -85,3 +89,11 @@ jobs:
       # The image is a production one, which refuses demo data. compose.yaml sets this for the local demo too.
       - name: The demo data loads from the same image
         run: docker run --rm --network host -e DATABASE_URL -e NODE_ENV=development app-parts node scripts/seed-demo.mjs
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -x deploy/*.sh
+      - name: Install, back up, restore, update and go back, as on the real server
+        run: deploy/test.sh

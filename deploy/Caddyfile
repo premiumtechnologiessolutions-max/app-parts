@@ -1,0 +1,10 @@
+# HTTPS certificates are asked for and renewed without anyone doing anything.
+{$SITE} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "{$ROBOTS}"
+		-Server
+	}
+	reverse_proxy app:3000
+}

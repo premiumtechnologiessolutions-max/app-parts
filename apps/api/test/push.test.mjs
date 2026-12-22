@@ -31,6 +31,12 @@ const row = {
   partNumber: 'P-1',
   supplier: 'S',
   sells: true,
+  vehicleId: order,
+  car: { make: 'Kia', makeAr: 'كيا', model: 'Rio', modelAr: 'ريو' },
+  detail: [
+    { topic: 'insurance', label: '', state: 'late' },
+    { topic: 'oil', label: '', state: 'soon' },
+  ],
 };
 test('the server posts only to push services, never to an address of its own network', () => {
   for (const ok of [
@@ -100,6 +106,17 @@ test('every notice is written in both languages, with the money right and no cus
   assert.doesNotMatch(say({ notice: 'confirmed', deliveryMinor: '0', agreed: true }).body, /Agree/);
   assert.equal(say({}).url, '/supplier');
   assert.equal(say({ notice: 'shipped' }).url, `/orders/${order}`);
+  assert.deepEqual(say({ notice: 'due' }), {
+    title: 'Kia Rio: it is time',
+    body: 'Due: Insurance. Soon: Oil change',
+    lang: 'en',
+    tag: order,
+    url: `/garage/${order}`,
+  });
+  assert.equal(
+    say({ notice: 'due', detail: [{ topic: 'other', label: 'Horn', state: 'soon' }] }).body,
+    'Horn',
+  );
 });
 /** One round against a database that hands out `due`. Returns the statements that followed. */
 async function round(due, send) {

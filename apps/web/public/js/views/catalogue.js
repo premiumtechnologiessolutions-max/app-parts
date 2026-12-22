@@ -16,6 +16,7 @@ import {
 } from '../components.js';
 import { conditions } from '../vocabulary.js';
 import { kinds, zones, kindsInZone, matchKinds } from '../domain/taxonomy.mjs';
+import { mountSuggest } from '../suggest.js';
 
 const link = ([href, words, on]) =>
   html`<a href="${href}" ${on ? html`aria-current="true"` : ''}>${words}</a>`;
@@ -58,12 +59,13 @@ export async function catalogue({ query, go }) {
       <h1>${q && !query.get('kind') ? `«${q}»` : page.title}</h1>
       ${page.intro ? html`<p class="muted">${page.intro}</p>` : ''}
       <br />
-      ${finder(q)}
+      ${finder(q, true)}
       <nav class="chips" aria-label="${t.sections}">${(page.chips ?? zoneChips(zone)).map(link)}</nav>
       ${mine(store.car)} ${page.body}
     </div>`,
     mount(root) {
       root.querySelector('.chips [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+      mountSuggest(root.querySelector('.finder'), go);
       root.querySelector('.finder').addEventListener('submit', e => {
         e.preventDefault();
         const v = e.target.q.value.trim();
@@ -82,7 +84,7 @@ async function everything() {
         html`<section class="group">
           <div class="head">
             <h2>${t.zone[z]}</h2>
-            <a class="textlink" href="/parts?zone=${z}" aria-label="${t.whatDoes}، ${t.zone[z]}">${t.whatDoes}</a>
+            <a class="textlink" href="/parts?zone=${z}" aria-label="${t.whatDoes}${t.comma}${t.zone[z]}">${t.whatDoes}</a>
           </div>
           ${kindTiles(kindsInZone(z), stock)}
         </section>`,

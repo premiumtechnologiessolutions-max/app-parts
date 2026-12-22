@@ -9,13 +9,30 @@ import { guide, guideSource } from './domain/guide.mjs';
 import { isMobile, spokenPhone } from './domain/phone.mjs';
 
 export const carLabel = c =>
-  html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span>${c.engine ? html`، ${t.engineSize(c.engine)}` : ''}</small></span>`;
+  html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span>${c.engine ? html`${t.comma}${t.engineSize(c.engine)}` : ''}</small></span>`;
 /** A used part may have lost its number. That is said, never left blank. */
 export const partNo = p => (p.partNumber ? html`<span class="ltr">${p.partNumber}</span>` : t.noNumber);
 export const mine = c =>
   html`<div class="mine">${c ? html`<a class="mycar" href="/garage">${carPhoto(c)}${carLabel(c)}<span class="swap">${t.changeCar}</span></a>` : html`<a class="mycar" href="/garage/add">${carPhoto(null)}<span><b>${t.addCar}</b><small>${t.addCarHint}</small></span>${icon('plus')}</a>`}</div>`;
-export const finder = q =>
-  html`<form class="finder" role="search" action="/parts">${icon('search')}<input class="input" name="q" type="search" maxlength="80" value="${q}" aria-label="${t.search}" placeholder="${t.search}" enterkeyhint="search"><button class="btn" aria-label="${t.searchGo}">${icon('next')}</button></form>`;
+/** What a finder offers while someone types, from `suggest` in the domain. */
+export const suggestions = found =>
+  found.map(
+    ({ zone, kind }, i) =>
+      html`<li
+        role="option"
+        id="suggest-${i}"
+        aria-selected="false"
+        data-to="${zone ? '/parts?zone=' + zone : '/parts?kind=' + kind}"
+      >
+        ${partPhoto(kind ?? faces[zone])}<span
+          ><b>${zone ? t.wholeZone(t.zone[zone]) : pick(kinds[kind])}</b
+          >${kind ? html`<small>${t.zone[kinds[kind].zone]}</small>` : ''}</span
+        >
+      </li>`,
+  );
+/** Pass `offers` where suggest.js runs, so that the field says what it does. */
+export const finder = (q, offers = false) =>
+  html`<form class="finder" role="search" action="/parts">${icon('search')}<input class="input" name="q" type="search" maxlength="80" value="${q}" aria-label="${t.search}" placeholder="${t.search}" enterkeyhint="search" ${offers ? html`role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"` : ''}><button class="btn" aria-label="${t.searchGo}">${icon('next')}</button>${offers ? html`<ul class="suggest" id="suggest" role="listbox" aria-label="${t.offered}" hidden></ul>` : ''}</form>`;
 
 export const notice = (kind, body) => html`<p class="notice ${kind}">${body}</p>`;
 
@@ -179,7 +196,7 @@ export const orderBrief = (part, offer, quantity) =>
     ${partPhoto(part.kind)}
     <div>
       <h2>${pick(part.name)}</h2>
-      <p class="small muted">${t.condition[offer.condition]}، ${t.pieces(quantity)}<br />${offer.supplier}</p>
+      <p class="small muted">${t.condition[offer.condition]}${t.comma}${t.pieces(quantity)}<br />${offer.supplier}</p>
       ${fitTag(part.fit)}
     </div>
     <span class="price">${money(BigInt(offer.unitMinor) * BigInt(quantity))}</span>
@@ -264,6 +281,31 @@ export function broken(error) {
     html`<span class="mark">${icon(error?.code === 'OFFLINE' ? 'offline' : 'triangle')}</span>`,
   );
 }
+
+/** A code from one device for another, in two halves that are easy to read out. */
+export const codeCard = (code, how) =>
+  html`<div role="status">
+    <p>${how}</p>
+    <p class="code ltr">${code.slice(0, 4)} ${code.slice(4)}</p>
+  </div>`;
+/** The same garage on another phone: a code to give, and a place to type one. */
+export const otherPhone = hasCars =>
+  html`<details class="panel fold" data-move ${hasCars ? '' : html`open`}>
+    <summary><h2>${icon('phone')}${hasCars ? t.move.title : t.move.have}</h2>${icon('plus')}</summary>
+    <div class="stack">
+      ${
+        hasCars
+          ? html`<p class="muted">${t.move.why}</p>
+              <button class="btn plain" type="button" data-make>${t.desk.makeCode}</button>
+              <div data-made></div>`
+          : ''
+      }
+      <form class="stack" novalidate>
+        ${field('code', hasCars ? t.move.have : t.desk.code, html`<input class="input code" id="code" name="code" dir="ltr" autocomplete="off" autocapitalize="characters" maxlength="12" aria-describedby="code-h code-e" />`, t.move.where)}
+        <button class="btn">${t.desk.enter}</button>
+      </form>
+    </div>
+  </details>`;
 
 /** Free delivery leaves nothing to agree to, so a confirmed order may already be settled. */
 export const currentStep = o => {
@@ -350,6 +392,21 @@ export function proofPanel(state, { phone, again = 0, shown, second = false }) {
     ${steps[state]()}
   </section>`;
 }
+
+const help = { services: 'services', lights: 'light' };
+/** The ways out of trouble that are not a part: someone who can help, and what a light means. */
+export const helpRows = (which = Object.keys(help)) =>
+  html`<ul class="rows say">
+    ${which.map(
+      k =>
+        html`<li>
+          <a href="/${k}"
+            ><span class="shot mark">${icon(help[k])}</span><span>${t.help[k][0]}<br /><small class="muted">${t.help[k][1]}</small></span
+            >${icon('next')}</a
+          >
+        </li>`,
+    )}
+  </ul>`;
 
 const bone = kind => html`<span class="bone ${kind}"></span>`;
 const bones = (list, cls = '') => html`<div class="${cls}">${list.map(bone)}</div>`;

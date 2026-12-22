@@ -4,14 +4,15 @@ import { t, pick, money, when, describe } from './i18n.js';
 import { a } from './admin-words.js';
 import { partPhoto, icon } from './visuals.js';
 import { kinds } from './domain/taxonomy.mjs';
+import { services } from './domain/services.mjs';
 import { partNo, reach, notice } from './components.js';
 import { groupCars } from './supplier-components.js';
 
 const minutesSince = at => Math.max(0, Math.round((Date.now() - new Date(at)) / 60000));
 const names = groups => groups.map(g => html`<strong>${g.name}</strong> <span class="ltr">${g.years}</span>`);
-const joined = list => list.map((x, i) => html`${i ? '، ' : ''}${x}`);
+const joined = list => list.map((x, i) => html`${i ? t.comma : ''}${x}`);
 /** Cars as one line of plain words, for a question. */
-export const sayCars = groups => groups.map(g => `${g.name} \u2066${g.years}\u2069`).join('، ');
+export const sayCars = groups => groups.map(g => `${g.name} \u2066${g.years}\u2069`).join(t.comma);
 
 const links = (cls, label, list, current) =>
   html`<nav class="chips ${cls}" aria-label="${label}">
@@ -42,6 +43,7 @@ const waits = {
   claims: '/admin/parts',
   fresh: '/admin/parts?show=new',
   missed: '/admin/searches',
+  places: '/admin/places',
 };
 /** One kind of work: how much of it there is, and the way to it. Nothing waiting is said quietly. */
 export const waitCards = counts =>
@@ -94,7 +96,7 @@ export const adminOrder = o => {
       <div>
         <h3>${pick(o.name)} <span class="ltr">×${o.quantity}</span></h3>
         <p class="small muted">
-          ${o.manufacturer} ${partNo(o)}، ${t.condition[o.condition]}<br />${when(o.createdAt)}
+          ${o.manufacturer} ${partNo(o)}${t.comma}${t.condition[o.condition]}<br />${when(o.createdAt)}
         </p>
       </div>
     </div>
@@ -114,6 +116,21 @@ export const adminOrder = o => {
   </li>`;
 };
 
+export const placeTags = p =>
+  html`${p.state === 'suggested' ? html`<span class="tag hot">${a.places.suggested}</span>` : ''}${p.state === 'hidden' ? html`<span class="tag">${a.places.hidden}</span>` : ''}${p.wrongNumber ? html`<span class="tag hot">${a.places.wrongNumber(p.wrongNumber)}</span>` : ''}${p.closed ? html`<span class="tag hot">${a.places.closed(p.closed)}</span>` : ''}${p.checkedAt ? html`<span class="tag">${a.places.checked(when(p.checkedAt))}</span>` : ''}`;
+/** A place in the directory, or one that wants to be. */
+export const placeLine = p =>
+  html`<li>
+    <a class="partrow" href="/admin/places/${p.id}"
+      ><span class="shot mark">${icon('services')}</span>
+      <div>
+        <h3>${p.name}</h3>
+        <p class="small muted">${p.kinds.map(k => pick(services[k])).join(t.comma)}<br />${p.area}${t.comma}${t.gov[p.governorate]}</p>
+        <p class="tags">${placeTags(p)}</p>
+      </div></a
+    >
+  </li>`;
+
 export const partTags = p =>
   html`${p.wanted ? html`<span class="tag hot">${a.wanted}</span>` : ''}${p.unchecked ? html`<span class="tag">${a.unchecked}</span>` : ''}${p.hidden ? html`<span class="tag">${a.hidden}</span>` : ''}`;
 export const adminPart = p =>
@@ -131,7 +148,7 @@ export const adminPart = p =>
 export const sellerLine = o =>
   html`<li>
     <a class="textlink" href="/admin/suppliers/${o.supplierId}">${o.supplier}</a
-    ><span class="small muted">${t.condition[o.condition]}${o.status === 'paused' ? html`، ${t.desk.paused}` : ''}</span
+    ><span class="small muted">${t.condition[o.condition]}${o.status === 'paused' ? html`${t.comma}${t.desk.paused}` : ''}</span
     ><span class="price">${money(o.unitMinor)}</span>
   </li>`;
 
@@ -160,7 +177,7 @@ export function evidenceLines(makes, evidence) {
         <span class="fit ${status}">${icon(status === 'verified' ? 'check' : 'triangle')}${status === 'verified' ? a.fits : a.never}</span>
       </p>
       <p>${joined(names(cars))}</p>
-      <p class="small muted">${a.source(source)}، <span class="ltr">${revision}</span></p>
+      <p class="small muted">${a.source(source)}${t.comma}<span class="ltr">${revision}</span></p>
       <button class="textlink" type="button" data-retract="${list.map(c => c.id).join()}" data-names="${sayCars(cars)}">
         ${a.retract}
       </button>
@@ -199,7 +216,7 @@ export const linkCard = (link, canShare) =>
 
 export const searchLine = s =>
   html`<li data-term="${s.term}">
-    <span><strong>${s.term}</strong><br /><span class="small muted">${a.times(s.times)}، ${when(s.lastAt)}</span></span
+    <span><strong>${s.term}</strong><br /><span class="small muted">${a.times(s.times)}${t.comma}${when(s.lastAt)}</span></span
     ><button class="textlink" type="button" data-handled>${a.handled}</button>
   </li>`;
 

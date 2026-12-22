@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { addDays, today } from '../../../packages/domain/src/car-book.mjs';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
 const shots = process.env.SCREENSHOT_DIR;
@@ -37,6 +38,11 @@ const screens = [
   '/garage/add?make=Toyota',
   '/garage/add?make=Toyota&model=Corolla',
   '/garage/add?make=Toyota&model=Corolla&year=2016',
+  '/garage/{car}',
+  '/car/{shared}',
+  '/services',
+  '/services/suggest',
+  '/lights',
   '/roadside',
   '/supplier',
   '/library',
@@ -148,6 +154,8 @@ async function openShop() {
       '/admin/suppliers',
       '/admin/suppliers/add',
       `/admin/suppliers/${suppliers[0].id}`,
+      '/admin/places',
+      '/admin/places/add',
       '/admin/searches',
       '/admin/log',
     ],
@@ -172,6 +180,7 @@ async function openShop() {
 }
 
 async function check(lang, width, { hasCar = true, shop } = {}) {
+  let car, shared;
   const context = await browser.newContext({
     viewport: { width, height: 844 },
     serviceWorkers: 'block',
@@ -187,10 +196,26 @@ async function check(lang, width, { hasCar = true, shop } = {}) {
       data: { variantId: corolla.id },
     });
     assert.equal(added.status(), 201);
+    car = (await added.json()).data.id;
+    // A book with something late, something near, something far and something that cannot be dated.
+    const ask = async (method, path, data) => {
+      const r = await context.request.fetch(`${base}/v1/me/cars/${car}${path}`, { method, headers, data });
+      assert.ok(r.ok(), await r.text());
+      return (await r.json()).data;
+    };
+    const day = today(),
+      done = (topic, ago, more) => ask('POST', '/entries', { topic, on: addDays(day, -ago), ...more });
+    await done('oil', 200, { km: 78000, cost: '45', everyKm: 5000, everyMonths: 6, note: 'زيت 5W-30، Demo' });
+    await done('tyres', 100, { km: 80500, cost: '240', everyKm: 40000 });
+    await done('other', 10, { label: 'مراية اليمين', cost: '25' });
+    await ask('PUT', '/odometer', { km: 82600 });
+    await ask('PUT', '/reminders', { topic: 'insurance', dueOn: addDays(day, 9) });
+    shared = (await ask('POST', '/share')).token;
   }
   const page = await context.newPage();
-  const ids = { [first.id]: 'part', [offer.id]: 'offer', ...shop?.names };
-  for (const path of shop?.screens ?? screens) {
+  const ids = { [car]: 'book', [shared]: 'buyer', [first.id]: 'part', [offer.id]: 'offer', ...shop?.names };
+  const all = (shop?.screens ?? screens).filter(p => hasCar || !p.includes('{'));
+  for (const path of all.map(p => p.replace('{car}', car).replace('{shared}', shared))) {
     const plain = Object.entries(ids).reduce((p, [id, name]) => p.replace(id, name), path);
     const at = `${plain} ${lang} ${width}${hasCar ? '' : ' without a car'}`;
     // CI refuses to store files with characters such as "?" in their names.
@@ -198,9 +223,16 @@ async function check(lang, width, { hasCar = true, shop } = {}) {
     await page.goto(base + path);
     await page.locator('main h1, main .empty h2').first().waitFor();
     // A form is judged at its busiest: every field wrong at once.
-    if (path.startsWith('/order/') || path.endsWith('?new=1') || path.endsWith('suppliers/add'))
+    if (
+      path.startsWith('/order/') ||
+      path.endsWith('?new=1') ||
+      (path.endsWith('/add') && shop) ||
+      path.endsWith('/suggest')
+    )
       await page.locator('form .btn.wide').click();
     if (shop && path === '/supplier') await page.locator('[data-fee] .btn').first().click();
+    if (car && path === '/garage/' + car)
+      await page.locator('.due.soon [data-done], .due.late [data-done]').last().click();
     if (path.endsWith('?new=1')) {
       await page.locator('#pickMake').selectOption('Toyota');
       await page.locator('#pickModel').selectOption('Corolla');

@@ -1,3 +1,5 @@
+import { store } from './store.js';
+
 export class ApiError extends Error {
   constructor(code, status, fields) {
     super(code);
@@ -30,6 +32,8 @@ const query = o => {
   return s ? '?' + s : '';
 };
 const years = new Map();
+const nobody = { garage: [], suppliers: [], admin: null };
+let ordering = false; // an order is under way
 let vehicles,
   known = false; // known: this device already has a session, so personal reads are worth sending
 const mine = (path, none) =>
@@ -57,8 +61,9 @@ async function owned(path, body) {
 export const api = {
   async config() {
     const c = await call('GET', '/v1/shop/config');
-    known = c.session;
-    return c;
+    known = !!c.me;
+    ordering = !!c.me?.ordering;
+    return { ...c, me: c.me ?? nobody };
   },
   vehicles: () =>
     (vehicles ??= call('GET', '/v1/shop/vehicles').catch(e => {
@@ -81,15 +86,45 @@ export const api = {
   stock: variant => call('GET', '/v1/shop/stock' + query({ variant })),
   parts: f => call('GET', '/v1/shop/parts' + query(f)),
   part: (id, variant) => call('GET', `/v1/shop/parts/${id}` + query({ variant })),
-  me: () => mine('/v1/me', { garage: [], suppliers: [], admin: null }),
+  me: () => mine('/v1/me', nobody),
+  /** The order to show on the home screen, if there is one. Most visits have none and ask nothing. */
+  openOrder: async () =>
+    ordering ? (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state)) : undefined,
   addCar: (variantId, { nickname, engine }) =>
     owned('/v1/vehicles', { variantId, ...(nickname && { nickname }), ...(engine && { engine }) }),
+  makeCode: () => call('POST', '/v1/me/devices'),
+  join: code => call('POST', '/v1/session/join', { code }),
   removeCar: id => call('DELETE', `/v1/me/vehicles/${id}`),
-  history: id => call('GET', `/v1/vehicles/${id}/maintenance`),
-  addHistory: (id, r) => call('POST', `/v1/vehicles/${id}/maintenance`, r),
+  book: id => call('GET', `/v1/me/cars/${id}`),
+  addEntry: (id, e) => call('POST', `/v1/me/cars/${id}/entries`, e),
+  removeEntry: (id, entry) => call('DELETE', `/v1/me/cars/${id}/entries/${entry}`),
+  setReminder: (id, r) => call('PUT', `/v1/me/cars/${id}/reminders`, r),
+  removeReminder: (id, reminder) => call('DELETE', `/v1/me/cars/${id}/reminders/${reminder}`),
+  setOdometer: (id, km) => call('PUT', `/v1/me/cars/${id}/odometer`, { km }),
+  shareCar: id => call('POST', `/v1/me/cars/${id}/share`),
+  unshareCar: id => call('DELETE', `/v1/me/cars/${id}/share`),
+  sharedCar: token => call('GET', '/v1/shop/history/' + encodeURIComponent(token)),
+  places: f => call('GET', '/v1/shop/places' + query(f)),
+  suggestPlace: p => owned('/v1/me/places', p),
+  reportPlace: (id, reason) => owned(`/v1/me/places/${id}/report`, { reason }),
+  /** The driver's own people. Without a signal, the ones this phone remembers. */
+  async people() {
+    if (!known) return store.people;
+    try {
+      return (store.people = await mine('/v1/me/people', []));
+    } catch (e) {
+      if (e.code === 'OFFLINE') return store.people;
+      throw e;
+    }
+  },
+  keepPerson: p => owned('/v1/me/people', p),
+  dropPerson: id => call('DELETE', `/v1/me/people/${id}`),
   orders: () => mine('/v1/me/orders', []),
   order: id => call('GET', `/v1/me/orders/${id}`),
-  placeOrder: o => owned('/v1/me/orders', o),
+  placeOrder(o) {
+    ordering = true;
+    return owned('/v1/me/orders', o);
+  },
   agree: (id, version) => call('POST', `/v1/me/orders/${id}/agree`, { version }),
   askCode: (id, lang) => call('POST', `/v1/me/orders/${id}/code`, { lang }),
   checkCode: (id, code) => call('POST', `/v1/me/orders/${id}/code/check`, { code }),
@@ -128,6 +163,10 @@ export const api = {
   inviteSupplier: id => call('POST', `/v1/admin/suppliers/${id}/invite`),
   supplierStatus: (id, status) => call('POST', `/v1/admin/suppliers/${id}/status`, { status }),
   removeDevice: (id, device) => call('DELETE', `/v1/admin/suppliers/${id}/devices/${device}`),
+  adminPlaces: () => call('GET', '/v1/admin/places'),
+  adminPlace: id => call('GET', `/v1/admin/places/${id}`),
+  savePlace: (id, p) => (id ? call('PUT', `/v1/admin/places/${id}`, p) : call('POST', '/v1/admin/places', p)),
+  hidePlace: id => call('DELETE', `/v1/admin/places/${id}`),
   missedSearches: () => call('GET', '/v1/admin/searches'),
   forgetSearch: term => call('POST', '/v1/admin/searches/forget', { term }),
   adminLog: () => call('GET', '/v1/admin/log'),

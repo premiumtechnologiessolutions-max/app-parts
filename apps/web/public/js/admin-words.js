@@ -1,9 +1,6 @@
-import { store } from './store.js';
+import { arCount, enCount, ltr, wordsOf } from './counting.js';
 
 // Words of the admin's side, apart from the rest because customers never download them.
-const ltr = s => `\u2066${s}\u2069`;
-const arCount = (n, one, two, few, many) =>
-  n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`;
 const arTime = minutes =>
   minutes < 60
     ? arCount(minutes, 'دقيقة', 'دقيقتين', 'دقايق', 'دقيقة')
@@ -11,7 +8,6 @@ const arTime = minutes =>
       ? arCount(Math.round(minutes / 60), 'ساعة', 'ساعتين', 'ساعات', 'ساعة')
       : arCount(Math.round(minutes / 1440), 'يوم', 'يومين', 'إيام', 'يوم');
 const arCars = n => arCount(n, 'سيارة', 'سيارتين', 'سيارات', 'سيارة');
-const enCount = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const enTime = minutes =>
   minutes < 60
     ? enCount(minutes, 'minute', 'minutes')
@@ -22,7 +18,14 @@ const enCars = n => enCount(n, 'car', 'cars');
 
 const ar = {
   tabs: 'أقسام الإدارة',
-  tab: { home: 'اليوم', orders: 'الطلبات', parts: 'القطع', suppliers: 'المورّدين', log: 'السجلّ' },
+  tab: {
+    home: 'اليوم',
+    orders: 'الطلبات',
+    parts: 'القطع',
+    suppliers: 'المورّدين',
+    places: 'الخدمات',
+    log: 'السجلّ',
+  },
   denied: 'هالصفحة للإدارة',
   deniedBody: 'بتنفتح برابط بيطلع من السيرفر. بيشتغل مرّة وحدة، ولجهاز واحد.',
   joined: name => `أهلا ${name}. هالجهاز صار للإدارة لـ 30 يوم.`,
@@ -33,6 +36,7 @@ const ar = {
     claims: ['قطع بدها تأكيد', 'المورّد قال على شو بتركب، وبعد ما راجعناها.'],
     fresh: ['قطع جديدة', 'زادوها المورّدين. راجع الاسم والرقم.'],
     missed: ['كلمات ما لقيناها', 'فتّشوا عنها الزباين وما طلع شي.'],
+    places: ['خدمات بدها اتصال', 'اقترحها زبون، أو قال إنو في شي غلط.'],
   },
   week: 'آخر 7 إيام',
   stats: { placed: 'طلبات', delivered: 'وصلوا', stopped: 'ما كملوا', answer: 'جواب المورّد' },
@@ -109,6 +113,24 @@ const ar = {
   noSuppliersBody: 'زيد أول محل، وابعتلو رابط ليفوت.',
   supplierLine: (parts, open) =>
     `${arCount(parts, 'قطعة', 'قطعتين', 'قطع', 'قطعة')} معروضة، ${open ? `${arCount(open, 'طلب ماشي', 'طلبين ماشيين', 'طلبات ماشية', 'طلب ماشي')}` : 'ما في طلبات ماشية'}`,
+  places: {
+    add: 'زيد خدمة',
+    rule: 'ما بينحط حدا بالدليل قبل ما تحكيه وتتأكّد من الرقم. لما تحفظ، يعني عملت هيك.',
+    none: 'بعد ما في خدمات',
+    noneBody: 'زيد أول ميكانيسيان أو ونش بتعرفو، أو نطور اقتراحات الزباين.',
+    suggested: 'اقترحها زبون',
+    wrongNumber: n =>
+      arCount(n, 'واحد قال الرقم غلط', 'اتنين قالوا الرقم غلط', 'قالوا الرقم غلط', 'قالوا الرقم غلط'),
+    closed: n => arCount(n, 'واحد قال إنو سكّر', 'اتنين قالوا إنو سكّر', 'قالوا إنو سكّر', 'قالوا إنو سكّر'),
+    checked: when => `انحكى ${when}`,
+    hidden: 'مش بالدليل',
+    call: 'احكيه أول',
+    save: 'حكيتو، احفظ وفرجيه للناس',
+    saved: 'صار بالدليل',
+    hide: 'شيلو من الدليل',
+    hideSure: 'أكيد بدك تشيلو من الدليل؟',
+    hid: 'انشال من الدليل',
+  },
   suspended: 'موقّف',
   active: 'شغّال',
   lateN: n => arCount(n, 'طلب واقف', 'طلبين واقفين', 'طلبات واقفة', 'طلب واقف'),
@@ -172,11 +194,20 @@ const ar = {
     device_removed: d => `طلّع جهاز من ${d.name}`,
     order_closed: d => `وقّف طلب عند ${d.name}`,
     search_handled: d => `عالج كلمة «${d.term}»`,
+    place_listed: d => `حطّ ${d.name} بالخدمات`,
+    place_hidden: d => `شال ${d.name} من الخدمات`,
   },
 };
 const en = {
   tabs: 'Admin sections',
-  tab: { home: 'Today', orders: 'Orders', parts: 'Parts', suppliers: 'Suppliers', log: 'Record' },
+  tab: {
+    home: 'Today',
+    orders: 'Orders',
+    parts: 'Parts',
+    suppliers: 'Suppliers',
+    places: 'Services',
+    log: 'Record',
+  },
   denied: 'This page is for admins',
   deniedBody: 'It opens with a link made on the server. The link works once, for one device.',
   joined: name => `Welcome ${name}. This device is an admin for 30 days.`,
@@ -187,6 +218,7 @@ const en = {
     claims: ['Parts to confirm', 'The supplier said what they fit. We have not checked.'],
     fresh: ['New parts', 'Added by suppliers. Check the name and number.'],
     missed: ['Searches with no result', 'Customers looked for these and found nothing.'],
+    places: ['Services to call', 'A customer suggested one, or said something is wrong.'],
   },
   week: 'Last 7 days',
   stats: { placed: 'Orders', delivered: 'Delivered', stopped: 'Not completed', answer: 'Supplier’s answer' },
@@ -265,6 +297,23 @@ const en = {
   noSuppliersBody: 'Add the first shop and send them a link to come in.',
   supplierLine: (parts, open) =>
     `${enCount(parts, 'part', 'parts')} on sale, ${open ? enCount(open, 'open order', 'open orders') : 'no open orders'}`,
+  places: {
+    add: 'Add a service',
+    rule: 'Nobody goes into the directory before you have called and checked the number. Saving says you did.',
+    none: 'No services yet',
+    noneBody: 'Add the first mechanic or tow truck you know, or wait for customers to suggest some.',
+    suggested: 'Suggested by a customer',
+    wrongNumber: n => enCount(n, 'person says the number is wrong', 'people say the number is wrong'),
+    closed: n => enCount(n, 'person says it closed', 'people say it closed'),
+    checked: when => `Called on ${when}`,
+    hidden: 'Not in the directory',
+    call: 'Call first',
+    save: 'I called. Save and show it',
+    saved: 'It is in the directory',
+    hide: 'Take it out',
+    hideSure: 'Take it out of the directory?',
+    hid: 'Taken out',
+  },
   suspended: 'Suspended',
   active: 'Working',
   lateN: n => enCount(n, 'order standing still', 'orders standing still'),
@@ -330,7 +379,9 @@ const en = {
     device_removed: d => `took a device out of ${d.name}`,
     order_closed: d => `closed an order with ${d.name}`,
     search_handled: d => `handled the word “${d.term}”`,
+    place_listed: d => `listed ${d.name} in the services`,
+    place_hidden: d => `took ${d.name} off the services`,
   },
 };
 export const adminWords = { ar, en };
-export const a = new Proxy({}, { get: (_, k) => adminWords[store.lang][k] });
+export const a = wordsOf(adminWords);

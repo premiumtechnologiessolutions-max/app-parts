@@ -1,3 +1,4 @@
+import { brand, brandIn } from './brand.js';
 import { html } from './html.js';
 import { api } from './api.js';
 import { store } from './store.js';
@@ -11,11 +12,12 @@ import { catalogue } from './views/catalogue.js';
 import { partPage } from './views/shop.js';
 import { checkout } from './views/checkout.js';
 import { orders, orderPage } from './views/orders.js';
-import { garage, addCar, carHistory } from './views/garage.js';
+import { garage, addCar } from './views/garage.js';
 import { roadside } from './views/roadside.js';
 import { pushSync } from './push.js';
 
-// The last word names the outline shown while the screen is on its way; see `outlines` in components.js.
+// The fourth word names the outline shown while the screen is on its way; see `outlines` in components.js. The fifth,
+// `alone`, marks a screen that opens without the server: it is needed most where there is no signal.
 const catalogueShape = q => (q.has('kind') || q.has('q') ? 'cards' : q.has('zone') ? 'finds' : 'tiles');
 const wizardShape = q => (q.has('year') ? 'form' : 'wizard');
 const routes = [
@@ -27,8 +29,17 @@ const routes = [
   ['/orders/:id', orderPage, 'orders', 'order'],
   ['/garage', garage, 'garage', 'cars'],
   ['/garage/add', addCar, 'garage', wizardShape],
-  ['/garage/:id', carHistory, 'garage', 'form'],
-  ['/roadside', roadside, '', 'form'],
+  ['/garage/:id', async ctx => (await import('./views/book.js')).book(ctx), 'garage', 'form'],
+  ['/car/:token', async ctx => (await import('./views/car-history.js')).carHistory(ctx), '', 'rows'],
+  ['/services', async ctx => (await import('./views/services.js')).servicesPage(ctx), 'services', 'rows'],
+  [
+    '/services/suggest',
+    async ctx => (await import('./views/services.js')).suggestPage(ctx),
+    'services',
+    'form',
+  ],
+  ['/lights', async ctx => (await import('./views/lights.js')).lightsPage(ctx), 'services', 'rows', 'alone'],
+  ['/roadside', roadside, '', 'form', 'alone'],
   // Loaded only when asked for: customers never download these.
   ['/supplier', async ctx => (await import('./views/supplier.js')).supplier(ctx), 'shop', 'order'],
   ['/supplier/shop', async ctx => (await import('./views/supplier.js')).supplierShop(ctx), 'shop', 'form'],
@@ -79,9 +90,23 @@ const routes = [
     'admin',
     'form',
   ],
+  ['/admin/places', async ctx => (await import('./views/admin-places.js')).adminPlaces(ctx), 'admin', 'rows'],
+  [
+    '/admin/places/add',
+    async ctx => (await import('./views/admin-places.js')).adminPlace({ ...ctx, params: {} }),
+    'admin',
+    'form',
+  ],
+  [
+    '/admin/places/:id',
+    async ctx => (await import('./views/admin-places.js')).adminPlace(ctx),
+    'admin',
+    'form',
+  ],
   ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'tiles'],
-].map(([p, view, tab, shape]) => ({
+].map(([p, view, tab, shape, alone]) => ({
   view,
+  alone: !!alone,
   shape,
   tab,
   re: new RegExp('^' + p.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '/?$'),
@@ -89,12 +114,14 @@ const routes = [
 const tabs = [
   ['home', '/'],
   ['parts', '/parts'],
+  ['services', '/services'],
   ['orders', '/orders'],
   ['garage', '/garage'],
 ];
 /** A device that belongs to a shop, or to an admin, always has the way back to it. The shop's says how many wait. */
 const myTabs = () => [
-  ...tabs,
+  // Six is what fits a phone. A shop's or an admin's device finds the services on its home screen.
+  ...(store.suppliers.length && store.admin ? tabs.filter(([k]) => k !== 'services') : tabs),
   ...(store.suppliers.length ? [['shop', '/supplier']] : []),
   ...(store.admin ? [['admin', '/admin']] : []),
 ];
@@ -128,6 +155,25 @@ export async function refreshMe() {
   Object.assign(store, await api.me());
 }
 
+/**
+ * A page that could not open promises to open by itself. The phone's own "online" is not enough for that: with a weak
+ * signal it never went offline. So ask quietly, less and less often, and draw the page once somebody answers.
+ */
+let probe;
+function awaitSignal(wait = 3000) {
+  clearTimeout(probe);
+  probe = setTimeout(async () => {
+    const mine = turn;
+    const back =
+      !document.hidden &&
+      (await fetch('/health/live', { signal: AbortSignal.timeout(8000) }).then(
+        r => r.ok,
+        () => false,
+      ));
+    if (shown || mine !== turn) return;
+    back ? render() : awaitSignal(Math.min(wait * 1.5, 15000));
+  }, wait);
+}
 const keepHere = () => settled && keepPage(here, $('#main'));
 function arrive() {
   here = history.state?.key ?? newKey();
@@ -138,6 +184,7 @@ function arrive() {
 async function render({ keepScroll = false, restore = false } = {}) {
   const mine = ++turn;
   settled = false;
+  clearTimeout(probe);
   const depart = () => {
     leave?.();
     leave = null;
@@ -161,7 +208,9 @@ async function render({ keepScroll = false, restore = false } = {}) {
     }
   }, 180);
   try {
-    await booted();
+    await booted().catch(e => {
+      if (!hit?.[0].alone) throw e;
+    });
     chrome(hit?.[0].tab);
     page = hit
       ? await hit[0].view({
@@ -185,8 +234,9 @@ async function render({ keepScroll = false, restore = false } = {}) {
       return fail(e);
     }
     page = {
-      title: e.status === 404 ? t.notFound : 'App Parts',
+      title: e.status === 404 ? t.notFound : brand,
       failed: true,
+      offline: e.code === 'OFFLINE',
       body: html`<div class="wrap" role="alert">${broken(e)}</div>`,
     };
   } finally {
@@ -195,9 +245,10 @@ async function render({ keepScroll = false, restore = false } = {}) {
   if (mine !== turn) return; // a newer navigation won
   depart();
   shown = !page.failed;
+  if (page.offline) awaitSignal();
   main.classList.toggle('enter', started && !keepScroll);
   main.innerHTML = page.body.s;
-  title = page.title === 'App Parts' ? page.title : page.title + ' | App Parts';
+  title = page.title === brand ? brand : `${page.title} | ${brandIn}`;
   nameTab();
   leave = page.mount?.(main) ?? null;
   const y = restore ? restorePage(here, main) : 0;
@@ -207,7 +258,12 @@ async function render({ keepScroll = false, restore = false } = {}) {
     if (started) main.focus({ preventScroll: true });
   }
   started = true;
+  idle(warm);
 }
+/** What a driver needs when something breaks is fetched before it does: afterwards there may be no signal. */
+const warm = () =>
+  Promise.all([import('./views/lights.js'), import('./service-components.js')]).catch(() => {});
+const idle = work => (window.requestIdleCallback ?? setTimeout)(work);
 /** Brings the page up to date without losing what is half typed on it. */
 async function refresh() {
   if (!settled) return;
@@ -216,7 +272,7 @@ async function refresh() {
   await render({ keepScroll: true, restore: true });
   if (at) document.getElementById(at)?.focus({ preventScroll: true });
 }
-let title = 'App Parts';
+let title = brand;
 const nameTab = () => {
   document.title = (store.waiting ? `(${store.waiting}) ` : '') + title;
 };
@@ -226,8 +282,7 @@ const booted = () =>
   (boot ??= api
     .config()
     .then(c => {
-      Object.assign(store, { demo: c.demo, pushKey: c.pushKey });
-      return refreshMe();
+      Object.assign(store, { demo: c.demo, pushKey: c.pushKey }, c.me);
     })
     .then(() => {
       pushSync().catch(() => {}); // a lost subscription is repaired quietly, or asked for again in the shop
@@ -274,7 +329,8 @@ document.addEventListener('click', e => {
     e.metaKey ||
     e.ctrlKey ||
     e.shiftKey ||
-    e.altKey
+    e.altKey ||
+    a.target
   )
     return;
   e.preventDefault();

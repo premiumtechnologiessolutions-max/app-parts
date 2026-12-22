@@ -18,11 +18,11 @@ export const money = minor => {
     })
   );
 };
-export const when = d =>
+export const when = (d, { year = true } = {}) =>
   new Date(d).toLocaleDateString(store.lang === 'ar' ? 'ar-LB-u-nu-latn' : 'en-GB', {
     day: 'numeric',
     month: 'long',
-    year: 'numeric',
+    ...(year && { year: 'numeric' }),
   });
 // Seeded descriptions carry both languages as "ar | en"; plain text shows as is.
 export const describe = s => {

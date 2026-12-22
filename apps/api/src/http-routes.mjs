@@ -12,6 +12,9 @@ import { readJson } from './json-body.mjs';
  */
 export const withHeaders = (headers, data) => ({ [Symbol.for('headers')]: headers, data });
 
+/** A reply that is a file of its own instead of data. */
+export const asFile = (type, text) => ({ [Symbol.for('file')]: { type, text } });
+
 const flood = { name: 'flood', perMinute: 1200 };
 const extra = { 413: { Connection: 'close' }, 429: { 'Retry-After': '60' } };
 
@@ -53,6 +56,8 @@ export function createRoutes({ authenticate, limit = () => true, routes }) {
         body,
         guard,
       });
+      const file = out?.[Symbol.for('file')];
+      if (file) return { status: 200, headers: { 'Content-Type': file.type }, text: file.text };
       const headers = out?.[Symbol.for('headers')];
       return { status: route.status ?? 200, headers, body: { data: headers ? out.data : out } };
     } catch (e) {

@@ -4,8 +4,11 @@
 ## Decisions
 | Decision | Why | Revisit when |
 |---|---|---|
-| Browser modules, no framework | Fourteen screens and a slow-network audience; nothing to build or patch | Several people work on the UI at once, or a native app starts |
-| Device session instead of sign-up | First order without a password. An `HttpOnly` cookie holds a random token; the database holds its SHA-256 | Customers need their garage on a second device: add phone verification and attach it to the same account |
+| Browser modules, no framework | A few dozen small screens and a slow-network audience; nothing to build or patch | Several people work on the UI at once, or a native app starts |
+| Scripts and styles live under `/r/<release>/` and a phone keeps them for good (`apps/api/src/static-site.mjs`) | A phone that has the app asks for one small page and one answer, not for forty files. Releases are still live on the next load, because the page itself is always asked for | Someone wants a bundler: this then has to go |
+| The service worker waits 2.5 seconds for the page, then opens the one it kept | A weak signal is common here, and a blank screen is worse than yesterday's release | Two releases must never run side by side |
+| Device session instead of sign-up | First order without a password. An `HttpOnly` cookie holds a random token; the database holds its SHA-256 | Drivers lose their only phone and want the garage back: let a proved number open it, once WhatsApp codes are on |
+| A session lasts 400 days, the longest a browser keeps a cookie, and each visit starts it again | A reminder may be due in a year. A book that runs out before it is worse than none | Accounts get a real sign-in |
 | Unfinished forms are kept in the tab (`js/memory.js`) | Back, a reload or a change of language must never cost the driver what they typed | Drafts need to follow a customer across devices |
 | The delivery form's rules live in `packages/domain` and are copied to `js/domain` by `npm run share` | Instant answers on a slow network, with the server applying the very same rules | A build step exists and can bundle shared code |
 | Web Push for new orders, through `web-push` | Free, works with the app closed on Android and computers, no store listing. The library does the encryption and signing | Suppliers miss orders on iPhones that never add the app to the home screen: add WhatsApp or SMS |
@@ -16,6 +19,25 @@
 | One supplier offer per order | Stock settlement supports single-line orders | Baskets are needed: extend `settle_cod_reservation` first |
 
 `ENGINEERING.md` described Next.js, React Native and NestJS as a proposal. This document describes what runs.
+
+## The car's book
+`/garage/:id` is the driver's own book about one car, and `/` shows what comes next in it. The rules are in `packages/domain/src/car-book.mjs`, shared by the browser and the server; the changes are functions in `0053_car_book.sql`.
+
+- **One line.** "غيرت زيت مبارح 84000 ب 45$", "ghayaret zeit 84000" and "changed oil today $45" are read as they are typed, in any order (`readLine`). What was understood shows at once and fills the form, so a wrong guess is corrected before it is saved. Pounds are left out: we do not know the rate of that day. The lines it is tested with are ours; add the ones real drivers type.
+- **Reminders are the driver's choice.** The form offers usual intervals and asks; nothing is chosen for them, and it says that the right number is in the handbook. The answer is remembered for next time. A reminder waits for a day, for kilometres, or for whichever comes first.
+- **Kilometres become a day** through the car's own pace, from two readings at least two weeks apart. Without a pace no day is given. An estimate always says "about".
+- An odometer that goes backwards is refused and the reading in its way is named.
+- Papers (registration, inspection, insurance) have the day the driver copied from them. We know no official dates and state none.
+- **Being told.** With notifications on, one notice for each car when something is near (14 days, or 500 km) and one when it is due, between 9 and 20 in Beirut (`due-reminders.mjs`). It names the car's model and the work, never a nickname. Every phone can also put the days in its calendar: `reminders.ics`.
+- **Selling.** The owner can make a link, `/car/<token>`, that shows a buyer the work, the days and the kilometres. No name, nickname, cost, note or paper is in it. It says that the owner wrote it and nobody checked it, and marks what was written down more than a month later. It stops when they stop it or remove the car.
+- **Another phone** opens the same garage with a code from the first, good once, for 15 minutes. Devices of a shop or an admin give no such code. A phone that is lost before that takes the garage with it.
+
+## Services
+`/services` is a directory of mechanics, tow trucks and others, by kind and governorate. **Nobody is in it until an admin has called them**: customers suggest, `/admin/places` saves, and saving records the day the number was checked. There are no ratings: we cannot check an opinion about a person. A customer can report a wrong number or a place that closed, which puts it back on the admin's list.
+
+A driver also keeps their own people there. Those are also stored on the phone, and `/roadside` and `/lights` open without a signal, because that is where they are needed.
+
+`/lights` says what the ten usual warning lights mean and what to do, from the two sources named in `packages/domain/src/warning-lights.mjs`. No mechanic has read it yet, and the screen says so.
 
 ## Catalogue
 What a customer reads comes from three files. All seeded offers, prices and suppliers stay invented.
@@ -30,6 +52,7 @@ What a customer reads comes from three files. All seeded offers, prices and supp
 - 349 models carry their first and last year of production from the Wikipedia article named on each. A driver may pick one year past the last, because a car can be registered late. The other 70 were already made in 1990, or have no clear source; they offer every year from 1990 to next year. When a source covers only part of a name's life, leave the years open: a missing year locks a driver out.
 - The driver may state the engine size. It is their word: it is shown to the supplier and never used to claim a fit.
 - A section leads to its kinds, a kind to its parts. A search that means one kind goes straight to it.
+- Parts are offered while someone types, from the third letter or earlier, and one tap goes to them (`suggest` in `taxonomy.mjs`, `js/suggest.js`).
 - A word nobody listed is read as the one it sounds like: `fren`, `frein`, `فران` and `فرام` all mean brakes, and `2shat` is `قشاط`. A guess counts for less than a word typed as we know it. Part numbers, makers and car names are left alone. The words it is tested with are ours: add the ones real drivers type and do not find.
 - A used part may be sold without a number. The customer is told so before ordering.
 
@@ -99,6 +122,7 @@ A part card shows the lowest price for each condition, new first, and the part p
 | `/admin/orders` | Orders that stand still, with the shop's number to call. An order can be closed until it ships |
 | `/admin/parts` | Parts whose fit only a supplier vouches for, and parts suppliers typed in. A part somebody has ordered comes first |
 | `/admin/suppliers` | Add a shop, make its link, take a lost phone out, suspend it |
+| `/admin/places` | Services customers suggested or reported, and the whole directory. Call first, then save |
 | `/admin/searches` | Words people looked for and did not find |
 | `/admin/log` | Who did what, and which devices are admins |
 
@@ -121,13 +145,13 @@ A lock screen is public, so a notice carries the part, quantity and total and ne
 
 ## Before real customers
 - Reviewed fitment evidence and real suppliers. The cars are real; every seeded part, price and supplier is invented.
-- A mechanic who reads `guide.mjs` and puts their name in `reviewedBy`.
-- HTTPS, `NODE_ENV=production`, `TRUST_PROXY=1` behind exactly one proxy, and database backups.
-- A database role limited to what the app needs. The app currently connects as the schema owner.
-- Notification keys on the server, and a trial on real Android and iPhone devices. So far delivery is proven only against a test push service and Chromium.
-- Someone who goes through `/admin` every day: suppliers' parts and fit claims wait there, and so do orders nobody answers.
+- A mechanic who reads `guide.mjs` and `warning-lights.mjs` and puts their name in `reviewedBy`.
+- Real services. The directory starts empty on a live site; the five in the demo are invented.
+- A server set up as `HOSTING.md` says. It brings HTTPS, a database role that owns nothing, nightly backups and notification keys. Copy the backups to another place.
+- A trial of notifications on real Android and iPhone devices. So far delivery is proven only against a test push service and Chromium.
+- Someone who goes through `/admin` every day: suppliers' parts, fit claims and suggested services wait there, and so do orders nobody answers.
 - A new part needs a part number and one of the kinds in `taxonomy.mjs`.
 - The owner's WhatsApp Business account, to send phone codes. The code is written and tested against a stand-in for Meta, never against Meta itself. Until it is on, numbers are checked for shape, not ownership.
 - Orders a supplier never answers hold stock until someone declines, cancels or closes them. They are listed under `/admin/orders`, and nobody is notified about them yet.
-- A privacy notice and a retention period for addresses and roadside locations.
+- A privacy notice and a retention period for addresses, roadside locations, car books and the numbers drivers keep.
 - Roadside requests are recorded, but no provider is connected. The screen says so; keep that text until it stops being true.

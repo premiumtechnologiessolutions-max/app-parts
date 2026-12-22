@@ -6,6 +6,10 @@ import { toast, confirmBox, busy } from '../ui.js';
 import * as c from '../components.js';
 import * as s from '../supplier-components.js';
 import * as m from '../admin-components.js';
+import * as k from '../book-components.js';
+import * as h from '../service-components.js';
+import { lightCards, lightsNote } from '../light-components.js';
+import { addDays, rounds, today } from '../domain/car-book.mjs';
 
 const colours = ['ink', 'soft', 'edge', 'line', 'mist', 'red', 'red-deep', 'blush', 'ok', 'ok-soft', 'warn'];
 const sizes = ['3xl', '2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
@@ -23,7 +27,7 @@ const part = (fit, offers) => ({
   kind: 'brake_pads',
   name: { ar: 'كوليهات بريك', en: 'Brake pads' },
   manufacturer: 'Demo',
-  description: 'طقم أمامي، 4 قطع | Front set, 4 pads',
+  description: 'طقم أمامي 4 قطع | Front set, 4 pads',
   partNumber: 'DEMO-000',
   fit,
   offers,
@@ -73,6 +77,34 @@ const adminOrder = (stands, more) => ({
 });
 const adminPart = { ...part(), hidden: false, unchecked: true, cars: 3, suppliers: 2, wanted: 1 };
 const said = sampleYears.map(c => ({ ...c, supplier: 'Demo', source: 'Demo 2026', revision: '2026-01-02' }));
+
+const odometer = { km: 84000, readOn: addDays(today(), -30), perDay: 40 };
+const reminder = o => ({
+  id: 'sample',
+  topic: 'oil',
+  label: '',
+  dueOn: null,
+  dueKm: null,
+  everyKm: null,
+  everyMonths: null,
+  ...o,
+});
+const reminders = [
+  reminder({ dueKm: 84500, everyKm: 5000 }),
+  reminder({ topic: 'insurance', dueOn: addDays(today(), 9), everyMonths: 12 }),
+  reminder({ topic: 'other', label: 'Demo', dueOn: addDays(today(), 200), everyMonths: 12 }),
+];
+const place = {
+  id: 'sample',
+  kinds: ['tow', 'battery'],
+  name: 'Demo',
+  governorate: 'bekaa',
+  area: 'Demo',
+  phone: '+9611000000',
+  comes: true,
+  always: true,
+  checkedOn: '2026-01-02',
+};
 
 export async function library() {
   // The samples would mislead a customer, so the page exists only beside the demo banner.
@@ -137,6 +169,7 @@ export async function library() {
       )}
       ${section(l.cards, c.partGroups([part('verified', 2), part('claimed', 1), part('unknown', 1), { ...part(null, 0), partNumber: null }]))}
       ${section(l.catalogue, [
+        c.finder('', true),
         c.sectionTiles(),
         c.kindTiles(['radiator', 'water_pump', 'thermostat'], { radiator: '9200', thermostat: '1700' }),
         c.kindRows(['radiator', 'water_pump'], { radiator: '9200' }),
@@ -222,10 +255,11 @@ export async function library() {
       ${section(l.deskShop, [
         ['on', 'off', 'denied', 'install', 'unsupported', 'unavailable'].map(s.alertsBox),
         s.phoneForm({ id: 'sample', phone: '' }, t.desk.phoneFirst),
-        s.codeCard('0A1B2C3D'),
+        c.codeCard('0A1B2C3D', t.desk.codeHow),
+        c.otherPhone(true),
       ])}
       ${section(l.admin, [
-        m.waitCards({ late: 2, claims: 14, fresh: 1, missed: 0 }),
+        m.waitCards({ late: 2, claims: 14, fresh: 1, missed: 0, places: 3 }),
         m.weekFigures({ placed: 21, delivered: 12, stopped: 3, answerMinutes: 95 }),
         html`<ul class="desklist">
           ${[
@@ -260,6 +294,48 @@ export async function library() {
         </ul>`,
         m.linkCard('https://example.com/supplier#invite=demo', true),
       ])}
+      ${section(l.book, [
+        k.quickLine(),
+        k.topicChips(),
+        html`<p class="read">${k.readBack({ topic: 'oil', label: '', km: 84000, cost: 4500, on: today(), everyKm: 5000, everyMonths: null })}</p>`,
+        k.dueList(reminders, odometer),
+        k.dueList(reminders.slice(0, 1), null, { short: true, href: '/library' }),
+        html`<div class="lib-shapes">
+          ${[
+            k.entryForm(
+              { topic: 'oil', km: 84000, cost: 4500, on: today(), everyKm: 5000, asked: true },
+              84000,
+            ),
+            k.entryForm({ topic: 'insurance' }, null),
+            k.entryForm({ topic: null }, null),
+          ]}
+        </div>`,
+        k.odometerCard(odometer),
+        k.odometerCard(null),
+        html`<ul class="rows booklog">
+          ${k.entryRow({ id: 'sample', topic: 'oil', label: '', on: '2026-01-02', km: 79000, cost: 4500, note: 'Demo' })}
+          ${k.entryRow({ id: 'sample', topic: 'other', label: 'Demo', on: '2026-01-02', km: null, later: true }, { own: false })}
+        </ul>`,
+        k.spentCard(2026, [
+          { topic: 'insurance', cost: 22000 },
+          { topic: 'oil', cost: 9000 },
+        ]),
+        ['on', 'off', 'denied', 'install', 'unsupported'].map(x => k.tellBox(x, 'sample', true)),
+        k.shareBox('https://example.com/car/demo', true),
+        k.shareBox(null),
+        k.roundCard('winter', rounds.winter, ['wipers']),
+      ])}
+      ${section(l.services, [
+        html`<ul class="rows">${h.personRow({ id: 'sample', kind: 'mechanic', name: 'Demo', phone: '+96170000000' })}</ul>`,
+        h.personForm({ open: true }),
+        html`<ul class="places">${h.placeRow(place)}</ul>`,
+        h.wrongForm(),
+        html`<ul class="rows partlist">
+          ${m.placeLine({ ...place, state: 'suggested', wrongNumber: 0, closed: 0 })}${m.placeLine({ ...place, state: 'listed', wrongNumber: 2, closed: 1, checkedAt: '2026-01-02T10:00:00Z' })}
+        </ul>`,
+        c.helpRows(),
+      ])}
+      ${section(l.lights, [lightCards(), lightsNote()])}
       ${section(l.empty, c.empty(t.noOrders, t.noOrdersBody, '', 'oil_filter'))}
       ${section(
         l.broken,
@@ -279,6 +355,8 @@ export async function library() {
       )}
     </div>`,
     mount(root) {
+      k.drive(root);
+      k.drawBars(root);
       mountCarPicker(root, makes, { years: async () => sampleYears });
       root.querySelectorAll('[data-colour]').forEach(i => {
         i.style.background = `var(--color-${i.dataset.colour})`;

@@ -6,6 +6,7 @@ import { loadSite } from './static-site.mjs';
 import { createTestCodes } from './phone-codes.mjs';
 import { createWhatsAppCodes } from './whatsapp.mjs';
 import { createPushSender, createPushWorker, runPush } from './push.mjs';
+import { CARS, createDueReminders } from './due-reminders.mjs';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { createRemoteJWKSet, jwtVerify, errors } from 'jose';
@@ -68,9 +69,12 @@ try {
   await pool.end();
   throw e;
 }
-console.log(`App Parts is listening on http://${config.host}:${config.port}`);
+console.log(`961 Auto Parts is listening on http://${config.host}:${config.port}`);
 const stopPush = config.push
   ? runPush(createPushWorker({ client: pool, send: createPushSender(config.push) }))
+  : async () => {};
+const stopReminders = config.push
+  ? runPush(createDueReminders({ client: pool }), { every: 300000, full: CARS })
   : async () => {};
 let stopping = false;
 for (const signal of ['SIGINT', 'SIGTERM'])
@@ -78,7 +82,7 @@ for (const signal of ['SIGINT', 'SIGTERM'])
     if (stopping) return;
     stopping = true;
     server.close(async () => {
-      await stopPush();
+      await Promise.all([stopPush(), stopReminders()]);
       await pool.end();
     });
   });

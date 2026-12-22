@@ -4,6 +4,7 @@ import { isUuid } from './shop.mjs';
 import { checkContact } from '../../../packages/domain/src/contact.mjs';
 import { checkDelivery } from '../../../packages/domain/src/offer.mjs';
 import { isMobile } from '../../../packages/domain/src/phone.mjs';
+import { carNow } from './car-book.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 
 const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
@@ -59,7 +60,9 @@ export function createCustomer(client, { codes = false } = {}) {
   return {
     async garage(ctx) {
       const r = await client.query(
-        'SELECT v.id,v.nickname,v.variant_id AS "variantId",x.make,x.make_ar AS "makeAr",x.model,x.model_ar AS "modelAr",x.model_year AS year,coalesce(nullif(x.engine_code,\'\'),v.engine_said) AS engine,x.body FROM vehicles v JOIN vehicle_variants x ON x.id=v.variant_id WHERE v.owner_id=$1 AND v.archived_at IS NULL ORDER BY v.created_at DESC,v.id DESC LIMIT 20',
+        'SELECT v.id,v.nickname,v.variant_id AS "variantId",x.make,x.make_ar AS "makeAr",x.model,x.model_ar AS "modelAr",x.model_year AS year,coalesce(nullif(x.engine_code,\'\'),v.engine_said) AS engine,x.body,' +
+          carNow +
+          ' FROM vehicles v JOIN vehicle_variants x ON x.id=v.variant_id WHERE v.owner_id=$1 AND v.archived_at IS NULL ORDER BY v.created_at DESC,v.id DESC LIMIT 20',
         [ctx.accountId],
       );
       return r.rows;
@@ -70,6 +73,14 @@ export function createCustomer(client, { codes = false } = {}) {
         [ctx.accountId],
       );
       return r.rows;
+    },
+    /** Whether an order is under way, so that the home screen asks for orders only when there is one to show. */
+    async ordering(ctx) {
+      const r = await client.query(
+        "SELECT EXISTS(SELECT 1 FROM orders o JOIN cod_orders c ON c.order_id=o.id WHERE o.buyer_id=$1 AND o.state IN ('processing','shipped')) AS yes",
+        [ctx.accountId],
+      );
+      return r.rows[0].yes;
     },
     async removeVehicle(ctx, id) {
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);

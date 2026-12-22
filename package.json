@@ -25,6 +25,7 @@
     "test:race": "node apps/api/test/race.mjs",
     "test:e2e": "node apps/web/test/e2e.mjs",
     "test:admin": "node apps/web/test/admin.mjs",
+    "test:book": "node apps/web/test/book.mjs",
     "test:look": "node apps/web/test/look.mjs",
     "tokens": "node scripts/build-tokens.mjs",
     "share": "node scripts/share-domain.mjs",

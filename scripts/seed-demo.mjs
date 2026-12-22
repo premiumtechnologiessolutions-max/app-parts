@@ -39,6 +39,14 @@ const cars = [
 ].flatMap(([make, model, years]) => years.map(year => carId(make, model, year)));
 const makers = ['Demo Arz', 'Demo Litani', 'Demo Qadisha'];
 const suppliers = ['مورّد تجريبي، الدورة', 'مورّد تجريبي، صيدا', 'مورّد تجريبي، زحلة'];
+// Invented too. No line in Lebanon starts with 01 0, so nobody's telephone rings.
+const places = [
+  ['ونش تجريبي', 'mount_lebanon', 'الدورة', ['tow'], true, true],
+  ['بنشرجي تجريبي', 'beirut', 'الطريق الجديدة', ['tyres', 'tow'], true, false],
+  ['ميكانيسيان تجريبي', 'mount_lebanon', 'الشويفات', ['mechanic', 'oil'], false, false],
+  ['كهربجي تجريبي', 'south', 'صيدا', ['electrician', 'battery', 'ac'], true, false],
+  ['حدادة ودهان تجريبي', 'bekaa', 'زحلة', ['bodywork', 'glass'], false, false],
+];
 // Invented price in cents, and what is in the box.
 const goods = {
   brake_pads: [2800, 'طقم أمامي، 4 قطع', 'Front set, 4 pads'],
@@ -133,6 +141,22 @@ try {
     suppliers.map(s => ({ id: id('org:' + s), name: s, status: 'active' })),
   );
   await put('accounts', 'id', [{ id: clerk }]);
+  await put(
+    'service_places',
+    'id,kinds,name,governorate,area,phone,comes,always,state,checked_at',
+    places.map(([name, governorate, area, kinds, comes, always], i) => ({
+      id: id('place:' + i),
+      kinds,
+      name,
+      governorate,
+      area,
+      phone: `+961100000${i}`,
+      comes,
+      always,
+      state: 'listed',
+      checked_at: new Date().toISOString(),
+    })),
+  );
   const parts = [],
     evidence = [],
     inventory = [],

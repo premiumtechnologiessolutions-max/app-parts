@@ -8,8 +8,8 @@ import { pushState, pushOn, pushOff } from '../push.js';
 import { chime, startWatch, look } from '../supplier-watch.js';
 import { checkDelivery } from '../domain/offer.mjs';
 import { icon } from '../visuals.js';
-import { empty, field, notice, currentStep } from '../components.js';
-import { deskTabs, deskOrder, doneOrder, alertsBox, phoneForm, codeCard } from '../supplier-components.js';
+import { codeCard, empty, field, notice, currentStep } from '../components.js';
+import { deskTabs, deskOrder, doneOrder, alertsBox, phoneForm } from '../supplier-components.js';
 
 const tidyCode = s => s.trim().slice(0, 60);
 
@@ -114,7 +114,7 @@ export async function supplier(ctx) {
   return {
     title: t.supplierTitle,
     body: html`<div class="wrap">
-      <p class="muted">${store.suppliers.map(s => s.name).join('، ')}</p>
+      <p class="muted">${store.suppliers.map(s => s.name).join(t.comma)}</p>
       <h1>${t.supplierTitle}</h1>
       ${deskTabs('orders', store.waiting)}
       <div class="stack">
@@ -206,7 +206,7 @@ export async function supplierShop(ctx) {
   return {
     title: t.shop,
     body: html`<div class="wrap narrow">
-      <p class="muted">${store.suppliers.map(s => s.name).join('، ')}</p>
+      <p class="muted">${store.suppliers.map(s => s.name).join(t.comma)}</p>
       <h1>${t.shop}</h1>
       ${deskTabs('shop', store.waiting)}
       <div class="stack">
@@ -237,7 +237,10 @@ export async function supplierShop(ctx) {
       make.addEventListener('click', () =>
         busy(make, async () => {
           try {
-            $('[data-code]', root).innerHTML = codeCard((await api.newDevice(shop.id)).code).s;
+            $('[data-code]', root).innerHTML = codeCard(
+              (await api.newDevice(shop.id)).code,
+              t.desk.codeHow,
+            ).s;
           } catch (e) {
             fail(e);
           }

@@ -1,10 +1,13 @@
-# App Parts
+# 961 Auto Parts
+The name people see is "961 Auto Parts", from `js/brand.js`. It was App Parts before, and technical names such as the repository, the packages and the `X-App-Parts` header still say so: leave them.
+
 Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, and orders it cash on delivery; a supplier confirms and delivers; an admin confirms fit and looks after what stands still.
 
 ## Read first
 - `docs/CUSTOMER-APP.md`: what runs today, why, and what is missing before real customers.
 - `docs/DESIGN-SYSTEM.md`: the current visual direction. The owner rejected an earlier one as unclear and unattractive.
 - `docs/ENGINEERING.md` is an older proposal (Next.js, React Native, NestJS). It does not describe the running code.
+- `docs/HOSTING.md`: the server, its backups and how to update it. `deploy/test.sh` runs all of it in CI.
 
 ## Layout
 - `apps/web/public`: the app. Native ES modules, no build step, no client dependencies.
@@ -26,6 +29,7 @@ npm run test:race  # many buyers and a supplier on one offer at once; makes and 
 npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
 npm run test:admin # the admin's side in a browser; same needs
 npm run invite:admin -- "Name" https://site  # single-use link that makes one device an admin
+npm run test:book  # the car's book, services and warning lights in a browser; same needs
 npm run test:look  # same needs; accessibility and layout rules on every main screen
 npm run push:keys  # prints new notification keys as environment variables; never commit them
 npm run whatsapp:template  # creates the phone-code message in the owner's WhatsApp account; needs its key
@@ -33,6 +37,7 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 
 ## Rules
 - Never edit an applied migration; the runner checks checksums. Add a new one.
+- A new table is closed to the running app until `scripts/grant-app.mjs` lists it. CI runs the app with that role.
 - Lock a `supplier_offers` row `FOR NO KEY UPDATE`, never `FOR UPDATE`: every order holds a foreign key on it, and `FOR UPDATE` makes buyers wait for each other for ever.
 - Every string exists in Arabic (Lebanese dialect, default) and English. Tests enforce it.
 - Change colours, sizes and spacing in `packages/design-tokens/tokens.json`, then run `npm run tokens`. Stylesheets hold no raw values.
@@ -50,4 +55,8 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 - The admin's side never shows who an order is for: customers are promised that only their supplier sees their name, number, address and car. A test reads `admin.mjs` for it.
 - Every change an admin makes goes through a function in the database that calls `admin_name` first and `log_admin` last.
 - The words of the admin's side are in `js/admin-words.js`, so that customers never download them.
+- The car's book is the driver's word. Offer choices for a reminder, never pick one; an estimate says "about"; a page a buyer sees says nobody checked it and never holds a name, cost, note or paper.
+- Nobody is in the services directory before an admin has called. No ratings and no opinions about people.
+- Words of the car's book are in `js/book-words.js`, those of services and warning lights in `js/service-words.js`: they are downloaded with their screens. Commas between words come from `t.comma`.
+- `/roadside` and `/lights` must open without a signal. Routes marked `alone` in `app.js` do not wait for the server.
 - The repository is public: no secrets, customer data or supplier data.

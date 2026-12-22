@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeLebanesePhone as phone, isMobile, spokenPhone, readCode } from '../src/phone.mjs';
 import { checkContact } from '../src/contact.mjs';
-import { kinds, zones, symptoms, matchKinds, kindsInZone, normalizeTerm } from '../src/taxonomy.mjs';
+import { kinds, zones, symptoms, matchKinds, suggest, kindsInZone, normalizeTerm } from '../src/taxonomy.mjs';
 import { guide, guideSource } from '../src/guide.mjs';
 import { engines } from '../src/engine.mjs';
 test('Lebanese phones normalise to E.164', () => {
@@ -115,6 +115,33 @@ test('a guess stays a guess: numbers, makers and other words are not read as a p
     start = performance.now();
   matchKinds(long);
   assert.ok(performance.now() - start < 200);
+});
+test('a word that has only begun is already understood, in three languages', () => {
+  const first = q => {
+    const [x] = suggest(q);
+    return x?.zone ?? x?.kind;
+  };
+  for (const [q, what] of [
+    ['bat', 'battery'],
+    ['batar', 'battery'],
+    ['بط', 'battery'],
+    ['بدي بط', 'battery'],
+    ['fre', 'brakes'],
+    ['ضو', 'lights'],
+    ['doul', 'tyre'],
+    ['dyna', 'alternator'],
+    ['amor', 'shock_absorber'],
+    ['esh', 'muffler'],
+    ['mra', 'side_mirror'],
+    ['كمب', 'ac_compressor'],
+    ['disk br', 'brake_disc'],
+    ['رولم', 'wheel_bearing'],
+  ])
+    assert.equal(first(q), what, q);
+  assert.deepEqual(suggest('bat'), [{ kind: 'battery' }]); // and not boot, which sounds close
+  assert.equal(suggest('fren').length, 6);
+  for (const q of ['', ' ', 'f', 'xq', 'zzzz', '04465', 'BP30-1', 'corolla', 'تويوتا', 'bosch'])
+    assert.deepEqual(suggest(q), [], q);
 });
 test('every kind finds itself by either name, and no two kinds share one', () => {
   const names = new Map();

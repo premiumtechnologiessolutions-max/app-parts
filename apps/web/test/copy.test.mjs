@@ -2,8 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dictionaries } from '../public/js/i18n.js';
 import { adminWords } from '../public/js/admin-words.js';
+import { bookWords } from '../public/js/book-words.js';
+import { serviceWords } from '../public/js/service-words.js';
+import { signNames } from '../public/js/warning-icons.js';
+import { rounds } from '../../../packages/domain/src/car-book.mjs';
+import { lights } from '../../../packages/domain/src/warning-lights.mjs';
 import { html, raw } from '../public/js/html.js';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { brand } from '../public/js/brand.js';
+import { logo } from '../public/js/visuals.js';
 import { faces } from '../public/js/vocabulary.js';
 import { photos } from '../public/js/photos.js';
 import { generations } from '../public/js/visuals.js';
@@ -18,9 +25,47 @@ const shape = o =>
     )
     .sort((a, b) => (a[0] < b[0] ? -1 : 1));
 test('Arabic and English have the same strings', () => {
-  for (const { ar, en } of [dictionaries, adminWords]) assert.deepEqual(shape(ar), shape(en));
+  for (const { ar, en } of [dictionaries, adminWords, bookWords, serviceWords])
+    assert.deepEqual(shape(ar), shape(en));
+});
+test('one name everywhere, and it never reads backwards in Arabic', () => {
+  const pub = new URL('../public/', import.meta.url),
+    text = p => readFileSync(new URL(p, pub), 'utf8');
+  assert.ok(String(logo).includes(`>${brand}<`));
+  assert.ok(text('index.html').includes(`<title>${brand}</title>`));
+  assert.equal(JSON.parse(text('app.webmanifest')).name, brand);
+  for (const f of [
+    'index.html',
+    'app.webmanifest',
+    'shop.webmanifest',
+    'sw.js',
+    ...readdirSync(new URL('js/', pub), { recursive: true })
+      .filter(f => /\.m?js$/.test(f))
+      .map(f => 'js/' + f),
+  ])
+    for (const line of text(f).split('\n')) {
+      assert.doesNotMatch(line.replaceAll('X-App-Parts', ''), /App Parts/, f);
+      if (line.includes(brand) && /[\u0621-\u064a]/.test(line) && !f.endsWith('.html'))
+        assert.ok(line.includes(`\u2066${brand}\u2069`), `${f}: ${line}`);
+    }
+});
+test('punctuation belongs to the language: no Arabic comma is written into markup', () => {
+  const js = new URL('../public/js/', import.meta.url);
+  for (const f of readdirSync(js, { recursive: true }))
+    if (/\.js$/.test(f) && !/^locales|-words\.js$/.test(f))
+      for (const line of readFileSync(new URL(f, js), 'utf8').split('\n'))
+        assert.ok(
+          !line.replace(/\/[/*].*|^\s*\*.*/, '').includes('،') || /replace\(/.test(line),
+          `${f}: ${line}`,
+        );
 });
 test('client vocabulary matches the domain', () => {
+  assert.deepEqual([...signNames].sort(), Object.keys(lights).sort());
+  for (const d of Object.values(bookWords))
+    assert.deepEqual(
+      Object.keys(d.check).sort(),
+      [...new Set(Object.values(rounds).flatMap(Object.keys))].sort(),
+    );
   assert.deepEqual(Object.keys(faces), [...domain.zones]);
   for (const d of Object.values(dictionaries)) {
     assert.deepEqual(Object.keys(d.zone).sort(), [...domain.zones].sort());

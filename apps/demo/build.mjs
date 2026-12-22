@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { PGlite } from '@electric-sql/pglite';
@@ -125,8 +125,8 @@ for (const f of [
 for (const f of every(join(out, 'js'))) {
   let s = readFileSync(f, 'utf8');
   // Words are left alone: "location." is also the end of a sentence.
-  if (!/[/\\](locales|domain)[/\\]|-words\.js$/.test(f))
-    s = s.replace(/\bhistory(?=[.[])/g, 'trail').replace(/(?<![\w.])location\./g, 'where.');
+  const words = f.endsWith('-words.js') || ['locales', 'domain'].includes(basename(dirname(f)));
+  if (!words) s = s.replace(/\bhistory(?=[.[])/g, 'trail').replace(/(?<![\w.])location\./g, 'where.');
   s = s.replaceAll('"/img/', '"img/');
   if (f.endsWith('app.js'))
     s = change(s, [/^if \('serviceWorker' in navigator\).*$/m, ''], [/^.*link\[rel=manifest\].*$/m, '']);

@@ -23,6 +23,7 @@ Seeded makers, part numbers, prices and suppliers are fictional.
 ## Test
 ```sh
 npm run test:all   # units and HTTP boundary
+npm run test:race  # many buyers at once on one offer (needs PostgreSQL)
 npm run test:e2e   # customer orders, supplier delivers (needs a running, seeded app)
 ```
 

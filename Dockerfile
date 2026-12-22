@@ -9,9 +9,11 @@ RUN npm ci --omit=dev --ignore-scripts
 COPY apps/api/src apps/api/src
 COPY apps/web/public apps/web/public
 COPY packages/domain/src packages/domain/src
+COPY packages/catalog packages/catalog
 COPY database/migrations database/migrations
 COPY scripts scripts
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=4s CMD wget -qO- http://127.0.0.1:3000/health/ready || exit 1
-CMD ["sh","-c","node scripts/migrate.mjs && exec node apps/api/src/bootstrap.mjs"]
+# A release brings its own schema and cars; both steps are safe to repeat.
+CMD ["sh","-c","node scripts/migrate.mjs && node scripts/import-cars.mjs && exec node apps/api/src/bootstrap.mjs"]

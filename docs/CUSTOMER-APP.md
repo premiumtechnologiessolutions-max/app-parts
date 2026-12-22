@@ -26,14 +26,17 @@ What a customer reads comes from three files. All seeded offers, prices and supp
 | `packages/domain/src/taxonomy.mjs` | 68 kinds of part in 13 sections, the words people use for them and nine symptoms | Written by us |
 | `packages/domain/src/guide.mjs` | What each kind does, when to have it checked, what must match | Written by us. No mechanic has reviewed it, and the screen says so |
 
-- `npm run cars` puts the cars in the database. It is safe to repeat and right for production. A car's id is made from its make, model and year, so a garage never loses its car. A model that leaves the file is hidden, not deleted.
+- `npm run cars` puts the cars in the database. It is safe to repeat and right for production, and the Docker image does it each time it starts. A car's id is made from its make, model and year, so a garage never loses its car. A model that leaves the file is hidden, not deleted.
 - 349 models carry their first and last year of production from the Wikipedia article named on each. A driver may pick one year past the last, because a car can be registered late. The other 70 were already made in 1990, or have no clear source; they offer every year from 1990 to next year. When a source covers only part of a name's life, leave the years open: a missing year locks a driver out.
 - The driver may state the engine size. It is their word: it is shown to the supplier and never used to claim a fit.
 - A section leads to its kinds, a kind to its parts. A search that means one kind goes straight to it.
+- A word nobody listed is read as the one it sounds like: `fren`, `frein`, `فران` and `فرام` all mean brakes, and `2shat` is `قشاط`. A guess counts for less than a word typed as we know it. Part numbers, makers and car names are left alone. The words it is tested with are ours: add the ones real drivers type and do not find.
 - A used part may be sold without a number. The customer is told so before ordering.
 
 ## Order lifecycle
 `place_cod_order` reserves stock, stores the address and opens the order in one transaction. Replaying a `requestId` returns the same order.
+
+When more people want an offer than there are pieces, each piece sells once and the others are told that the offer changed. `npm run test:race` holds this to twenty buyers on four pieces, and to a supplier changing the offer meanwhile.
 
 The browser keeps that `requestId` for the same offer and quantity until it gets an answer, so pressing again after a lost connection cannot order twice.
 

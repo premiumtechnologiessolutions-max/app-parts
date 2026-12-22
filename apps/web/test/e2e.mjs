@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { chromium } from 'playwright';
 import { createReceiver } from '../../api/test/push-receiver.mjs';
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3000',
@@ -79,6 +79,27 @@ const fakeSubscription = ({ endpoint, p256dh, auth }) => {
     return current();
   };
 };
+/** The same site through a network that can stop delivering the page itself. */
+const weak = await (async () => {
+  let stalled = false,
+    owed = 0;
+  const server = createServer((req, res) => {
+    if (stalled && req.url === '/') return void owed++; // never answered
+    const to = request(base + req.url, { method: req.method, headers: req.headers }, from => {
+      res.writeHead(from.statusCode, from.headers);
+      from.pipe(res);
+    });
+    to.on('error', () => res.destroy());
+    req.pipe(to);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  return {
+    address: `http://127.0.0.1:${server.address().port}/`,
+    stall: () => (stalled = true),
+    owed: () => owed,
+    close: () => (server.closeAllConnections(), server.close()),
+  };
+})();
 try {
   const buyer = await open();
   await buyer.goto(base);
@@ -474,7 +495,7 @@ try {
 
   // A phone that has been here before opens from what it kept: at once without a signal, soon with a weak one.
   const again = await open({ serviceWorkers: 'allow' });
-  await again.goto(base + '/');
+  await again.goto(weak.address);
   await until('the page is kept', () => again.evaluate(async () => !!(await caches.match('/'))));
   const releases = await again.evaluate(async () => {
     const all = await (await caches.open((await caches.keys())[0])).keys();
@@ -493,14 +514,10 @@ try {
   await again.locator('[role=alert] [data-retry]').waitFor(); // our own page, not the browser's
   await again.context().setOffline(false);
   await again.locator('.spots').waitFor();
-  const stuck = Promise.withResolvers();
-  await again.context().route(base + '/', async r => {
-    await stuck.promise;
-    await r.continue().catch(() => {});
-  });
-  await again.goto(base + '/', { waitUntil: 'commit' });
+  weak.stall();
+  await again.goto(weak.address, { waitUntil: 'commit' });
   await again.locator('.spots').waitFor(); // while the network still owes us the page
-  stuck.resolve();
+  assert.equal(weak.owed(), 1);
   assert.equal(
     await again.evaluate(async () => (await caches.match('/v1/shop/config')) ?? null),
     null,
@@ -551,4 +568,5 @@ try {
 } finally {
   await browser.close();
   pushService.close();
+  weak.close();
 }

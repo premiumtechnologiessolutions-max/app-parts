@@ -36,6 +36,8 @@ jobs:
       - run: npm run lint
       - run: npm run test:all
       - run: npm run migrate && npm run migrate && npm run seed:demo
+      - name: Many people on one offer at once
+        run: npm run test:race
       - run: npx playwright install --with-deps chromium
       - name: Order a part end to end
         env:
@@ -58,6 +60,27 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: app_parts
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U app -d app_parts" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://app:ci-only-password@localhost:5432/app_parts
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t app-parts .
+      - name: Start it as a real site would, on an empty database
+        run: |
+          docker run -d --name site --network host -e DATABASE_URL app-parts
+          curl --retry 30 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:3000/health/ready || { docker logs site; exit 1; }
+          curl -fsS http://127.0.0.1:3000/v1/shop/vehicles | jq -e '.data | length > 50'
+          curl -fsS http://127.0.0.1:3000/ | grep -q '<title>'
+      # The image is a production one, which refuses demo data. compose.yaml sets this for the local demo too.
+      - name: The demo data loads from the same image
+        run: docker run --rm --network host -e DATABASE_URL -e NODE_ENV=development app-parts node scripts/seed-demo.mjs

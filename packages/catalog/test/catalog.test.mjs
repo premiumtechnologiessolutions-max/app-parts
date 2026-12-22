@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { matchKinds } from '../../domain/src/taxonomy.mjs';
 import { bodies, carId, catalog, firstYear, variants } from '../variants.mjs';
 
 const models = catalog.makes.flatMap(m => m.models.map(x => ({ make: m.make, ...x })));
@@ -42,4 +43,13 @@ test('sourced years narrow the list with a year to spare, and the rest stay open
     [...variants(2027, { makes: [{ make: 'T', ar: 'ت', models: [m] }] })].map(v => v.model_year);
   assert.deepEqual(years(model({ from: 2003, to: 2005 })), [2003, 2004, 2005, 2006]);
   assert.deepEqual([years(model({ from: 1971 }))[0], years(model({})).at(-1)], [firstYear, 2027]);
+});
+
+test('no car is mistaken for a part that its name sounds like', () => {
+  // These two are part names as well, letter for letter: a spark plug and a brake caliper.
+  const both = ['Spark', 'كاليبر'];
+  for (const { make, ar, models: list } of catalog.makes)
+    for (const name of [make, ar, ...list.flatMap(m => [m.model, m.ar ?? m.model])])
+      if (!both.includes(name))
+        assert.deepEqual(matchKinds(name), [], `${name}: add its word to notParts in taxonomy.mjs`);
 });

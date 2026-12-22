@@ -22,6 +22,7 @@ npm run migrate && npm run seed:demo && npm run dev
 npm run cars       # puts packages/catalog/cars.json into the database; safe to repeat
 npm run test:all
 npm run lint       # ESLint and Prettier; npm run format fixes layout
+npm run test:race  # many buyers and a supplier on one offer at once; makes and drops its own database
 npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
 npm run test:look  # same needs; accessibility and layout rules on every main screen
 npm run push:keys  # prints new notification keys as environment variables; never commit them
@@ -30,6 +31,7 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 
 ## Rules
 - Never edit an applied migration; the runner checks checksums. Add a new one.
+- Lock a `supplier_offers` row `FOR NO KEY UPDATE`, never `FOR UPDATE`: every order holds a foreign key on it, and `FOR UPDATE` makes buyers wait for each other for ever.
 - Every string exists in Arabic (Lebanese dialect, default) and English. Tests enforce it.
 - Change colours, sizes and spacing in `packages/design-tokens/tokens.json`, then run `npm run tokens`. Stylesheets hold no raw values.
 - `apps/web/public/js/domain` is a copy of rules from `packages/domain`. Edit the original, then run `npm run share`.
@@ -42,4 +44,5 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 - Seeded makers, prices and suppliers are fictional. Never present them as real.
 - Check screens at 320px, 390px and desktop, in both languages.
 - `PHONE_CODES=test` shows phone codes on the screen. It is for the demo only and never means a number was proved.
+- A car or maker that sounds like a part goes in `notParts` in `taxonomy.mjs`. The catalogue test names the ones that are missing.
 - The repository is public: no secrets, customer data or supplier data.

@@ -57,6 +57,65 @@ test('search understands dialect, French, English and spelling variants', () => 
   for (const w of ['فرامات', 'كوليات', 'فحمات']) assert.ok(matchKinds(w).includes('brake_pads'), w);
   assert.deepEqual(matchKinds('بواجي'), ['spark_plug']);
 });
+test('search reads Arabic typed in Latin letters, and words spelt by ear', () => {
+  const means = {
+    brakes: 'fren frem فران breaks',
+    brake_pads: 'kouliyet fren,kolyet brek,coliet frein,كوليه فران,break pads',
+    brake_disc: 'disk brek,disque frein',
+    brake_fluid: 'زيت فرام',
+    oil_filter: 'filter zeit,feltar zeit,بدي فلتر زيت للكورولا',
+    air_filter: 'filtar hawa',
+    engine_oil: 'zeit motor',
+    spark_plug: 'bouji,boujiyet,bougies,sparkplug',
+    battery: 'batariye,batarye,batery,badde batariye',
+    alternator: 'dinamo,dynamo',
+    starter: 'marsh',
+    radiator: 'radyeter,radiater',
+    water_pump: '6aromba may',
+    fuel_pump: 'turumba benzin',
+    fuel_injector: 'bakhakh,ba55a5',
+    ac_compressor: 'كمبريسور,kompressor,kompresor mkayef',
+    shock_absorber: 'amortisor,amortisseurs',
+    clutch_kit: 'debriyaj,debreyage',
+    cv_axle: 'أكس,aks',
+    tyre: 'doulab,dweleeb',
+    muffler: 'eshkman,2eshkman',
+    side_mirror: 'mreye,mraye',
+    wiper_blades: 'massa7at',
+    windscreen: 'parbriz,pare brise',
+    fog_lamp: 'foglight',
+    engine_mount: 'kersi motor',
+  };
+  for (const [what, queries] of Object.entries(means))
+    for (const q of queries.split(what === 'brakes' ? ' ' : ','))
+      assert.deepEqual(matchKinds(q), zones.includes(what) ? kindsInZone(what) : [what], q);
+  for (const q of ['qshat', '2shat', 'eshat'])
+    assert.deepEqual(matchKinds(q), matchKinds('قشاط'), `${q}: ق is a catch in the throat`);
+});
+test('a guess stays a guess: numbers, makers and other words are not read as a part', () => {
+  for (const q of [
+    '04465-02220',
+    'BP30117',
+    'DEMO-BP30-117',
+    'OC 90',
+    'W712',
+    '90915YZZD4',
+    'xyz',
+    'hello',
+    'qwerty',
+  ])
+    assert.deepEqual(matchKinds(q), [], q);
+  const makers =
+    'Bosch,Brembo,Denso,Valeo,NGK,Mann,Mahle,Hella,Osram,Philips,Castrol,Mobil,Shell,Total,Motul,Sachs,Monroe,KYB,Bilstein,Koni,TRW,ATE,Ferodo,Textar,Zimmermann,SKF,FAG,NSK,NTN,Timken,Gates,Dayco,Contitech,Michelin,Bridgestone,Pirelli,Goodyear,Dunlop,Hankook,Kumho,Yokohama,Falken,Toyo,Maxxis,Nexen,Luk,Exedy,Aisin,Magneti Marelli,Delphi,NRF,Nissens,Behr,Varta,Exide,Banner,Amaron,Rocket,Lemforder,Febi,Meyle,Topran,Swag,Moog,Corteco,Elring,Victor Reinz,Ajusa,Payen,Champion,Beru,Wix,Hengst,Purflux,Knecht,Akebono,Nisshinbo,Advics,Mando,Mobis,Hanon,Depo,TYC,Tokico,Walker,Bosal';
+  for (const maker of makers.split(',')) assert.deepEqual(matchKinds(maker), [], maker);
+  // A word typed as we know it outweighs one we had to guess.
+  assert.deepEqual(matchKinds('بدي بطارية'), ['battery']);
+  // The longest search the API takes must not keep the server busy.
+  const long = Array.from({ length: 10 }, (_, i) => 'amortis' + 'aeiou'[i % 5]).join(' '),
+    start = performance.now();
+  matchKinds(long);
+  assert.ok(performance.now() - start < 200);
+});
 test('every kind finds itself by either name, and no two kinds share one', () => {
   const names = new Map();
   for (const [kind, k] of Object.entries(kinds))

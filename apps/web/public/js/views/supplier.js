@@ -113,7 +113,7 @@ export async function supplier(ctx) {
   store.waiting = at('placed').length;
   return {
     title: t.supplierTitle,
-    body: html`<div class="wrap narrow">
+    body: html`<div class="wrap">
       <p class="muted">${store.suppliers.map(s => s.name).join('، ')}</p>
       <h1>${t.supplierTitle}</h1>
       ${deskTabs('orders', store.waiting)}

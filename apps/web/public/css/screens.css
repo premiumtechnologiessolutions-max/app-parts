@@ -199,6 +199,9 @@
   border-radius: var(--radius-lg);
   padding: 18px;
 }
+.carcard .btn.plain {
+  background: var(--color-white);
+}
 .carcard .car {
   max-width: 330px;
   margin: 4px auto 10px;

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { checkEntry, checkReminder, parseKm, today } from '../../../packages/domain/src/car-book.mjs';
 import { calendar } from './car-calendar.mjs';

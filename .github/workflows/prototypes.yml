@@ -1,0 +1,35 @@
+name: Prototypes and source images
+# Superseded by apps/web, so they are looked at only when someone changes them.
+on:
+  pull_request:
+    paths: [prototypes/**, packages/assets/**, .github/workflows/prototypes.yml]
+permissions:
+  contents: read
+jobs:
+  asset-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - run: node --test packages/assets/test/*.test.mjs prototypes/test/copy.test.mjs
+  experience-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: mkdir -p /tmp/app-parts-previews && SCREENSHOT_DIR=/tmp/app-parts-previews node prototypes/test/customer-smoke.cjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: customer-prototype-previews
+          path: /tmp/app-parts-previews
+          if-no-files-found: ignore
+          retention-days: 7

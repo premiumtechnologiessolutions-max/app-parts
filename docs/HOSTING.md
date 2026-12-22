@@ -45,5 +45,5 @@ deploy/admin-link.sh "Your name"
 
 ## What it does not do
 - **The backups are on the same server.** If the server is lost, so are they. Copy them away regularly, for example from your own computer: `scp -r ubuntu@SERVER:961/deploy/backups .` They hold customers' names, numbers and addresses, so keep them where only you can open them.
-- Nobody is told when the site is down. A free monitor that asks for `https://your-address/health/ready` every few minutes closes that gap.
+- Nobody is told when the site is down. A free monitor that asks for `https://your-address/health/ready` every few minutes closes that gap. `/health/version` says which version runs.
 - An update stops the site for a few seconds.

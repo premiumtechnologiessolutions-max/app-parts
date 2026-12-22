@@ -15,6 +15,8 @@ import { orders, orderPage } from './views/orders.js';
 import { garage, addCar } from './views/garage.js';
 import { roadside } from './views/roadside.js';
 import { pushSync } from './push.js';
+import { watchErrors } from './oops.js';
+import { countLate } from './install.js';
 
 // The fourth word names the outline shown while the screen is on its way; see `outlines` in components.js. The fifth,
 // `alone`, marks a screen that opens without the server: it is needed most where there is no signal.
@@ -30,6 +32,13 @@ const routes = [
   ['/garage', garage, 'garage', 'cars'],
   ['/garage/add', addCar, 'garage', wizardShape],
   ['/garage/:id', async ctx => (await import('./views/book.js')).book(ctx), 'garage', 'form'],
+  // A long press on the app's picture opens the book of the car in use, whichever that is.
+  [
+    '/book',
+    ctx => (store.car ? ctx.go('/garage/' + store.car.id, { replace: true }) : addCar(ctx)),
+    'garage',
+    'form',
+  ],
   ['/car/:token', async ctx => (await import('./views/car-history.js')).carHistory(ctx), '', 'rows'],
   ['/services', async ctx => (await import('./views/services.js')).servicesPage(ctx), 'services', 'rows'],
   [
@@ -64,6 +73,7 @@ const routes = [
   ['/admin', async ctx => (await import('./views/admin.js')).admin(ctx), 'admin', 'rows'],
   ['/admin/orders', async ctx => (await import('./views/admin.js')).adminOrders(ctx), 'admin', 'order'],
   ['/admin/searches', async ctx => (await import('./views/admin.js')).adminSearches(ctx), 'admin', 'rows'],
+  ['/admin/errors', async ctx => (await import('./views/admin.js')).adminErrors(ctx), 'admin', 'rows'],
   ['/admin/log', async ctx => (await import('./views/admin.js')).adminLog(ctx), 'admin', 'rows'],
   ['/admin/parts', async ctx => (await import('./views/admin-parts.js')).adminParts(ctx), 'admin', 'finds'],
   [
@@ -105,6 +115,7 @@ const routes = [
   ],
   ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'tiles'],
 ].map(([p, view, tab, shape, alone]) => ({
+  name: p.replace(/{?:\w+/g, ':id'),
   view,
   alone: !!alone,
   shape,
@@ -126,6 +137,8 @@ const myTabs = () => [
   ...(store.admin ? [['admin', '/admin']] : []),
 ];
 const count = k => (k === 'shop' && store.waiting ? html`<b class="count">${store.waiting}</b>` : '');
+/** The kind of screen that is open, without the id in its address. */
+const tellError = watchErrors(() => routes.find(r => r.re.test(location.pathname))?.name ?? '/unknown');
 let turn = 0,
   leave,
   here, // the history step on screen
@@ -194,9 +207,11 @@ async function render({ keepScroll = false, restore = false } = {}) {
     hit = routes.map(r => [r, r.re.exec(path)]).find(r => r[1]);
   chrome(hit?.[0].tab);
   const main = $('#main');
-  let page;
+  let page,
+    waited = false; // the outline is up, and the page itself should not be kept waiting for a show
   const slow = setTimeout(() => {
     if (mine !== turn) return;
+    waited = true;
     // A refresh keeps what is on screen; a new screen shows its own outline instead of the old page.
     if (keepScroll) main.insertAdjacentHTML('beforeend', '<div class="wait"></div>');
     else {
@@ -225,7 +240,10 @@ async function render({ keepScroll = false, restore = false } = {}) {
           body: html`<div class="wrap">${empty(t.notFound, t.notFoundBody, html`<a class="btn" href="/">${t.goHome}</a>`, 'side_mirror')}</div>`,
         };
   } catch (e) {
-    if (!e.code) console.error(e);
+    if (!e.code) {
+      console.error(e);
+      tellError(e);
+    }
     // A refresh that fails takes nothing away: the page stays, and says why it is not newer.
     if (keepScroll && shown && e.status !== 404) {
       if (mine !== turn) return;
@@ -246,19 +264,44 @@ async function render({ keepScroll = false, restore = false } = {}) {
   depart();
   shown = !page.failed;
   if (page.offline) awaitSignal();
-  main.classList.toggle('enter', started && !keepScroll);
-  main.innerHTML = page.body.s;
-  title = page.title === brand ? brand : `${page.title} | ${brandIn}`;
-  nameTab();
-  leave = page.mount?.(main) ?? null;
-  const y = restore ? restorePage(here, main) : 0;
-  settled = true;
-  if (!keepScroll) {
-    scrollTo(0, y);
-    if (started) main.focus({ preventScroll: true });
+  // One screen turns into the next where the phone can do that; everywhere else the new one just arrives.
+  const turnsInto = started && !keepScroll && !waited && canTurn();
+  if (!turnsInto) return paint();
+  const change = document.startViewTransition(() => {
+    paint();
+    if (tapped) named(main.querySelector('.stage img, .bookhead .car'));
+  });
+  change.ready.catch(() => {}); // the phone may skip the show; the page is there all the same
+  change.finished.catch(() => {}).finally(() => named(null));
+  return change.updateCallbackDone;
+
+  function paint() {
+    if (mine !== turn) return;
+    main.classList.toggle('enter', started && !keepScroll && !turnsInto);
+    main.innerHTML = page.body.s;
+    title = page.title === brand ? brand : `${page.title} | ${brandIn}`;
+    nameTab();
+    leave = page.mount?.(main) ?? null;
+    const y = restore ? restorePage(here, main) : 0;
+    settled = true;
+    if (!keepScroll) {
+      scrollTo(0, y);
+      if (started) main.focus({ preventScroll: true });
+    }
+    started = true;
+    idle(warm);
   }
-  started = true;
-  idle(warm);
+}
+/** The photograph that was tapped grows into the one on the next screen. */
+let tapped = null;
+const canTurn = () =>
+  !!document.startViewTransition &&
+  !document.hidden &&
+  !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function named(photo) {
+  tapped?.style.removeProperty('view-transition-name');
+  tapped = photo;
+  photo?.style.setProperty('view-transition-name', 'photo');
 }
 /** What a driver needs when something breaks is fetched before it does: afterwards there may be no signal. */
 const warm = () =>
@@ -286,6 +329,7 @@ const booted = () =>
     })
     .then(() => {
       pushSync().catch(() => {}); // a lost subscription is repaired quietly, or asked for again in the shop
+      countLate().catch(() => {});
       if (store.suppliers.length) import('./supplier-watch.js').then(w => w.startWatch());
     })
     .catch(e => {
@@ -334,6 +378,11 @@ document.addEventListener('click', e => {
   )
     return;
   e.preventDefault();
+  if (canTurn())
+    named(
+      a.querySelector('.partcard > .shot img, .shot img, .car') ??
+        a.closest('.carcard')?.querySelector('.car'),
+    );
   go(href);
 });
 addEventListener('popstate', () => {

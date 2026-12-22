@@ -2,7 +2,8 @@ import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { t, pick, describe, money } from '../i18n.js';
-import { $ } from '../ui.js';
+import { $, toast } from '../ui.js';
+import { icon } from '../visuals.js';
 import { fitBand, fitAdvice, stage, conditionPicker, partNo, guideNote, empty } from '../components.js';
 import { conditions } from '../vocabulary.js';
 import { guide } from '../domain/guide.mjs';
@@ -22,12 +23,12 @@ export async function partPage({ params, query, go }) {
   return {
     title: pick(p.name),
     body: html`<div class="wrap split">
-  <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit)}<div><h1>${pick(p.name)}</h1></div>
+  <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit)}<div class="named"><h1>${pick(p.name)}</h1><button class="iconbtn" type="button" data-send aria-label="${t.sendPart}">${icon('send')}</button></div>
    <div data-advice>${fitAdvice(car, first?.fit ?? p.fit)}</div>
    <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd>${partNo(p)}</dd><dt>${t.guide.match}</dt><dd>${pick(guide[p.kind].match)}</dd></dl>${guideNote()}</div>
   ${
     p.offers.length
-      ? html`<form class="stack section">
+      ? html`<form class="stack buyform">
    ${conditionPicker(
      kinds.map(c => ({
        condition: c,
@@ -46,6 +47,17 @@ export async function partPage({ params, query, go }) {
         )
   }</div>`,
     mount(root) {
+      // The part itself, without the choices made here: those are for whoever opens it.
+      $('[data-send]', root).addEventListener('click', async () => {
+        const url = `${location.origin}/parts/${p.id}`;
+        if (navigator.share) return void navigator.share({ title: pick(p.name), url }).catch(() => {});
+        try {
+          await navigator.clipboard.writeText(url);
+          toast(t.linkCopied);
+        } catch {
+          toast(url);
+        }
+      });
       const form = $('form', root);
       if (!form) return;
       let n = Math.trunc(Number(query.get('n'))) || 1,

@@ -395,6 +395,28 @@ export function proofPanel(state, { phone, again = 0, shown, second = false }) {
 
 const help = { services: 'services', lights: 'light' };
 /** The ways out of trouble that are not a part: someone who can help, and what a light means. */
+/** `state` is what this phone allows: see installState in install.js. */
+export const installCard = state =>
+  html`<div class="panel stack" data-install>
+    <h2>${icon('home')}${t.install.title}</h2>
+    <p class="muted">${t.install.why}</p>
+    ${
+      state === 'iphone'
+        ? html`<ol class="steps">
+            ${t.install.iphone.map(s => html`<li>${s}</li>`)}
+          </ol>`
+        : ''
+    }
+    <div class="actions">
+      ${state === 'ready' ? html`<button class="btn" type="button" data-add>${t.install.add}</button>` : ''}<button
+        class="textlink"
+        type="button"
+        data-later
+      >
+        ${t.install.later}
+      </button>
+    </div>
+  </div>`;
 export const helpRows = (which = Object.keys(help)) =>
   html`<ul class="rows say">
     ${which.map(

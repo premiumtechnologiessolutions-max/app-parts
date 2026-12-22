@@ -10,7 +10,9 @@ stop() {
 MODE=${MODE:-$( [ -f .env.live ] && echo live || echo demo )}
 [[ $MODE == live || $MODE == demo ]] || stop "The site is either live or demo"
 ENV_FILE=.env.$MODE
-dc() { docker compose --env-file "$ENV_FILE" -f compose.yaml "$@"; }
+# Which commit this is, for /health/version. Asked each time, because an update brings another one.
+commit() { git -C .. rev-parse HEAD 2>/dev/null || true; }
+dc() { COMMIT=$(commit) docker compose --env-file "$ENV_FILE" -f compose.yaml "$@"; }
 needs_site() { [ -f "$ENV_FILE" ] || stop "Run deploy/setup.sh first"; }
 setting() { sed -n "s/^$1=//p" "$ENV_FILE"; }
 # Whether the app answers and reaches its database. Says nothing about the address or its certificate.
@@ -25,7 +27,7 @@ healthy() {
 public() {
   local site
   site=$(setting SITE)
-  for _ in $(seq 1 "${1:-20}"); do
+  for _ in $(seq 1 "$1"); do
     if curl -sSf --max-time 5 "https://$site/health/ready" >/dev/null 2>&1; then return 0; fi
     sleep 3
   done

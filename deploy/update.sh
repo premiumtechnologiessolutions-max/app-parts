@@ -17,6 +17,7 @@ main() {
   if dc up -d --remove-orphans && healthy; then
     docker image prune -f >/dev/null
     say "Updated: https://$(setting SITE)"
+    echo "Running commit $(commit)"
   else
     dc logs --tail 40 prepare app
     docker tag "$image:previous" "$image:current"

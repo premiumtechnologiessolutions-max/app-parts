@@ -83,7 +83,7 @@ try {
     c => c.year === 2016,
   );
   await call(driver, 'POST', '/v1/session');
-  const car = await call(driver, 'POST', '/v1/vehicles', { variantId: corolla.id, nickname });
+  const car = await call(driver, 'POST', '/v1/me/vehicles', { variantId: corolla.id, nickname });
   await driver.goto(base + '/');
   await driver.locator('#line').pressSequentially('ghayaret zeit mbere7 84000 b 45$');
   const read = await driver.locator('.read').textContent();
@@ -148,6 +148,7 @@ try {
   await driver.locator('.due.soon', { hasText: 'غيار زيت' }).waitFor();
   await snap(driver, 'book');
   await driver.goto(base + '/');
+  await driver.locator('.due.soon').nth(1).waitFor(); // drawn, and only then counted
   assert.equal(await driver.locator('.due.soon').count(), 2);
   assert.match(await driver.locator('.kms').first().textContent(), /88,800/);
 
@@ -303,6 +304,26 @@ try {
   await stuck.locator('a[href="/lights"]').click();
   await stuck.locator('.light').first().waitFor();
   await stuck.context().setOffline(false);
+
+  // Something breaks on a phone. The admin sees what and where, and nothing about whom.
+  const oops = `Cannot read zz${stamp.replace(/\d/g, d => 'abcdefghij'[d])}`;
+  await driver.goto(`${base}/garage/${car.id}`);
+  await driver.locator('[data-quick]').waitFor();
+  const sent = driver.waitForResponse(r => r.url().endsWith('/v1/errors'));
+  await driver.evaluate(m => {
+    // Thrown from inside the app, as a real one would be.
+    const e = new Error(m + ' of ghassan@example.com 70123456');
+    e.stack = `Error at ${location.origin}/js/app.js`;
+    dispatchEvent(new ErrorEvent('error', { error: e }));
+  }, oops);
+  assert.equal((await sent).status(), 201);
+  await boss.goto(base + '/admin/errors');
+  const wrong = boss.locator('.lines2 li', { hasText: oops });
+  await wrong.waitFor();
+  assert.match(await wrong.textContent(), /\/garage\/:id/);
+  assert.doesNotMatch(await wrong.textContent(), /ghassan|70123456/);
+  await wrong.locator('[data-settle]').click();
+  await wrong.waitFor({ state: 'detached' });
 
   // The number was wrong after all. It waits for the admin again, who takes it out.
   await driver.goto(base + '/services');

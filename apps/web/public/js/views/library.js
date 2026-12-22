@@ -259,7 +259,7 @@ export async function library() {
         c.otherPhone(true),
       ])}
       ${section(l.admin, [
-        m.waitCards({ late: 2, claims: 14, fresh: 1, missed: 0, places: 3 }),
+        m.waitCards({ late: 2, claims: 14, fresh: 1, missed: 0, places: 3, errors: 0 }),
         m.weekFigures({ placed: 21, delivered: 12, stopped: 3, answerMinutes: 95 }),
         html`<ul class="desklist">
           ${[
@@ -290,6 +290,7 @@ export async function library() {
           ${m.deviceLine({ id: 'sample', joined: '2026-01-02T10:00:00Z', alerts: true })}
           ${m.searchLine({ term: 'demo', times: 3, lastAt: '2026-01-02T10:00:00Z' })}
           ${m.logLine({ who: 'Demo', action: 'fit_confirmed', subjectId: 'sample', detail: { cars: 3, source: 'Demo 2026' }, at: '2026-01-02T10:00:00Z' })}
+          ${m.errorLine({ id: 'sample', message: 'Demo is not defined', place: '/garage/:id', release: 'demo', times: 2, lastAt: '2026-01-02T10:00:00Z' })}
           ${m.accessLine({ id: 'sample', name: 'Demo', until: '2026-01-02T10:00:00Z', mine: true })}
         </ul>`,
         m.linkCard('https://example.com/supplier#invite=demo', true),
@@ -333,7 +334,7 @@ export async function library() {
         html`<ul class="rows partlist">
           ${m.placeLine({ ...place, state: 'suggested', wrongNumber: 0, closed: 0 })}${m.placeLine({ ...place, state: 'listed', wrongNumber: 2, closed: 1, checkedAt: '2026-01-02T10:00:00Z' })}
         </ul>`,
-        c.helpRows(),
+        [c.helpRows(), c.installCard('ready'), c.installCard('iphone')],
       ])}
       ${section(l.lights, [lightCards(), lightsNote()])}
       ${section(l.empty, c.empty(t.noOrders, t.noOrdersBody, '', 'oil_filter'))}

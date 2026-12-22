@@ -29,8 +29,6 @@ test('to anyone but an admin every address answers 404, before the request is ev
         return { rows: [] };
       },
     },
-    verifyToken: async () => null,
-    findAccount: async () => null,
     logger: { error() {} },
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -52,6 +50,7 @@ test('to anyone but an admin every address answers 404, before the request is ev
       'places',
       `places/${id}`,
       'searches',
+      'errors',
       'log',
       'access',
     ].map(p => ['GET', p]),
@@ -59,10 +58,13 @@ test('to anyone but an admin every address answers 404, before the request is ev
       'POST',
       p,
     ]),
-    ...['suppliers', `suppliers/${id}/status`, `suppliers/${id}/invite`, 'searches/forget'].map(p => [
-      'POST',
-      p,
-    ]),
+    ...[
+      'suppliers',
+      `suppliers/${id}/status`,
+      `suppliers/${id}/invite`,
+      'searches/forget',
+      'errors/settle',
+    ].map(p => ['POST', p]),
     ['PUT', `parts/${id}`],
     ['POST', 'places'],
     ['PUT', `places/${id}`],

@@ -15,10 +15,10 @@
 | The open page also asks the server every 15 seconds | Notifications can be refused, blocked or late. A shop with the page open must still hear of the order | Hundreds of shops are open at once: use a stream |
 | The customer agrees to the total before the part is sent | The delivery fee is known only after the supplier reads the address. Nobody should meet a new price at the door | Fees become fixed by area and are known at checkout |
 | The phone number is proved after the order, and never holds it up | A code that does not arrive must not cost a sale. The supplier sees whether the number is confirmed and decides | Too many orders come from numbers nobody answers |
-| Cash on delivery first | Works without a payment provider | A provider is signed; the capture and ledger code is already there |
+| Cash on delivery first | Works without a payment provider | A provider is signed; the capture and ledger code waits in `packages/later` |
 | One supplier offer per order | Stock settlement supports single-line orders | Baskets are needed: extend `settle_cod_reservation` first |
 
-`ENGINEERING.md` described Next.js, React Native and NestJS as a proposal. This document describes what runs.
+How the server, the database and the releases are built is in `ARCHITECTURE.md`.
 
 ## The car's book
 `/garage/:id` is the driver's own book about one car, and `/` shows what comes next in it. The rules are in `packages/domain/src/car-book.mjs`, shared by the browser and the server; the changes are functions in `0053_car_book.sql`.
@@ -31,6 +31,11 @@
 - **Being told.** With notifications on, one notice for each car when something is near (14 days, or 500 km) and one when it is due, between 9 and 20 in Beirut (`due-reminders.mjs`). It names the car's model and the work, never a nickname. Every phone can also put the days in its calendar: `reminders.ics`.
 - **Selling.** The owner can make a link, `/car/<token>`, that shows a buyer the work, the days and the kilometres. No name, nickname, cost, note or paper is in it. It says that the owner wrote it and nobody checked it, and marks what was written down more than a month later. It stops when they stop it or remove the car.
 - **Another phone** opens the same garage with a code from the first, good once, for 15 minutes. Devices of a shop or an admin give no such code. A phone that is lost before that takes the garage with it.
+
+## Links and the home screen
+A part, a kind or a car's history is mostly shared in WhatsApp, so each address says what it leads to before the app runs: a name, the lowest price and a photograph (`page-heads.mjs`, `img/share`). Search engines read the same, with the price as product data, and find every part on sale in `/sitemap.xml`. A car's history, an order, a garage and the shop's and admin's sides ask not to be found. With demo data, `robots.txt` turns every search engine away: invented prices must not appear in Google.
+
+The app offers to go on the home screen once the driver has a car, on the home page only, and a "not now" is final. An iPhone keeps that copy apart from Safari, so the steps say how to bring the garage along with a code. A long press on the icon opens the car's book, the roadside page, the warning lights or the services. Where the phone supports it, the icon counts late reminders.
 
 ## Services
 `/services` is a directory of mechanics, tow trucks and others, by kind and governorate. **Nobody is in it until an admin has called them**: customers suggest, `/admin/places` saves, and saving records the day the number was checked. There are no ratings: we cannot check an opinion about a person. A customer can report a wrong number or a place that closed, which puts it back on the admin's list.
@@ -124,6 +129,7 @@ A part card shows the lowest price for each condition, new first, and the part p
 | `/admin/suppliers` | Add a shop, make its link, take a lost phone out, suspend it |
 | `/admin/places` | Services customers suggested or reported, and the whole directory. Call first, then save |
 | `/admin/searches` | Words people looked for and did not find |
+| `/admin/errors` | What broke on somebody's phone, counted by kind of screen. Nothing about the person |
 | `/admin/log` | Who did what, and which devices are admins |
 
 - Confirming that a part fits, or does not, needs a source. That is what turns the driver's screen green. The newest decision stands and older ones are kept but no longer count. Taking a decision back returns the part to "not confirmed".

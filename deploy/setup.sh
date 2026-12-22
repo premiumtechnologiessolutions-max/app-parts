@@ -25,7 +25,7 @@ if [ ! -f "$ENV_FILE" ]; then
   [[ $site =~ ^[A-Za-z0-9.-]+$ ]] || stop 'Give the address alone, without https:// or a path'
   secret() { openssl rand -hex 24; }
   say "Building for $site"
-  docker build -q -t "961-$MODE-app:current" .. >/dev/null
+  docker build -q --build-arg "COMMIT=$(commit)" -t "961-$MODE-app:current" .. >/dev/null
   keys=$(docker run --rm "961-$MODE-app:current" node scripts/push-keys.mjs | grep -E '^VAPID_(PUBLIC|PRIVATE)_KEY=' | tr -d "'\"")
   umask 077
   {
@@ -64,7 +64,7 @@ fi
   stop 'The site did not answer. The lines above say why.'
 }
 site=$(setting SITE)
-if public; then
+if public 20; then # tries, three seconds apart
   say "Ready: https://$site"
 else
   say "The site runs on this server, but https://$site cannot be reached yet."

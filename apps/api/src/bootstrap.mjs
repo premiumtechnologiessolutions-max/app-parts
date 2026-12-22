@@ -1,6 +1,5 @@
 import { readConfig } from './config.mjs';
 import { createApplication } from './application.mjs';
-import { createAccountLookup } from './identity-repository.mjs';
 import { createRateLimiter } from './rate-limit.mjs';
 import { loadSite } from './static-site.mjs';
 import { createTestCodes } from './phone-codes.mjs';
@@ -9,7 +8,6 @@ import { createPushSender, createPushWorker, runPush } from './push.mjs';
 import { CARS, createDueReminders } from './due-reminders.mjs';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
-import { createRemoteJWKSet, jwtVerify, errors } from 'jose';
 const config = readConfig(process.env);
 const pool = new Pool({
   connectionString: config.databaseUrl,
@@ -19,43 +17,18 @@ const pool = new Pool({
 });
 // An idle connection dropping must not take the process down.
 pool.on('error', e => console.error({ code: 'DATABASE_IDLE_ERROR', sqlState: e.code }));
-const jwks = config.jwksUrl ? createRemoteJWKSet(new URL(config.jwksUrl), { timeoutDuration: 5000 }) : null;
-const verifyToken = async token => {
-  if (!jwks) return null;
-  try {
-    const { payload } = await jwtVerify(token, jwks, {
-      issuer: config.issuer,
-      audience: config.audience,
-      algorithms: ['RS256'],
-      requiredClaims: ['exp', 'sub', 'iss', 'aud'],
-    });
-    return payload;
-  } catch (e) {
-    if (
-      e instanceof errors.JWTExpired ||
-      e instanceof errors.JWTClaimValidationFailed ||
-      e instanceof errors.JWSSignatureVerificationFailed ||
-      e instanceof errors.JWSInvalid ||
-      e instanceof errors.JWTInvalid ||
-      e instanceof errors.JOSEAlgNotAllowed ||
-      e instanceof errors.JWKSNoMatchingKey
-    )
-      return null;
-    throw e;
-  }
-};
 const codes = { test: createTestCodes, whatsapp: () => createWhatsAppCodes(config.whatsapp) };
 const site = await loadSite(fileURLToPath(new URL('../../web/public', import.meta.url)));
 const server = createApplication({
   client: pool,
-  verifyToken,
-  findAccount: createAccountLookup(pool, config.issuer),
   site,
   limit: createRateLimiter({ trustProxy: config.trustProxy }),
   secureCookies: config.production,
   demo: config.demo,
   push: config.push,
   codes: codes[config.phoneCodes]?.() ?? null,
+  siteUrl: config.siteUrl,
+  version: { release: site.release, commit: config.commit, since: new Date().toISOString() },
 });
 server.requestTimeout = 10000;
 server.headersTimeout = 5000;

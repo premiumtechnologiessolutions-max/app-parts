@@ -1,4 +1,4 @@
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { governorates } from '../../../packages/domain/src/contact.mjs';
 import { checkPerson, checkPlace, isService, reportReasons } from '../../../packages/domain/src/services.mjs';

@@ -148,7 +148,7 @@ try {
     .filter({ has: buyer.locator('.prices div + div') })
     .first();
   const listed = await card.locator('.price').allTextContents();
-  await card.scrollIntoViewIfNeeded();
+  await card.hover(); // comes out from behind the tab bar, which the tap itself would otherwise do
   const seen = await buyer.evaluate(() => scrollY);
   await card.click();
   await buyer.locator('.offer:visible').first().waitFor();
@@ -549,6 +549,33 @@ try {
   await late.locator('form .btn').click();
   await late.locator('#code-e:not([hidden])').waitFor();
   await snap(late, 'supplier-code');
+
+  // The shortcut on the app's picture opens the book of the car in use, and leaves no step behind it.
+  await buyer.goto(base + '/book');
+  await buyer.locator('[data-quick]').waitFor();
+  assert.match(new URL(buyer.url()).pathname, /^\/garage\/[\w-]{36}$/);
+
+  // The browser offers the home screen once it is ready; "not now" is remembered.
+  await buyer.goto(base);
+  await buyer.locator('.spots').waitFor();
+  assert.equal(await buyer.locator('[data-install]').count(), 0);
+  await buyer.evaluate(() => dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })));
+  await buyer.locator('[data-install] [data-add]').waitFor();
+  await buyer.locator('[data-install] [data-later]').click();
+  await buyer.locator('[data-install]').waitFor({ state: 'detached' });
+  await buyer.reload();
+  await buyer.locator('.spots').waitFor();
+  await buyer.evaluate(() => dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })));
+  assert.equal(await buyer.locator('[data-install]').count(), 0);
+
+  // A link that is sent says what it leads to before anyone opens it.
+  await buyer.goto(base + '/parts?kind=brake_pads');
+  await buyer.locator('.partcard a, a.partcard').first().click();
+  await buyer.locator('[data-send]').waitFor();
+  const sent = await (await fetch(buyer.url())).text(),
+    picture = /og:image" content="([^"]+)"/.exec(sent)[1];
+  assert.match(sent, /og:title" content="[^"]*كوليهات بريك/);
+  assert.equal((await fetch(picture)).headers.get('content-type'), 'image/jpeg');
 
   await buyer.goto(base + '/garage');
   await buyer.locator('.carcard a.btn').click();

@@ -157,6 +157,7 @@ async function openShop() {
       '/admin/places',
       '/admin/places/add',
       '/admin/searches',
+      '/admin/errors',
       '/admin/log',
     ],
     names: Object.fromEntries([
@@ -179,19 +180,20 @@ async function openShop() {
   };
 }
 
-async function check(lang, width, { hasCar = true, shop } = {}) {
+async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
   let car, shared;
   const context = await browser.newContext({
     viewport: { width, height: 844 },
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
+    colorScheme: dark ? 'dark' : 'light',
     storageState: shop?.state,
   });
   await context.addInitScript(l => localStorage.setItem('ap.lang', l), lang);
   if (hasCar && !shop) {
     const headers = { 'X-App-Parts': '1' };
     await context.request.post(`${base}/v1/session`, { headers });
-    const added = await context.request.post(`${base}/v1/vehicles`, {
+    const added = await context.request.post(`${base}/v1/me/vehicles`, {
       headers,
       data: { variantId: corolla.id },
     });
@@ -217,7 +219,7 @@ async function check(lang, width, { hasCar = true, shop } = {}) {
   const all = (shop?.screens ?? screens).filter(p => hasCar || !p.includes('{'));
   for (const path of all.map(p => p.replace('{car}', car).replace('{shared}', shared))) {
     const plain = Object.entries(ids).reduce((p, [id, name]) => p.replace(id, name), path);
-    const at = `${plain} ${lang} ${width}${hasCar ? '' : ' without a car'}`;
+    const at = `${plain} ${lang} ${width}${hasCar ? '' : ' without a car'}${dark ? ' dark' : ''}`;
     // CI refuses to store files with characters such as "?" in their names.
     const name = plain.replace(/\W+/g, '-').replace(/^-/, '') || 'home';
     await page.goto(base + path);
@@ -273,6 +275,14 @@ async function check(lang, width, { hasCar = true, shop } = {}) {
             out.push(`${e.className || e.tagName} sticks out of ${box.className}`);
         }
       }
+      // The order button is never half behind the tabs, from the first moment on.
+      const bar = document.querySelector('.buybar'),
+        tabs = document.querySelector('.tabs');
+      if (bar && tabs.checkVisibility()) {
+        scrollTo(0, 0);
+        const over = bar.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top;
+        if (Math.abs(over) > 1) out.push(`the order bar is ${Math.round(over)}px away from the tabs`);
+      }
       const result = await globalThis.axe.run(document, {
         runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
       });
@@ -281,7 +291,7 @@ async function check(lang, width, { hasCar = true, shop } = {}) {
     });
     if (shots && hasCar && width !== 320)
       await page.screenshot({
-        path: `${shots}/${name}-${lang}-${width}.png`,
+        path: `${shots}/${name}-${lang}-${width}${dark ? '-dark' : ''}.png`,
         fullPage: true,
       });
     // The shop's count belongs to the shop, also while the same device looks at the admin's side.
@@ -302,11 +312,16 @@ try {
     ...['ar', 'en'].flatMap(lang =>
       [320, 390, 1280].flatMap(width => [check(lang, width), check(lang, width, { shop })]),
     ),
+    // Colours are the same in both languages and at every width, so the dark ones are judged once.
+    check('ar', 390, { dark: true }),
+    check('ar', 390, { dark: true, shop }),
     check('en', 320, { hasCar: false }),
     check('ar', 390, { hasCar: false }),
   ]);
   assert.deepEqual(problems, []);
-  console.log(`${screens.length + shop.screens.length} screens pass at 3 widths in 2 languages`);
+  console.log(
+    `${screens.length + shop.screens.length} screens pass at 3 widths in 2 languages, and in the dark`,
+  );
 } finally {
   await shop?.close();
   await browser.close();

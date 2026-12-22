@@ -91,7 +91,7 @@ export const api = {
   openOrder: async () =>
     ordering ? (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state)) : undefined,
   addCar: (variantId, { nickname, engine }) =>
-    owned('/v1/vehicles', { variantId, ...(nickname && { nickname }), ...(engine && { engine }) }),
+    owned('/v1/me/vehicles', { variantId, ...(nickname && { nickname }), ...(engine && { engine }) }),
   makeCode: () => call('POST', '/v1/me/devices'),
   join: code => call('POST', '/v1/session/join', { code }),
   removeCar: id => call('DELETE', `/v1/me/vehicles/${id}`),
@@ -169,6 +169,8 @@ export const api = {
   hidePlace: id => call('DELETE', `/v1/admin/places/${id}`),
   missedSearches: () => call('GET', '/v1/admin/searches'),
   forgetSearch: term => call('POST', '/v1/admin/searches/forget', { term }),
+  phoneErrors: () => call('GET', '/v1/admin/errors'),
+  settleError: id => call('POST', '/v1/admin/errors/settle', { id }),
   adminLog: () => call('GET', '/v1/admin/log'),
   adminAccess: () => call('GET', '/v1/admin/access'),
   adminOut: id => call('DELETE', `/v1/admin/access/${id}`),

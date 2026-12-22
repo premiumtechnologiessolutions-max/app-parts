@@ -94,7 +94,7 @@ try {
   // The driver of that car sees the supplier's word, and orders.
   const driver = await open();
   await call(driver, 'POST', '/v1/session');
-  await call(driver, 'POST', '/v1/vehicles', { variantId: car.id });
+  await call(driver, 'POST', '/v1/me/vehicles', { variantId: car.id });
   const [found] = (await call(driver, 'GET', `/v1/shop/parts?q=${number}`)).items;
   await driver.goto(`${base}/parts/${found.id}`);
   await driver.locator('.fitband.claimed').waitFor();

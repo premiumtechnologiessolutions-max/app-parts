@@ -1,5 +1,5 @@
 import { generateRequestDetails } from 'web-push';
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 import { writeNotice } from './push-notices.mjs';
 
 // The address of a push subscription comes from the browser and the server posts to it, so only the push

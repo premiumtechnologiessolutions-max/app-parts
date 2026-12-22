@@ -14,8 +14,6 @@ async function start(t, query = async () => ({ rows: [] }), limit) {
   };
   const server = createApplication({
     client,
-    verifyToken: async () => null,
-    findAccount: async () => null,
     logger: { error() {} },
     limit,
     site: await loadSite(fileURLToPath(new URL('../../web/public', import.meta.url))),
@@ -142,11 +140,11 @@ test('a valid order reaches the database normalised and scoped to the session', 
   assert.equal(args[0], account);
   assert.equal(args[9], '+96170123456');
 });
-test('forged cross-site writes are refused, including on older routes', async t => {
+test('forged cross-site writes are refused', async t => {
   const call = await start(t, () => assert.fail('queried')),
     h = { ...headers };
   delete h['X-App-Parts'];
-  for (const p of ['/v1/me/orders', '/v1/vehicles'])
+  for (const p of ['/v1/me/orders', '/v1/me/vehicles'])
     assert.equal((await call(p, { method: 'POST', headers: h, body: '{}' })).status, 403, p);
 });
 test('personal routes need a session; methods are explicit', async t => {

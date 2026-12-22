@@ -21,6 +21,12 @@ export function renderTokens(tokens) {
       ':root',
       groups.flatMap(g => declare(tokens, g)),
     ),
+    // The phone decides. Only what changes in the dark is named again.
+    `@media (prefers-color-scheme: dark) {\n${block(
+      ':root',
+      Object.keys(tokens.dark).flatMap(g => declare(tokens.dark, g)),
+      '  ',
+    )}\n}`,
     `@media (min-width: 900px) {\n${block(':root', declare(tokens, 'textWide', 'text'), '  ')}\n}`,
     '',
   ].join('\n');

@@ -2,11 +2,12 @@ import { api } from './api.js';
 import { store } from './store.js';
 
 // Notifications for this device. The server encrypts each one; the browser's own push service only carries it.
-const apple =
+export const apple =
   typeof navigator !== 'undefined' &&
   (/iP(hone|ad|od)/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export const installed = () =>
+  matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const plain = buffer =>
   btoa(String.fromCharCode(...new Uint8Array(buffer)))
     .replace(/\+/g, '-')

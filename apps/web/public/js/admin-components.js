@@ -44,6 +44,7 @@ const waits = {
   fresh: '/admin/parts?show=new',
   missed: '/admin/searches',
   places: '/admin/places',
+  errors: '/admin/errors',
 };
 /** One kind of work: how much of it there is, and the way to it. Nothing waiting is said quietly. */
 export const waitCards = counts =>
@@ -230,6 +231,15 @@ const about = {
     'device_removed',
   ],
 };
+/** An error from somebody's phone, for whoever repairs it. The words are the machine's own, so they stay in English. */
+export const errorLine = e =>
+  html`<li>
+    <span
+      ><strong class="ltr">${e.message}</strong><br /><span class="small muted"
+        >${a.times(e.times)}${t.comma}${when(e.lastAt)}<br /><span class="ltr">${e.place} ${e.release}</span></span
+      ></span
+    ><button class="textlink" type="button" data-settle="${e.id}">${a.errors.settle}</button>
+  </li>`;
 export const logLine = e => {
   const detail = { ...e.detail, kind: pick(kinds[e.detail.kind]) },
     said = html`<strong>${e.who}</strong> ${a.did[e.action](detail)}`,

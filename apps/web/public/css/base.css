@@ -14,6 +14,7 @@
   unicode-range: U+0000-00FF, U+2000-206F, U+20AC;
 }
 :root {
+  color-scheme: light dark; /* date pickers, menus and scroll bars follow the phone too */
   --gut: var(--space-5);
   --nav: 68px;
 }
@@ -179,7 +180,7 @@ img {
   fill: var(--color-red);
 }
 .logo path {
-  fill: var(--color-white);
+  fill: var(--color-on-fill);
 }
 .logo b {
   font-size: var(--text-lg);
@@ -217,8 +218,8 @@ img {
   height: 19px;
 }
 .demo {
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--color-dash);
+  color: var(--color-on-fill);
   font-size: var(--text-xs);
   padding: 6px var(--gut);
   text-align: center;
@@ -263,7 +264,7 @@ img {
   margin-inline-start: var(--space-2);
   border-radius: var(--radius-full);
   background: var(--color-red);
-  color: var(--color-white);
+  color: var(--color-on-fill);
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   line-height: 1;

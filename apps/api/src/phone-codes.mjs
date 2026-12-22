@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { normalizeLebanesePhone, readCode } from '../../../packages/domain/src/phone.mjs';
 

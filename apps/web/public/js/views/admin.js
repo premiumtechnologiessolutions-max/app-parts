@@ -13,6 +13,7 @@ import {
   weekFigures,
   adminOrder,
   searchLine,
+  errorLine,
   logLine,
   accessLine,
 } from '../admin-components.js';
@@ -137,6 +138,32 @@ export async function adminSearches(ctx) {
           act(b, {
             work: () => api.forgetSearch(b.closest('[data-term]').dataset.term),
             said: a.handled,
+            reload: ctx.reload,
+          }),
+        ),
+      );
+    },
+  );
+}
+
+export async function adminErrors(ctx) {
+  if (!store.admin) return gate();
+  const list = await api.phoneErrors();
+  return page(
+    'home',
+    a.errors.title,
+    list.length
+      ? [
+          html`<p class="muted">${a.errors.hint}</p>`,
+          html`<ul class="rows lines2">${list.map(errorLine)}</ul>`,
+        ]
+      : empty(a.errors.none, a.errors.noneBody, '', 'battery'),
+    root => {
+      root.querySelectorAll('[data-settle]').forEach(b =>
+        b.addEventListener('click', () =>
+          act(b, {
+            work: () => api.settleError(b.dataset.settle),
+            said: a.errors.settled,
             reload: ctx.reload,
           }),
         ),

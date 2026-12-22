@@ -14,6 +14,9 @@ Clear first. White space, one typeface, and real-looking photographs of the driv
 ## Colour
 White page, mist `#F2F4F7` behind photographs, ink `#14181F` for text. Red `#E0261B` is the brand and the next action: one filled red button per screen area. Green is verified fit only. Amber text is unconfirmed fit. A confirmed phone number is ink too, and one that is not is amber. A supplier's own word on fit is ink with a speech bubble, no tick and no green. Never signal with colour alone.
 
+### In the dark
+The app follows the phone. `dark` in `tokens.json` gives every colour its night value, so no stylesheet has a dark rule of its own, except the arrow of a select, which is a picture. A few tokens exist for this alone: `on-fill` is what is written on red, `raise` is a surface above the page, `photo` stands behind photographs and `fit` is the green ring. The red stays the brand's; text in red is lighter at night. `test:look` judges the dark screens by the same rules.
+
 ## Type
 Alexandria (OFL, self-hosted) for everything, 400 to 700. Seven sizes from 13 to 32px (48px on desktop); body is 16px. Latin digits in both languages.
 
@@ -22,6 +25,11 @@ Alexandria (OFL, self-hosted) for everything, 400 to 700. Seven sizes from 13 to
 - A car photo is shown only for the generation it depicts. Other cars get an unbranded one of the same body shape, and the garage says photos are illustrative.
 - `packages/assets/source/build_shop_parts.py` and `build_catalogue_parts.py` render parts in Blender with the light and materials of `studio.py`. A rendered part shows the kind, not the exact item; `build_shop_images.py` crops, neutralises, adds the contact shadow and writes `photos.js` with the tap positions.
 - Car photos and five part photos derive from the generated images in `packages/assets/images`. Replace them with licensed or own photography before launch; keep the file names.
+
+- `build_share_images.py` puts each photograph on a light stage with the mark, 800 by 420, for links sent in a chat. No words are inside: the chat writes them.
+
+## From one screen to the next
+A tapped photograph grows into the one on the next screen while the rest fades; the bar and the tabs stay where they are. It is the browser's own View Transition, so nothing waits for it: where the phone cannot, where motion is reduced or where the page took longer than its outline, the new screen simply arrives.
 
 ## The catalogue
 - A section or kind is always a photograph with its name under it, three across on a phone. A list with a line of explanation is used once the driver has chosen a section.

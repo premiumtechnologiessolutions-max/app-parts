@@ -1,37 +1,8 @@
 import { html, raw } from './html.js';
 import { t } from './i18n.js';
 import { photos } from './photos.js';
+import { photoOf } from './domain/car-photo.mjs';
 
-// A photo is used only for the generation it shows; every other car gets an unbranded one of the same shape.
-// A model whose year is not chosen yet shows its newest photo.
-export const generations = [
-  ['Toyota', 'Corolla', 1998, 2002, 'toyota-corolla-2001'],
-  ['Toyota', 'Corolla', 2014, 2018, 'toyota-corolla-2016'],
-  ['Toyota', 'Hilux', 2016, 2020, 'toyota-hilux-2019'],
-  ['Toyota', 'Land Cruiser Prado', 2018, 2023, 'toyota-prado-2018'],
-  ['Nissan', 'Sunny', 2015, 2019, 'nissan-sunny-2019'],
-  ['Nissan', 'Patrol', 2014, 2019, 'nissan-patrol-2017'],
-  ['Kia', 'Picanto', 2015, 2016, 'kia-picanto-2015'],
-  ['Kia', 'Rio', 2017, 2020, 'kia-rio-2019'],
-  ['Kia', 'Sportage', 2019, 2021, 'kia-sportage-2020'],
-  ['Hyundai', 'Elantra', 2016, 2018, 'hyundai-elantra-2018'],
-  ['Hyundai', 'i10', 2017, 2019, 'hyundai-i10-2018'],
-  ['Hyundai', 'Tucson', 2019, 2020, 'hyundai-tucson-2019'],
-  ['BMW', '3 Series', 2005, 2008, 'bmw-3-series-2006'],
-  ['BMW', '3 Series', 2012, 2015, 'bmw-3-series-2014'],
-  ['BMW', 'X5', 2004, 2006, 'bmw-x5-2006'],
-  ['Mercedes-Benz', 'C-Class', 2011, 2014, 'mercedes-c-class-2012'],
-  ['Mercedes-Benz', 'C-Class', 2015, 2018, 'mercedes-benz-c-class-2018'],
-  ['Volkswagen', 'Golf', 2004, 2008, 'volkswagen-golf-2008'],
-  ['Volkswagen', 'Golf', 2013, 2016, 'volkswagen-golf-2015'],
-  ['Honda', 'CR-V', 2017, 2019, 'honda-cr-v-2018'],
-  ['Mitsubishi', 'L200', 2019, 2023, 'mitsubishi-l200-2019'],
-  ['Mitsubishi', 'Lancer', 2008, 2017, 'mitsubishi-lancer-2016'],
-];
-export const photoOf = c =>
-  generations.findLast(
-    g => c && g[0] === c.make && g[1] === c.model && (!c.year || (c.year >= g[2] && c.year <= g[3])),
-  )?.[4] ?? 'body-' + (c?.body ?? 'suv');
 export function carPhoto(car, { eager = false, cls = '' } = {}) {
   const key = photoOf(car),
     p = photos[key];
@@ -124,6 +95,7 @@ const icons = {
   light:
     '<path d="M12 3.500v2M4.500 11h-2M21.500 11h-2M6.500 5.500L5 4M17.500 5.500L19 4M7.500 12.500a4.500 4.500 0 0 1 9 0V17h-9zM6 20.500h12"/>',
   bell: '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500a2.200 2.200 0 0 0 4 0"/>',
+  send: '<path d="M12 15V4M8 7.500L12 3.500l4 4M6 11v8.500h12V11"/>',
   chat: '<path d="M4 19.500l1.300-3.700A7.500 7.500 0 1 1 8.500 18.700z"/><path d="M8.700 11.500h6.600M8.700 14.200h4"/>',
   phone:
     '<path d="M6 4h3l1.500 4.500-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2L20 15v3a2 2 0 0 1-2.200 2A15 15 0 0 1 4 6.200 2 2 0 0 1 6 4z"/>',

@@ -6,12 +6,13 @@ Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, 
 ## Read first
 - `docs/CUSTOMER-APP.md`: what runs today, why, and what is missing before real customers.
 - `docs/DESIGN-SYSTEM.md`: the current visual direction. The owner rejected an earlier one as unclear and unattractive.
-- `docs/ENGINEERING.md` is an older proposal (Next.js, React Native, NestJS). It does not describe the running code.
+- `docs/ARCHITECTURE.md`: layers, borders held by tests, measured speed, releases and limits.
 - `docs/HOSTING.md`: the server, its backups and how to update it. `deploy/test.sh` runs all of it in CI.
+- `docs/later` and `packages/later`: payments, the roadside engine and older proposals. Nothing that runs may import them.
 
 ## Layout
 - `apps/web/public`: the app. Native ES modules, no build step, no client dependencies.
-- `apps/api/src`: Node HTTP API that also serves the app. New routes go in `app-routes.mjs`.
+- `apps/api/src`: Node HTTP API that also serves the app. New routes go in `app-routes.mjs`, SQL in a service, and what a shared link says in `page-heads.mjs`.
 - `packages/domain/src`: shared rules, including `taxonomy.mjs` for part kinds and search words, and `guide.mjs` for what each kind does.
 - `packages/catalog/cars.json`: the cars, each with a recorded source. Real data, unlike the demo parts.
 - `database/migrations`: PostgreSQL. Stock, order and money rules live here as functions.
@@ -26,6 +27,7 @@ npm run cars       # puts packages/catalog/cars.json into the database; safe to 
 npm run test:all
 npm run lint       # ESLint and Prettier; npm run format fixes layout
 npm run test:race  # many buyers and a supplier on one offer at once; makes and drops its own database
+npm run test:load  # how many drivers one local server can take; docs/ARCHITECTURE.md has the last figures
 npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
 npm run test:admin # the admin's side in a browser; same needs
 npm run invite:admin -- "Name" https://site  # single-use link that makes one device an admin
@@ -40,8 +42,11 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 - A new table is closed to the running app until `scripts/grant-app.mjs` lists it. CI runs the app with that role.
 - Lock a `supplier_offers` row `FOR NO KEY UPDATE`, never `FOR UPDATE`: every order holds a foreign key on it, and `FOR UPDATE` makes buyers wait for each other for ever.
 - Every string exists in Arabic (Lebanese dialect, default) and English. Tests enforce it.
-- Change colours, sizes and spacing in `packages/design-tokens/tokens.json`, then run `npm run tokens`. Stylesheets hold no raw values.
+- Change colours, sizes and spacing in `packages/design-tokens/tokens.json`, then run `npm run tokens`. Stylesheets hold no raw values. A new colour needs its dark twin under `dark`.
 - `apps/web/public/js/domain` is a copy of rules from `packages/domain`. Edit the original, then run `npm run share`.
+- `/v1/shop` answers are kept for 15 seconds (`memo.mjs`). A route that changes stock, price or fit must be covered by `changesStock` in `app-routes.mjs`.
+- A phone may still run yesterday's screens: an API answer may gain a field, never lose one in the same release.
+- A part kind or car photo that is new needs its picture for shared links: `build_share_images.py`.
 - Reusable markup goes in `js/components.js`, `js/supplier-components.js` for the supplier's side or `js/admin-components.js` for the admin's, and is shown, in every state, at `/library`.
 - The CSP forbids inline styles and scripts. Set dynamic positions through the CSSOM.
 - Build markup with the `html` template so values are escaped.

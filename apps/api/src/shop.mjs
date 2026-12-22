@@ -1,4 +1,5 @@
-import { ServiceError } from './vehicle-service.mjs';
+import { createMemo } from './memo.mjs';
+import { ServiceError } from './service-error.mjs';
 import { resolveFitment, fitWithClaim } from '../../../packages/domain/src/fitment.mjs';
 import { conditions } from '../../../packages/domain/src/offer.mjs';
 import { normalizeLebanesePhone } from '../../../packages/domain/src/phone.mjs';
@@ -44,7 +45,16 @@ const evidence = (status, car = '$4') =>
   `EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=${car} AND x.active AND x.reviewed AND x.status='${status}')`;
 const claim = `EXISTS(SELECT 1 FROM ${live} JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id WHERE o.part_id=p.id AND o.currency=$3 AND f.variant_id=$4)`;
 
-export function createShop(client) {
+/** Parts whose number, maker or description holds what was typed. `$n` is the pattern from `piece`. */
+const named = n =>
+  `(SELECT id FROM parts WHERE numbered AND lower(part_number) LIKE $${n} UNION ALL SELECT id FROM parts WHERE lower(description) LIKE $${n}
+    UNION ALL SELECT x.id FROM parts x JOIN manufacturers y ON y.id=x.manufacturer_id WHERE lower(y.name) LIKE $${n})`;
+const piece = typed => '%' + typed.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
+
+export function createShop(client, { memo = createMemo() } = {}) {
+  // The same question gets the same answer for a few seconds, whatever order its parts were written in.
+  const once = (name, query, work) =>
+    memo.get(name + '?' + new URLSearchParams([...query].sort()).toString(), work);
   /** Answers `fit(partId, offerId)`: without an offer, the best that any supplier selling it now says. */
   async function fitment(ids, variant) {
     if (!variant || !ids.length) return () => null;
@@ -64,7 +74,17 @@ export function createShop(client) {
         said.rows.some(s => s.partId === id && (!offer || s.offerId === offer)),
       );
   }
-  return {
+  const lowest = async (list, variant = null) => {
+    const r = await client.query(
+      `SELECT p.kind,min(o.unit_minor)::text AS "fromMinor" FROM ${live} JOIN parts p ON p.id=o.part_id
+       WHERE o.currency=$1 AND p.kind=ANY($2::text[]) ${variant ? `AND NOT ${evidence('incompatible', '$3')}` : ''} GROUP BY p.kind`,
+      [CURRENCY, list, ...(variant ? [variant] : [])],
+    );
+    return Object.fromEntries(r.rows.map(x => [x.kind, x.fromMinor]));
+  };
+  const shop = {
+    /** Something that is for sale, or whether it fits, may have changed. */
+    changed: () => memo.clear(),
     /** Every make and its models. Years come separately, one model at a time: together they are thousands. */
     async vehicles() {
       const r = await client.query(
@@ -79,6 +99,14 @@ export function createShop(client) {
       }
       return [...makes.values()];
     },
+    /** The parts that can be ordered now, for the list of addresses that search engines read. */
+    async onSale() {
+      const r = await client.query(
+        `SELECT DISTINCT o.part_id AS id FROM ${live} JOIN parts p ON p.id=o.part_id WHERE o.currency=$1 AND p.hidden_at IS NULL AND p.kind=ANY($2::text[]) ORDER BY id LIMIT 20000`,
+        [CURRENCY, Object.keys(kinds)],
+      );
+      return r.rows.map(x => x.id);
+    },
     /** One model's years, newest first. An empty engine means none has been sourced. */
     async years(query) {
       const f = filters(query, ['make', 'model']);
@@ -91,13 +119,18 @@ export function createShop(client) {
     },
     /** The lowest price of every kind that is on sale. With a car, what is known not to fit it does not count. */
     async stock(query) {
-      const f = filters(query, ['variant']);
+      const { variant } = filters(query, ['variant']);
+      const all = await memo.get('lowest', () => lowest(Object.keys(kinds)));
+      if (!variant) return all;
+      // Only a kind with a part that is known not to fit this car can have another lowest price for it.
       const r = await client.query(
-        `SELECT p.kind,min(o.unit_minor)::text AS "fromMinor" FROM ${live} JOIN parts p ON p.id=o.part_id
-         WHERE o.currency=$1 AND p.kind=ANY($2::text[]) AND ($3::uuid IS NULL OR NOT ${evidence('incompatible', '$3')}) GROUP BY p.kind`,
-        [CURRENCY, Object.keys(kinds), f.variant ?? null],
+        `SELECT DISTINCT p.kind FROM fitment_evidence x JOIN parts p ON p.id=x.part_id WHERE x.variant_id=$1 AND x.active AND x.reviewed AND x.status='incompatible' AND p.kind=ANY($2::text[])`,
+        [variant, Object.keys(all)],
       );
-      return Object.fromEntries(r.rows.map(x => [x.kind, x.fromMinor]));
+      const other = r.rows.map(x => x.kind);
+      if (!other.length) return all;
+      const same = Object.entries(all).filter(([kind]) => !other.includes(kind));
+      return { ...Object.fromEntries(same), ...(await lowest(other, variant)) };
     },
     async parts(query) {
       const f = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit']);
@@ -118,13 +151,13 @@ export function createShop(client) {
     FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
     LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition FROM ${live}
       WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
-    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[]) AND ($2::text IS NULL OR (p.numbered AND strpos(lower(p.part_number),lower($2))>0) OR strpos(lower(m.name),lower($2))>0 OR strpos(lower(p.description),lower($2))>0)
+    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${text ? ` AND p.id IN ${named(6)}` : ''}
      AND ($4::uuid IS NULL OR NOT ${evidence('incompatible')})
-     AND (NOT $6::boolean OR ${evidence('verified')} OR ${claim})
+     AND (NOT $2::boolean OR ${evidence('verified')} OR ${claim})
     GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
     ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 WHEN ${evidence('verified')} THEN 0 WHEN ${claim} THEN 1 ELSE 2 END,count(o.id)>0 DESC,min(o.unit_minor),p.id
     LIMIT ${PAGE + 1}`,
-        [wanted, text, CURRENCY, f.variant ?? null, f.condition ?? null, !!f.fit],
+        [wanted, !!f.fit, CURRENCY, f.variant ?? null, f.condition ?? null, ...(text ? [piece(text)] : [])],
       );
       const rows = r.rows.slice(0, PAGE);
       const fit = await fitment(
@@ -164,9 +197,8 @@ export function createShop(client) {
       admit();
       // The driver's car may have hidden it. Then the word was understood and only the part does not fit.
       await client.query(
-        `SELECT note_missed_search($1) WHERE NOT EXISTS(SELECT 1 FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
-           WHERE p.hidden_at IS NULL AND p.kind IS NOT NULL AND ((p.numbered AND strpos(lower(p.part_number),$1)>0) OR strpos(lower(m.name),$1)>0 OR strpos(lower(p.description),$1)>0))`,
-        [term],
+        `SELECT note_missed_search($1) WHERE NOT EXISTS(SELECT 1 FROM parts p WHERE p.hidden_at IS NULL AND p.kind IS NOT NULL AND p.id IN ${named(2)})`,
+        [term, piece(term)],
       );
     },
     async part(id, query) {
@@ -186,5 +218,13 @@ export function createShop(client) {
       );
       return { ...present(p.rows[0]), fit: fit(id), offers: o.rows.map(x => ({ ...x, fit: fit(id, x.id) })) };
     },
+  };
+  return {
+    ...shop,
+    onSale: () => once('onSale', [], () => shop.onSale()),
+    vehicles: () => once('vehicles', [], () => shop.vehicles()),
+    years: query => once('years', query, () => shop.years(query)),
+    stock: query => once('stock', query, () => shop.stock(query)),
+    parts: query => once('parts', query, () => shop.parts(query)),
   };
 }

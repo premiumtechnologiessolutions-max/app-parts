@@ -37,6 +37,7 @@ const ar = {
     fresh: ['قطع جديدة', 'زادوها المورّدين. راجع الاسم والرقم.'],
     missed: ['كلمات ما لقيناها', 'فتّشوا عنها الزباين وما طلع شي.'],
     places: ['خدمات بدها اتصال', 'اقترحها زبون، أو قال إنو في شي غلط.'],
+    errors: ['أعطال عالتلفونات', 'شي وقف عند زبون. ابعتها للمبرمج.'],
   },
   week: 'آخر 7 إيام',
   stats: { placed: 'طلبات', delivered: 'وصلوا', stopped: 'ما كملوا', answer: 'جواب المورّد' },
@@ -113,6 +114,14 @@ const ar = {
   noSuppliersBody: 'زيد أول محل، وابعتلو رابط ليفوت.',
   supplierLine: (parts, open) =>
     `${arCount(parts, 'قطعة', 'قطعتين', 'قطع', 'قطعة')} معروضة، ${open ? `${arCount(open, 'طلب ماشي', 'طلبين ماشيين', 'طلبات ماشية', 'طلب ماشي')}` : 'ما في طلبات ماشية'}`,
+  errors: {
+    title: 'أعطال عالتلفونات',
+    hint: 'شو صار، على أي صفحة وأي نسخة، وكم مرّة. ما في شي عن الزبون. ابعتها للمبرمج، ولما تتصلّح شيلها.',
+    none: 'ما في أعطال',
+    noneBody: 'إذا وقف شي عند زبون، بيبيّن هون لحالو.',
+    settle: 'تصلّحت',
+    settled: 'انشالت',
+  },
   places: {
     add: 'زيد خدمة',
     rule: 'ما بينحط حدا بالدليل قبل ما تحكيه وتتأكّد من الرقم. لما تحفظ، يعني عملت هيك.',
@@ -196,6 +205,7 @@ const ar = {
     search_handled: d => `عالج كلمة «${d.term}»`,
     place_listed: d => `حطّ ${d.name} بالخدمات`,
     place_hidden: d => `شال ${d.name} من الخدمات`,
+    error_settled: d => `صلّح عطل: \u2066${d.name}\u2069`,
   },
 };
 const en = {
@@ -219,6 +229,7 @@ const en = {
     fresh: ['New parts', 'Added by suppliers. Check the name and number.'],
     missed: ['Searches with no result', 'Customers looked for these and found nothing.'],
     places: ['Services to call', 'A customer suggested one, or said something is wrong.'],
+    errors: ['Errors on phones', 'Something broke for a customer. Send it to the developer.'],
   },
   week: 'Last 7 days',
   stats: { placed: 'Orders', delivered: 'Delivered', stopped: 'Not completed', answer: 'Supplier’s answer' },
@@ -297,6 +308,14 @@ const en = {
   noSuppliersBody: 'Add the first shop and send them a link to come in.',
   supplierLine: (parts, open) =>
     `${enCount(parts, 'part', 'parts')} on sale, ${open ? enCount(open, 'open order', 'open orders') : 'no open orders'}`,
+  errors: {
+    title: 'Errors on phones',
+    hint: 'What happened, on which screen and release, and how often. Nothing about the customer. Send it to the developer, and clear it once it is fixed.',
+    none: 'No errors',
+    noneBody: 'If something breaks for a customer, it shows up here by itself.',
+    settle: 'Fixed',
+    settled: 'Cleared',
+  },
   places: {
     add: 'Add a service',
     rule: 'Nobody goes into the directory before you have called and checked the number. Saving says you did.',
@@ -381,6 +400,7 @@ const en = {
     search_handled: d => `handled the word “${d.term}”`,
     place_listed: d => `listed ${d.name} in the services`,
     place_hidden: d => `took ${d.name} off the services`,
+    error_settled: d => `cleared an error: ${d.name}`,
   },
 };
 export const adminWords = { ar, en };

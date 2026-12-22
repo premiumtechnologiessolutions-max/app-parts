@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 import { isUuid, carFields } from './shop.mjs';
 import { createAdminPlaces, placesWaiting } from './admin-places.mjs';
 import { hashToken, newToken } from './session.mjs';
@@ -111,6 +111,7 @@ export function createAdmin(client) {
           (SELECT count(*)::int FROM ${unchecked}) AS fresh,
           (SELECT count(*)::int FROM missed_searches) AS missed,
           (SELECT count(*)::int FROM service_places p WHERE ${placesWaiting}) AS places,
+          (SELECT count(*)::int FROM phone_errors) AS errors,
           (SELECT count(*)::int FROM organizations WHERE status='active') AS suppliers`),
         rows(`SELECT count(*)::int AS placed,count(*) FILTER (WHERE o.state='delivered')::int AS delivered,
           count(*) FILTER (WHERE o.state='cancelled')::int AS stopped,
@@ -321,6 +322,18 @@ export function createAdmin(client) {
         throw new ServiceError('INVALID_REVIEW', 400);
       await change('SELECT forget_missed_search($1,$2)', [ctx.accountId, input.term]);
       return { term: input.term };
+    }),
+
+    errors: guarded(() =>
+      rows(
+        `SELECT encode(digest,'hex') AS id,message,place,release,times,last_at AS "lastAt" FROM phone_errors ORDER BY last_at DESC LIMIT 100`,
+      ),
+    ),
+    settleError: guarded(async (ctx, input) => {
+      if (!only(input, ['id']) || !/^[0-9a-f]{64}$/.test(input.id))
+        throw new ServiceError('INVALID_REVIEW', 400);
+      await change('SELECT settle_phone_error($1,$2)', [ctx.accountId, Buffer.from(input.id, 'hex')]);
+      return { id: input.id };
     }),
 
     log: guarded(() =>

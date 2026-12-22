@@ -2,16 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { ServiceError } from './vehicle-service.mjs';
 import { isUuid } from './shop.mjs';
 import { checkContact } from '../../../packages/domain/src/contact.mjs';
+import { checkDelivery } from '../../../packages/domain/src/offer.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 
 const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
+  c.agreed_at IS NOT NULL AS agreed,c.delivery_minor::text AS "deliveryMinor",(l.quantity*l.unit_minor+coalesce(c.delivery_minor,0))::text AS "dueMinor",
+  CASE WHEN c.confirmed_at IS NOT NULL THEN s.phone END AS "supplierPhone",
+  CASE WHEN x.id IS NOT NULL THEN jsonb_build_object('make',x.make,'makeAr',x.make_ar,'model',x.model,'modelAr',x.model_ar,'year',x.model_year,'engine',x.engine_code) END AS car,
   l.quantity::int AS quantity,l.unit_minor::text AS "unitMinor",(l.quantity*l.unit_minor)::text AS "totalMinor",
   so.condition,p.id AS "partId",p.kind,p.part_number AS "partNumber",m.name AS manufacturer,s.name AS supplier,
   c.full_name AS "fullName",c.phone,c.governorate,c.address,c.note,
   (SELECT jsonb_agg(jsonb_build_object('step',e.step,'at',e.created_at) ORDER BY e.version) FROM cod_order_events e WHERE e.order_id=o.id) AS events
  FROM cod_orders c JOIN orders o ON o.id=c.order_id JOIN order_lines l ON l.order_id=o.id
  JOIN inventory_reservations ir ON ir.id=l.reservation_id JOIN supplier_offers so ON so.id=ir.offer_id
- JOIN parts p ON p.id=so.part_id JOIN manufacturers m ON m.id=p.manufacturer_id JOIN organizations s ON s.id=c.organization_id`;
+ JOIN parts p ON p.id=so.part_id JOIN manufacturers m ON m.id=p.manufacturer_id JOIN organizations s ON s.id=c.organization_id
+ LEFT JOIN vehicle_variants x ON x.id=c.variant_id`;
 const present = o => ({
   ...o,
   name: kinds[o.kind]
@@ -39,7 +44,7 @@ export function createCustomer(client) {
     },
     async supplierOrganizations(ctx) {
       const r = await client.query(
-        "SELECT o.id,o.name FROM memberships m JOIN organizations o ON o.id=m.organization_id WHERE m.account_id=$1 AND m.role='supplier' AND o.status='active' ORDER BY o.name",
+        "SELECT o.id,o.name,o.phone FROM memberships m JOIN organizations o ON o.id=m.organization_id WHERE m.account_id=$1 AND m.role='supplier' AND o.status='active' ORDER BY o.name",
         [ctx.accountId],
       );
       return r.rows;
@@ -74,6 +79,7 @@ export function createCustomer(client) {
           'offerId',
           'quantity',
           'version',
+          'variantId',
           'fullName',
           'phone',
           'governorate',
@@ -82,6 +88,7 @@ export function createCustomer(client) {
         ]) ||
         !isUuid(input.requestId) ||
         !isUuid(input.offerId) ||
+        (input.variantId !== undefined && !isUuid(input.variantId)) ||
         !Number.isInteger(input.quantity) ||
         input.quantity < 1 ||
         input.quantity > 20 ||
@@ -96,7 +103,7 @@ export function createCustomer(client) {
       admit();
       try {
         const r = await client.query(
-          'SELECT place_cod_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS id',
+          'SELECT place_cod_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
           [
             ctx.accountId,
             input.requestId,
@@ -111,6 +118,7 @@ export function createCustomer(client) {
             value.governorate,
             value.address,
             value.note,
+            input.variantId ?? null,
           ],
         );
         return { id: r.rows[0].id };
@@ -134,6 +142,22 @@ export function createCustomer(client) {
           42501: ['FORBIDDEN', 403],
           P0002: ['NOT_FOUND', 404],
           40001: ['ALREADY_CONFIRMED', 409],
+        });
+      }
+    },
+    /** The buyer accepts the part price plus the delivery fee, as they stood at `version`. */
+    async agree(ctx, id, input) {
+      if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
+      if (!only(input, ['version']) || !Number.isInteger(input.version) || input.version < 0)
+        throw new ServiceError('INVALID_STEP', 400);
+      try {
+        await client.query('SELECT agree_cod_order($1,$2,$3)', [ctx.accountId, id, input.version]);
+        return { id, step: 'agreed' };
+      } catch (e) {
+        translate(e, {
+          42501: ['FORBIDDEN', 403],
+          P0002: ['NOT_FOUND', 404],
+          40001: ['TOTAL_CHANGED', 409],
         });
       }
     },
@@ -162,11 +186,28 @@ export function createCustomer(client) {
       );
       return r.rows.map(present);
     },
+    async confirmOrder(ctx, id, input) {
+      if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
+      if (!only(input, ['version', 'delivery']) || !Number.isInteger(input.version) || input.version < 0)
+        throw new ServiceError('INVALID_STEP', 400);
+      const fee = checkDelivery(input.delivery);
+      if (fee === null) throw new ServiceError('INVALID_DELIVERY', 422);
+      try {
+        await client.query('SELECT confirm_cod_order($1,$2,$3,$4)', [ctx.accountId, id, input.version, fee]);
+        return { id, step: 'confirmed' };
+      } catch (e) {
+        translate(e, {
+          P0002: ['NOT_FOUND', 404],
+          40001: ['ORDER_CONFLICT', 409],
+          AP001: ['SHOP_PHONE_MISSING', 409],
+        });
+      }
+    },
     async advanceOrder(ctx, id, input) {
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       if (
         !only(input, ['step', 'version']) ||
-        !['confirmed', 'shipped', 'delivered', 'declined'].includes(input.step) ||
+        !['shipped', 'delivered', 'declined'].includes(input.step) ||
         !Number.isInteger(input.version) ||
         input.version < 0
       )

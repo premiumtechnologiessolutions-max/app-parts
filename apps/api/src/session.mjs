@@ -6,6 +6,15 @@ const DAYS = 180;
 const tokenShape = /^[A-Za-z0-9_-]{43}$/;
 export const hashToken = token => createHash('sha256').update(token).digest();
 export const newToken = () => randomBytes(32).toString('base64url');
+// Easy to read out and type: no letter that looks like a digit. 40 bits, good for one use within 15 minutes.
+const letters = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const deviceCode = () => [...randomBytes(8)].map(b => letters[b & 31]).join('');
+const readInvite = input => {
+  if (typeof input !== 'string' || input.length > 60) return null;
+  if (tokenShape.test(input)) return input;
+  const code = input.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return /^[0-9A-HJKMNP-TV-Z]{8}$/.test(code) ? code : null;
+};
 
 export function readSessionCookie(header) {
   if (typeof header !== 'string' || header.length > 8192) return null;
@@ -41,9 +50,9 @@ export function createSessions(client, { secure = false } = {}) {
       );
       return r.rows[0] ? { accountId: r.rows[0].id, status: r.rows[0].status } : null;
     },
-    async redeemInvite(ctx, token) {
-      if (typeof token !== 'string' || !tokenShape.test(token))
-        throw new ServiceError('INVITE_UNAVAILABLE', 404);
+    async redeemInvite(ctx, input) {
+      const token = readInvite(input);
+      if (!token) throw new ServiceError('INVITE_UNAVAILABLE', 404);
       try {
         const r = await client.query('SELECT redeem_supplier_invite($1,$2) AS id', [
           hashToken(token),

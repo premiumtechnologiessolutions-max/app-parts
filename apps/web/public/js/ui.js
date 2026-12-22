@@ -14,11 +14,12 @@ export function toast(message, bad = false) {
     bad ? 7000 : 4000,
   );
 }
-export function confirmBox(question, yes, no = t.back) {
+/** `stop` marks a step that takes something away. */
+export function confirmBox(question, yes, { stop = true, no = t.back } = {}) {
   return new Promise(done => {
     const d = document.createElement('dialog');
     d.innerHTML =
-      html`<form method="dialog"><p id="ask">${question}</p><div class="actions"><button class="btn stop" value="yes">${yes}</button><button class="btn plain" value="no" autofocus>${no}</button></div></form>`.s;
+      html`<form method="dialog"><p id="ask">${question}</p><div class="actions"><button class="btn ${stop ? 'stop' : ''}" value="yes">${yes}</button><button class="btn plain" value="no" autofocus>${no}</button></div></form>`.s;
     d.setAttribute('aria-labelledby', 'ask');
     document.body.append(d);
     d.addEventListener('close', () => {

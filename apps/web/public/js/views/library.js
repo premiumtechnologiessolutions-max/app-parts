@@ -1,8 +1,10 @@
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { t, errorText } from '../i18n.js';
+import { mountCarPicker } from '../car-picker.js';
 import { toast, confirmBox } from '../ui.js';
 import * as c from '../components.js';
+import * as s from '../supplier-components.js';
 
 const colours = ['ink', 'soft', 'edge', 'line', 'mist', 'red', 'red-deep', 'blush', 'ok', 'ok-soft', 'warn'];
 const sizes = ['3xl', '2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
@@ -27,6 +29,41 @@ const part = (fit, offers) => ({
 });
 const section = (title, body) => html`<section class="section stack"><h2>${title}</h2>${body}</section>`;
 const order = step => ({ events: [{ step }] });
+
+const desk = (step, more) => ({
+  ...part(),
+  id: `sample-${step}`,
+  version: 0,
+  quantity: 1,
+  condition: 'new',
+  createdAt: '2026-01-02T10:00:00Z',
+  car: { ...car, engine: '1.6' },
+  fullName: 'Demo',
+  governorate: 'bekaa',
+  address: 'Demo',
+  note: '',
+  phone: '+96170000000',
+  totalMinor: '2000',
+  deliveryMinor: null,
+  dueMinor: '2000',
+  agreed: step === 'agreed',
+  events: [{ step }],
+  ...more,
+});
+const makes = [
+  {
+    ...car,
+    models: [
+      {
+        ...car,
+        variants: [
+          { id: 'a', year: 2016, engine: '1.6' },
+          { id: 'b', year: 2017, engine: '1.6' },
+        ],
+      },
+    ],
+  },
+];
 
 export async function library() {
   // The samples would mislead a customer, so the page exists only beside the demo banner.
@@ -84,14 +121,14 @@ export async function library() {
       ${section(
         l.fit,
         html`<div class="cards">
-          ${['verified', 'unknown', 'incompatible', null].map(
+          ${['verified', 'claimed', 'unknown', 'incompatible', null].map(
             fit => html`<div>${c.stage('brake_pads')}${c.fitBand(fit && car, fit)}</div>`,
           )}
         </div>`,
       )}
-      ${section(l.cards, c.partGroups([part('verified', 2), part('unknown', 1), part(null, 0)]))}
+      ${section(l.cards, c.partGroups([part('verified', 2), part('claimed', 1), part('unknown', 1), part(null, 0)]))}
       ${section(l.filters, [
-        c.filters({ car, fit: 'verified', condition: '', here: () => '/library' }),
+        c.filters({ car, fit: 'mine', condition: '', here: () => '/library' }),
         c.conditionPicker(
           [
             { condition: 'new', fromMinor: '2000', offers: 1 },
@@ -103,11 +140,47 @@ export async function library() {
       ${section(l.summary, [
         c.orderBrief(part('verified', 1), { supplier: 'Demo', condition: 'new', unitMinor: '2000' }, 2),
         c.priceLines('4000'),
+        c.priceLines('4000', '300'),
+        c.priceLines('4000', '0'),
       ])}
       ${section(
         l.progress,
         c.steps.map(s => c.trip(order(s))),
       )}
+      ${section(l.reach, c.reach('+96170000000'))}
+      ${section(
+        l.desk,
+        html`${s.deskTabs('orders', 3)}
+          <ul class="desklist">
+            ${[
+              desk('placed', { car: null }),
+              desk('confirmed', { deliveryMinor: '300', dueMinor: '2300' }),
+              desk('agreed', { deliveryMinor: '0', dueMinor: '2000' }),
+              desk('shipped', { deliveryMinor: '300', dueMinor: '2300' }),
+            ].map(s.deskOrder)}
+          </ul>
+          <ul class="rows">
+            ${s.doneOrder(desk('delivered', { dueMinor: '2300' }))}
+          </ul>`,
+      )}
+      ${section(l.deskParts, [
+        html`<ul class="rows">
+          ${[
+            { status: 'active', onHand: 4, cars: 3 },
+            { status: 'paused', onHand: 4, cars: 1 },
+            { status: 'active', onHand: 0, cars: 0 },
+          ].map(o =>
+            s.offerRow({ ...part(), condition: 'used', reserved: 0, unitMinor: '1250', ...o, id: 'sample' }),
+          )}
+        </ul>`,
+        s.partBrief(part()),
+        s.carPicker(makes, ['a']),
+      ])}
+      ${section(l.deskShop, [
+        ['on', 'off', 'denied', 'install', 'unsupported', 'unavailable'].map(s.alertsBox),
+        s.phoneForm({ id: 'sample', phone: '' }, t.desk.phoneFirst),
+        s.codeCard('0A1B2C3D'),
+      ])}
       ${section(l.empty, c.empty(t.noOrders, t.noOrdersBody, '', 'oil_filter'))}
       ${section(l.loading, html`<div class="cards">${c.skeleton('list')}${c.skeleton('part')}</div>`)}
       ${section(
@@ -120,6 +193,7 @@ export async function library() {
       )}
     </div>`,
     mount(root) {
+      mountCarPicker(root, makes);
       root.querySelectorAll('[data-colour]').forEach(i => {
         i.style.background = `var(--color-${i.dataset.colour})`;
       });

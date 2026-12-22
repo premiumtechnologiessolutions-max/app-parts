@@ -4,7 +4,17 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { readTokens, renderTokens, target } from '../../../scripts/build-tokens.mjs';
 import { shared } from '../../../scripts/share-domain.mjs';
 import { carAnswers } from '../public/js/car-answers.js';
-import { partCard, partGroups, fitBand, fixList, skeleton } from '../public/js/components.js';
+import {
+  partCard,
+  partGroups,
+  fitBand,
+  fixList,
+  skeleton,
+  priceLines,
+  reach,
+  currentStep,
+} from '../public/js/components.js';
+import { deskOrder, groupCars, offerState, typedPrice } from '../public/js/supplier-components.js';
 
 const css = new URL('../public/css/', import.meta.url);
 const sheets = readdirSync(css)
@@ -102,7 +112,7 @@ test('parts are grouped by kind without losing or reordering any', () => {
 test('only reviewed evidence turns the fit band green', () => {
   const car = { make: 'A', model: 'B', year: 2016, body: 'sedan' };
   assert.match(String(fitBand(car, 'verified')), /fitband verified/);
-  for (const fit of ['unknown', 'incompatible'])
+  for (const fit of ['claimed', 'unknown', 'incompatible'])
     assert.doesNotMatch(String(fitBand(car, fit)), /verified|icon-check/);
   assert.match(String(fitBand(null, null)), /href="\/garage\/add"/);
 });
@@ -118,4 +128,62 @@ test('the fix list names every field and points at it', () => {
     ['phone', 'address'],
   );
   assert.match(String(skeleton('form')), /role="status"/);
+});
+test('the total names the delivery fee as missing, free or included', () => {
+  const total = (...a) => String(priceLines(...a)).match(/\$[\d.]+/g);
+  assert.deepEqual(total('3200'), ['$32', '$32']);
+  assert.deepEqual(total('3200', '350'), ['$32', '$3.50', '$35.50']);
+  assert.deepEqual(total('3200', '0'), ['$32', '$32']);
+  assert.deepEqual([null, '0', '1050', '120000'].map(typedPrice), ['', '0', '10.50', '1200']);
+});
+test('WhatsApp is offered only for mobile numbers', () => {
+  assert.match(String(reach('+96170123456')), /wa\.me\/96170123456/);
+  assert.match(String(reach('+9613123456')), /wa\.me/);
+  assert.doesNotMatch(String(reach('+9611234567')), /wa\.me/);
+});
+test('each open order offers its one next step, and nothing is shipped before the customer agrees', () => {
+  const card = (step, agreed) => {
+    const o = {
+      ...part('a', 'x'),
+      quantity: 1,
+      condition: 'new',
+      createdAt: '2026-01-02T10:00:00Z',
+      fullName: '<b>',
+      governorate: 'bekaa',
+      phone: '+96170123456',
+      totalMinor: '1000',
+      deliveryMinor: step === 'placed' ? null : '0',
+      dueMinor: '1000',
+      agreed,
+      events: [{ step }],
+    };
+    return [currentStep(o), String(deskOrder(o))];
+  };
+  for (const [step, agreed, now, next] of [
+    ['placed', false, 'placed', 'data-fee'],
+    ['confirmed', false, 'confirmed', 'data-fee'],
+    ['confirmed', true, 'agreed', 'data-step="shipped"'],
+    ['shipped', true, 'shipped', 'data-step="delivered"'],
+  ]) {
+    const [is, markup] = card(step, agreed);
+    assert.equal(is, now);
+    for (const x of ['data-fee', 'data-step="shipped"', 'data-step="delivered"'])
+      assert.equal(markup.includes(x), x === next, `${now}: ${x}`);
+    assert.ok(!markup.includes('<b>'));
+  }
+});
+test('cars a supplier chose are grouped by model, and stock held for orders is not for sale', () => {
+  const v = (id, year) => ({ id, year, engine: '1.6' });
+  const makes = [
+    {
+      make: 'A',
+      makeAr: 'أ',
+      models: [{ model: 'X', modelAr: 'س', variants: [v('1', 2010), v('2', 2008)] }],
+    },
+  ];
+  const [g, ...rest] = groupCars(makes, ['1', '2', 'gone']);
+  assert.deepEqual([g.years, g.ids, rest], [[2008, 2010], ['1', '2'], []]);
+  assert.equal(offerState({ status: 'active', onHand: 2, reserved: 2 }), 'soldOut');
+  assert.equal(offerState({ status: 'active', onHand: 2, reserved: 1 }), 'onSale');
+  assert.equal(offerState({ status: 'paused', onHand: 2, reserved: 0 }), 'paused');
 });

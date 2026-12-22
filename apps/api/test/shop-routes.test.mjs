@@ -105,7 +105,7 @@ test('finished orders and new devices are still counted per address', async t =>
 });
 test('part filters are checked before the database is asked', async t => {
   const call = await start(t, () => assert.fail('queried'));
-  for (const q of ['condition=broken', 'fit=verified', 'fit=unknown&variant=' + offer, 'sort=price'])
+  for (const q of ['condition=broken', 'fit=mine', 'fit=verified&variant=' + offer, 'sort=price'])
     assert.equal((await call('/v1/shop/parts?' + q)).status, 400, q);
 });
 test('a valid order reaches the database normalised and scoped to the session', async t => {
@@ -132,6 +132,13 @@ test('personal routes need a session; methods are explicit', async t => {
   const r = await call('/v1/me', { method: 'DELETE' });
   assert.equal(r.status, 405);
   assert.equal(r.headers.get('allow'), 'GET');
+});
+test('push routes exist only when the server has keys, and the desk needs a session', async t => {
+  const call = await start(t);
+  assert.equal((await (await call('/v1/shop/config')).json()).data.pushKey, null);
+  assert.equal((await call('/v1/me/push', { method: 'POST', headers, body: '{}' })).status, 404);
+  for (const p of ['/v1/supplier/waiting', '/v1/supplier/offers', '/v1/supplier/offers/' + offer])
+    assert.equal((await call(p)).status, 401, p);
 });
 test('site serves screens and assets with a strict policy, and nothing outside its folder', async t => {
   const call = await start(t);

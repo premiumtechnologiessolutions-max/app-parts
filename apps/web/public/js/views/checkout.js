@@ -5,7 +5,8 @@ import { draft } from '../memory.js';
 import { checkContact } from '../domain/contact.mjs';
 import { t, errorText } from '../i18n.js';
 import { $, busy } from '../ui.js';
-import { orderBrief, priceLines, fixList, field, fitAdvice, notice, empty } from '../components.js';
+import { watchForm } from '../form.js';
+import { orderBrief, priceLines, field, fitAdvice, notice, empty } from '../components.js';
 
 const names = {
   fullName: 'name',
@@ -39,10 +40,10 @@ export async function checkout({ params, query, go }) {
     title: t.checkout,
     body: html`<div class="wrap checkout">
       <h1>${t.checkout}</h1>
-      <aside>${orderBrief(p, o, n)}</aside>
+      <aside>${orderBrief({ ...p, fit: o.fit }, o, n)}</aside>
       <form class="stack" novalidate>
         <div data-fix></div>
-        ${fitAdvice(car, p.fit)}
+        ${fitAdvice(car, o.fit)}
         ${field('fullName', t.name, html`<input class="input" id="fullName" name="fullName" autocomplete="name" maxlength="80" aria-describedby="${told('fullName')}" value="${saved.fullName}">`)}
         ${field('phone', t.phone, html`<input class="input" id="phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="24" aria-describedby="${told('phone', true)}" value="${saved.phone}">`, t.phoneHint)}
         ${field('governorate', t.governorate, html`<select class="input" id="governorate" name="governorate" aria-describedby="${told('governorate')}"><option value="">${t.choose}</option>${Object.entries(t.gov).map(([k, v]) => html`<option value="${k}" ${saved.governorate === k ? html`selected` : ''}>${v}</option>`)}</select>`)}
@@ -57,52 +58,18 @@ export async function checkout({ params, query, go }) {
     mount(root) {
       const form = $('form', root),
         button = $('.btn.wide', form);
-      let tried = false; // after the first press, the list of what is left stays on screen
-      const values = () => Object.fromEntries(new FormData(form));
-      const show = (name, code) => {
-        const input = form.elements[name],
-          line = $(`#${name}-e`, form);
-        line.textContent = code ? errorText({ code }) : '';
-        line.hidden = !code;
-        code ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid');
-        input.closest('.field').classList.toggle('good', !code && input.value.trim() !== '');
-      };
-      const list = errors => {
-        const left = Object.keys(errors),
-          box = $('[data-fix]', form);
-        if (box.dataset.left === left.join()) return;
-        box.dataset.left = left.join();
-        box.innerHTML = left.length ? fixList(left.map(k => [k, t[names[k]]])).s : '';
-      };
-      const mark = errors => {
-        for (const name of Object.keys(names)) show(name, errors[name]);
-        list(errors);
-        form.elements[Object.keys(errors)[0]]?.focus();
-      };
-      const recheck = (name, leaving) => {
-        if (!names[name]) return;
-        const { errors } = checkContact(values()),
-          input = form.elements[name];
-        // Correct as soon as it is right; complain only once the driver has moved on.
-        if (!errors[name] || tried || (leaving && input.value.trim())) show(name, errors[name]);
-        if (tried) list(errors);
-      };
-      form.addEventListener('input', e => {
-        draft.contact = values();
-        recheck(e.target.name, false);
+      const watch = watchForm(form, {
+        labels: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, t[v]])),
+        check: checkContact,
+        onInput: v => (draft.contact = v),
       });
-      form.addEventListener('focusout', e => recheck(e.target.name, true));
-      for (const name of Object.keys(names)) if (form.elements[name].value.trim()) recheck(name, true);
 
       form.addEventListener('submit', async e => {
         e.preventDefault();
         const problem = $('[data-problem]', form),
-          v = values(),
-          { errors } = checkContact(v);
+          v = watch.values();
         problem.innerHTML = '';
-        tried = true;
-        mark(errors);
-        if (Object.keys(errors).length) return;
+        if (!watch.ready()) return;
         await busy(button, t.placing, async () => {
           try {
             const { id } = await api.placeOrder({
@@ -110,6 +77,7 @@ export async function checkout({ params, query, go }) {
               offerId: o.id,
               quantity: n,
               version: o.version,
+              ...(car && { variantId: car.variantId }),
               ...v,
             });
             const { fullName, phone, governorate, address } = v;
@@ -117,7 +85,7 @@ export async function checkout({ params, query, go }) {
             draft.clear();
             await go('/orders/' + id, { replace: true });
           } catch (err) {
-            if (err.fields) return mark(err.fields);
+            if (err.fields) return watch.mark(err.fields);
             if (err.status === 409) draft.newRequest();
             const stale = ['OFFER_CHANGED', 'OFFER_UNAVAILABLE'].includes(err.code);
             problem.innerHTML = notice(

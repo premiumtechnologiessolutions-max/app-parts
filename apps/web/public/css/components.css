@@ -279,6 +279,9 @@ select.input {
 .fit.verified {
   color: var(--color-ok);
 }
+.fit.claimed {
+  color: var(--color-ink);
+}
 .fit.unknown {
   color: var(--color-warn);
 }
@@ -633,6 +636,13 @@ dialog p {
 .fitband.verified i {
   color: var(--color-ok);
 }
+.fitband.claimed {
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+.fitband.claimed i {
+  background: var(--color-mist);
+}
 .fitband.incompatible {
   background: var(--color-blush);
   color: var(--color-red-deep);
@@ -774,6 +784,37 @@ dialog p {
 }
 .brief > div {
   flex: 1;
+}
+
+/* A framed block with one job: agree, turn something on, fill one thing in */
+.panel {
+  padding: var(--space-5);
+  border: 1.5px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+.panel h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.panel h2 .icon {
+  flex: none;
+  color: var(--color-red-deep);
+}
+.panel .lines > div:first-child {
+  padding-top: 0;
+}
+.reach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+section > .reach {
+  margin-top: var(--space-3);
+}
+.reach .icon {
+  width: 19px;
+  height: 19px;
 }
 
 /* Something went wrong, all of it at once */

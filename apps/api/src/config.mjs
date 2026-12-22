@@ -20,6 +20,23 @@ export function readConfig(env) {
     https('OIDC_ISSUER');
     oidc = { issuer, jwksUrl: https('OIDC_JWKS_URL'), audience: required('OIDC_AUDIENCE') };
   }
+  // Browser notifications are optional too. The private key signs every one of them.
+  let push = null;
+  if (['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'].some(k => env[k])) {
+    const subject = required('VAPID_SUBJECT');
+    if (!/^(https:\/\/|mailto:)\S+$/.test(subject)) throw new Error('Invalid VAPID_SUBJECT');
+    push = {
+      vapid: {
+        subject,
+        publicKey: required('VAPID_PUBLIC_KEY'),
+        privateKey: required('VAPID_PRIVATE_KEY'),
+      },
+    };
+    if (env.PUSH_TEST_ORIGIN) {
+      if (env.NODE_ENV === 'production') throw new Error('PUSH_TEST_ORIGIN is for tests only');
+      push.testOrigin = new URL(env.PUSH_TEST_ORIGIN).origin;
+    }
+  }
   const port = Number(env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
   const production = env.NODE_ENV === 'production',
@@ -27,6 +44,7 @@ export function readConfig(env) {
   return {
     databaseUrl,
     ...oidc,
+    push,
     port,
     host: env.HOST ?? '127.0.0.1',
     production,

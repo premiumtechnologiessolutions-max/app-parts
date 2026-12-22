@@ -32,3 +32,31 @@ self.addEventListener('fetch', e => {
       .catch(async () => (await caches.match(key)) ?? Response.error()),
   );
 });
+
+self.addEventListener('push', e => {
+  const n = e.data?.json() ?? {};
+  e.waitUntil(
+    self.registration.showNotification(n.title ?? 'App Parts', {
+      body: n.body,
+      lang: n.lang,
+      dir: n.lang === 'en' ? 'ltr' : 'rtl',
+      tag: n.tag,
+      renotify: !!n.tag,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { url: n.url ?? '/' },
+    }),
+  );
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const { url } = e.notification.data;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async open => {
+      const page = open.find(c => new URL(c.url).pathname === url) ?? open[0];
+      if (!page) return self.clients.openWindow(url);
+      await page.focus();
+      page.postMessage({ go: url });
+    }),
+  );
+});

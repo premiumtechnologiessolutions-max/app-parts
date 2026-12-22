@@ -31,6 +31,7 @@ export function createApplication({
   limit,
   secureCookies = false,
   demo = false,
+  push = null,
 }) {
   if (
     typeof client?.query !== 'function' ||
@@ -47,7 +48,14 @@ export function createApplication({
     if (ctx) requireSameOriginWrite(req);
     return ctx;
   };
-  const appRoutes = createAppRoutes({ client, sessions, authenticate: authenticateRequest, limit, demo });
+  const appRoutes = createAppRoutes({
+    client,
+    sessions,
+    authenticate: authenticateRequest,
+    limit,
+    demo,
+    push,
+  });
   const vehicles = createVehicleService(createVehicleRepository(client));
   const vehicleRoute = createVehicleRoute({ authenticate, vehicles });
   const garageRoute = createGarageRoute({

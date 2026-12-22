@@ -12,16 +12,29 @@ DECLARE buyer uuid:='21000000-0000-0000-0000-000000000001'; seller uuid:='210000
 BEGIN
  a:=pg_temp.place(k);
  IF pg_temp.place(k)<>a THEN RAISE EXCEPTION 'replay created a second order'; END IF;
- BEGIN PERFORM advance_cod_order(other,a,1,'confirmed'); RAISE EXCEPTION 'outsider advanced order'; EXCEPTION WHEN no_data_found THEN NULL; END;
+ BEGIN PERFORM confirm_cod_order(seller,a,1,300); RAISE EXCEPTION 'confirmed without a phone the buyer can call'; EXCEPTION WHEN SQLSTATE 'AP001' THEN NULL; END;
+ UPDATE organizations SET phone='+9611234567' WHERE id='21000000-0000-0000-0000-000000000010';
+ BEGIN PERFORM confirm_cod_order(other,a,1,300); RAISE EXCEPTION 'outsider confirmed order'; EXCEPTION WHEN no_data_found THEN NULL; END;
  BEGIN PERFORM advance_cod_order(seller,a,1,'shipped'); RAISE EXCEPTION 'shipped before confirmation'; EXCEPTION WHEN serialization_failure THEN NULL; END;
- PERFORM advance_cod_order(seller,a,1,'confirmed');
- BEGIN PERFORM cancel_cod_order(buyer,a); RAISE EXCEPTION 'cancelled after confirmation'; EXCEPTION WHEN serialization_failure THEN NULL; END;
- PERFORM advance_cod_order(seller,a,2,'shipped');
- PERFORM advance_cod_order(seller,a,3,'delivered');
+ BEGIN PERFORM agree_cod_order(buyer,a,1); RAISE EXCEPTION 'agreed before there was a total'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ PERFORM confirm_cod_order(seller,a,1,300);
+ PERFORM confirm_cod_order(seller,a,2,400);
+ BEGIN PERFORM agree_cod_order(buyer,a,2); RAISE EXCEPTION 'agreed to a fee that has changed'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN PERFORM agree_cod_order(other,a,3); RAISE EXCEPTION 'outsider agreed'; EXCEPTION WHEN no_data_found THEN NULL; END;
+ BEGIN PERFORM advance_cod_order(seller,a,3,'shipped'); RAISE EXCEPTION 'shipped before the buyer agreed'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ IF agree_cod_order(buyer,a,3)<>4 OR agree_cod_order(buyer,a,3)<>4 THEN RAISE EXCEPTION 'agreeing is not repeatable'; END IF;
+ BEGIN PERFORM confirm_cod_order(seller,a,4,900); RAISE EXCEPTION 'fee changed after agreement'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN PERFORM cancel_cod_order(buyer,a); RAISE EXCEPTION 'cancelled after agreement'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ PERFORM advance_cod_order(seller,a,4,'shipped');
+ PERFORM advance_cod_order(seller,a,5,'delivered');
  IF (SELECT (on_hand,reserved) FROM inventory WHERE offer_id=offer) IS DISTINCT FROM (9::bigint,0::bigint) THEN RAISE EXCEPTION 'delivery did not consume stock'; END IF;
  b:=pg_temp.place(gen_random_uuid());
+ PERFORM confirm_cod_order(seller,b,1,300); -- a total the buyer does not like can still be refused
  IF NOT cancel_cod_order(buyer,b) OR cancel_cod_order(buyer,b) THEN RAISE EXCEPTION 'cancel not idempotent'; END IF;
  IF (SELECT reserved FROM inventory WHERE offer_id=offer)<>0 THEN RAISE EXCEPTION 'cancel leaked stock'; END IF;
+ b:=pg_temp.place(gen_random_uuid());
+ PERFORM confirm_cod_order(seller,b,1,0);
+ IF (SELECT agreed_at FROM cod_orders WHERE order_id=b) IS NULL THEN RAISE EXCEPTION 'free delivery leaves nothing to agree to'; END IF;
  FOR i IN 1..5 LOOP PERFORM pg_temp.place(gen_random_uuid()); END LOOP;
  BEGIN PERFORM pg_temp.place(gen_random_uuid()); RAISE EXCEPTION 'open order limit missing'; EXCEPTION WHEN program_limit_exceeded THEN NULL; END;
 END $$;

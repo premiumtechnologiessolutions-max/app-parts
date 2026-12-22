@@ -3,6 +3,7 @@ import { createApplication } from './application.mjs';
 import { createAccountLookup } from './identity-repository.mjs';
 import { createRateLimiter } from './rate-limit.mjs';
 import { loadSite } from './static-site.mjs';
+import { createPushSender, createPushWorker, runPush } from './push.mjs';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { createRemoteJWKSet, jwtVerify, errors } from 'jose';
@@ -49,6 +50,7 @@ const server = createApplication({
   limit: createRateLimiter({ trustProxy: config.trustProxy }),
   secureCookies: config.production,
   demo: config.demo,
+  push: config.push,
 });
 server.requestTimeout = 10000;
 server.headersTimeout = 5000;
@@ -63,12 +65,16 @@ try {
   throw e;
 }
 console.log(`App Parts is listening on http://${config.host}:${config.port}`);
+const stopPush = config.push
+  ? runPush(createPushWorker({ client: pool, send: createPushSender(config.push) }))
+  : async () => {};
 let stopping = false;
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.once(signal, () => {
     if (stopping) return;
     stopping = true;
     server.close(async () => {
+      await stopPush();
       await pool.end();
     });
   });

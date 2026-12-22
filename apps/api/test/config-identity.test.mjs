@@ -18,6 +18,16 @@ test('reject invalid port and database protocol', () => {
   assert.throws(() => readConfig({ ...env, PORT: '0' }));
   assert.throws(() => readConfig({ ...env, DATABASE_URL: 'https://example.com' }));
 });
+test('notifications need all three settings, and test servers are refused in production', () => {
+  assert.equal(readConfig(env).push, null);
+  const vapid = { VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b', VAPID_SUBJECT: 'https://example.com' };
+  assert.equal(readConfig({ ...env, ...vapid }).push.vapid.privateKey, 'b');
+  for (const k of Object.keys(vapid)) assert.throws(() => readConfig({ ...env, ...vapid, [k]: '' }), k);
+  assert.throws(() => readConfig({ ...env, ...vapid, VAPID_SUBJECT: 'someone' }));
+  const fake = { ...env, ...vapid, PUSH_TEST_ORIGIN: 'http://127.0.0.1:4010/x' };
+  assert.equal(readConfig(fake).push.testOrigin, 'http://127.0.0.1:4010');
+  assert.throws(() => readConfig({ ...fake, NODE_ENV: 'production' }));
+});
 test('identity lookup scopes issuer and subject', async () => {
   const lookup = createAccountLookup(
     {

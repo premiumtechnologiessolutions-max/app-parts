@@ -2,6 +2,8 @@ import { createRoutes, withHeaders } from './http-routes.mjs';
 import { createShop } from './shop.mjs';
 import { createCustomer } from './customer.mjs';
 import { createRoadsideRequest } from './roadside-request.mjs';
+import { createSupplierDesk } from './supplier-desk.mjs';
+import { createPushSubscriptions } from './push.mjs';
 import { ServiceError } from './vehicle-service.mjs';
 
 const browse = { name: 'browse', perMinute: 600 },
@@ -11,9 +13,11 @@ const browse = { name: 'browse', perMinute: 600 },
   newDevice = { name: 'device', perMinute: 30 },
   newOrder = { name: 'order', perMinute: 20 };
 
-export function createAppRoutes({ client, sessions, authenticate, limit, demo = false }) {
+export function createAppRoutes({ client, sessions, authenticate, limit, demo = false, push = null }) {
   const shop = createShop(client),
     me = createCustomer(client),
+    desk = createSupplierDesk(client),
+    devices = createPushSubscriptions(client, push ?? {}),
     requestRoadside = createRoadsideRequest(client);
   return createRoutes({
     authenticate,
@@ -24,7 +28,11 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
         path: '/v1/shop/config',
         auth: false,
         limit: browse,
-        handle: async ({ req }) => ({ demo, session: !!(await sessions.resolve(req.headers.cookie)) }),
+        handle: async ({ req }) => ({
+          demo,
+          session: !!(await sessions.resolve(req.headers.cookie)),
+          pushKey: push?.vapid.publicKey ?? null,
+        }),
       },
       { method: 'GET', path: '/v1/shop/vehicles', auth: false, limit: browse, handle: () => shop.vehicles() },
       {
@@ -92,6 +100,28 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
         limit: write,
         handle: ({ ctx, params }) => me.cancelOrder(ctx, params.id),
       },
+      {
+        method: 'POST',
+        path: '/v1/me/orders/:id/agree',
+        limit: write,
+        handle: ({ ctx, params, body }) => me.agree(ctx, params.id, body),
+      },
+      ...(push
+        ? [
+            {
+              method: 'POST',
+              path: '/v1/me/push',
+              limit: write,
+              handle: ({ ctx, body }) => devices.save(ctx, body),
+            },
+            {
+              method: 'POST',
+              path: '/v1/me/push/off',
+              limit: write,
+              handle: ({ ctx, body }) => devices.remove(ctx, body),
+            },
+          ]
+        : []),
       { method: 'GET', path: '/v1/me/roadside', limit: browse, handle: ({ ctx }) => me.roadside(ctx) },
       {
         method: 'POST',
@@ -128,6 +158,53 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
         path: '/v1/supplier/orders',
         limit: browse,
         handle: ({ ctx }) => me.supplierOrders(ctx),
+      },
+      { method: 'GET', path: '/v1/supplier/waiting', limit: browse, handle: ({ ctx }) => desk.waiting(ctx) },
+      {
+        method: 'POST',
+        path: '/v1/supplier/orders/:id/confirm',
+        limit: write,
+        handle: ({ ctx, params, body }) => me.confirmOrder(ctx, params.id, body),
+      },
+      {
+        method: 'PUT',
+        path: '/v1/supplier/shops/:id',
+        limit: write,
+        handle: ({ ctx, params, body }) => desk.setPhone(ctx, params.id, body),
+      },
+      {
+        method: 'POST',
+        path: '/v1/supplier/shops/:id/devices',
+        body: false,
+        limit: write,
+        status: 201,
+        handle: ({ ctx, params }) => desk.addDevice(ctx, params.id),
+      },
+      { method: 'GET', path: '/v1/supplier/offers', limit: browse, handle: ({ ctx }) => desk.offers(ctx) },
+      {
+        method: 'POST',
+        path: '/v1/supplier/offers',
+        limit: write,
+        status: 201,
+        handle: ({ ctx, body }) => desk.publish(ctx, body),
+      },
+      {
+        method: 'GET',
+        path: '/v1/supplier/offers/:id',
+        limit: browse,
+        handle: ({ ctx, params }) => desk.offer(ctx, params.id),
+      },
+      {
+        method: 'PUT',
+        path: '/v1/supplier/offers/:id',
+        limit: write,
+        handle: ({ ctx, params, body }) => desk.save(ctx, params.id, body),
+      },
+      {
+        method: 'POST',
+        path: '/v1/supplier/offers/:id/status',
+        limit: write,
+        handle: ({ ctx, params, body }) => desk.setStatus(ctx, params.id, body),
       },
       {
         method: 'POST',

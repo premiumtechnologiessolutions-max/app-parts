@@ -1,8 +1,11 @@
 // Checks the look of every screen by rule, not by eye: contrast, names and roles (axe), text of at least
 // 12.5px, 44px targets, no sideways scroll, no stretched photographs, no colliding
-// labels and nothing sticking out of its card. Needs the seeded demo app at BASE_URL.
+// labels and nothing sticking out of its card. Needs the seeded demo app at BASE_URL, and DATABASE_URL to
+// open a supplier's side with an order at every stage.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -10,9 +13,15 @@ const base = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
 const shots = process.env.SCREENSHOT_DIR;
 if (shots) mkdirSync(shots, { recursive: true });
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-const [first] = (await (await fetch(`${base}/v1/shop/parts?zone=brakes`)).json()).data.items;
-const [offer] = (await (await fetch(`${base}/v1/shop/parts/${first.id}`)).json()).data.offers;
-const [corolla] = (await (await fetch(`${base}/v1/shop/vehicles`)).json()).data
+const read = async path => (await (await fetch(base + path)).json()).data;
+// A part with enough in stock for an order at every stage.
+let first, offer;
+for (const p of (await read('/v1/shop/parts?zone=brakes')).items) {
+  first = p;
+  offer = (await read(`/v1/shop/parts/${p.id}`)).offers.find(o => o.available >= 4);
+  if (offer) break;
+}
+const [corolla] = (await read('/v1/shop/vehicles'))
   .find(m => m.make === 'Toyota')
   .models.find(m => m.model === 'Corolla').variants;
 const screens = [
@@ -63,14 +72,78 @@ const labelClashes = async () => {
   return out;
 };
 
-async function check(lang, width, hasCar = true) {
+/** One device that both buys and sells, with an order at every stage. The orders are declined at the end. */
+async function openShop() {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const call = async (method, path, data) => {
+    const r = await context.request.fetch(base + path, { method, headers: { 'X-App-Parts': '1' }, data });
+    assert.ok(r.ok(), `${method} ${path}: ${r.status()} ${await r.text()}`);
+    return (await r.json()).data;
+  };
+  await call('POST', '/v1/session');
+  const invite = execFileSync(process.execPath, ['scripts/invite-supplier.mjs', offer.supplier, base], {
+    encoding: 'utf8',
+  });
+  await call('POST', '/v1/supplier/invites/redeem', { token: invite.trim().split('=')[1] });
+  const { suppliers } = await call('GET', '/v1/me');
+  await call('PUT', `/v1/supplier/shops/${suppliers[0].id}`, { phone: '01 234 567' });
+  const orders = [];
+  for (const steps of [[], ['confirm'], ['confirm', 'agree'], ['confirm', 'agree', 'ship']]) {
+    const placed = await call('POST', '/v1/me/orders', {
+      requestId: randomUUID(),
+      offerId: offer.id,
+      quantity: 1,
+      version: offer.version,
+      variantId: corolla.id,
+      fullName: 'زبون تجربة',
+      phone: '7' + String(Date.now()).slice(-7),
+      governorate: 'bekaa',
+      address: 'زحلة، عنوان تجربة',
+    });
+    orders.push(placed.id);
+    for (const step of steps) {
+      const { version } = await call('GET', `/v1/me/orders/${placed.id}`);
+      if (step === 'agree') await call('POST', `/v1/me/orders/${placed.id}/agree`, { version });
+      else
+        await call(
+          'POST',
+          `/v1/supplier/orders/${placed.id}/${step === 'ship' ? 'advance' : 'confirm'}`,
+          step === 'ship' ? { version, step: 'shipped' } : { version, delivery: '3.5' },
+        );
+    }
+  }
+  const [mine] = await call('GET', '/v1/supplier/offers');
+  return {
+    state: await context.storageState(),
+    screens: [
+      '/supplier',
+      '/supplier/shop',
+      '/supplier/parts',
+      `/supplier/parts/${mine.id}`,
+      '/supplier/parts/add?q=zzzz',
+      '/supplier/parts/add?new=1',
+      ...orders.map(id => `/orders/${id}`),
+    ],
+    names: Object.fromEntries([[mine.id, 'mine'], ...orders.map((id, i) => [id, `stage-${i + 1}`])]),
+    async close() {
+      for (const id of orders) {
+        const { version } = await call('GET', `/v1/me/orders/${id}`);
+        await call('POST', `/v1/supplier/orders/${id}/advance`, { version, step: 'declined' });
+      }
+      await context.close();
+    },
+  };
+}
+
+async function check(lang, width, { hasCar = true, shop } = {}) {
   const context = await browser.newContext({
     viewport: { width, height: 844 },
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
+    storageState: shop?.state,
   });
   await context.addInitScript(l => localStorage.setItem('ap.lang', l), lang);
-  if (hasCar) {
+  if (hasCar && !shop) {
     const headers = { 'X-App-Parts': '1' };
     await context.request.post(`${base}/v1/session`, { headers });
     const added = await context.request.post(`${base}/v1/vehicles`, {
@@ -80,16 +153,22 @@ async function check(lang, width, hasCar = true) {
     assert.equal(added.status(), 201);
   }
   const page = await context.newPage();
-  for (const path of screens) {
-    const at = `${path.replace(first.id, ':id').replace(offer.id, ':offer')} ${lang} ${width}${hasCar ? '' : ' without a car'}`;
+  const ids = { [first.id]: 'part', [offer.id]: 'offer', ...shop?.names };
+  for (const path of shop?.screens ?? screens) {
+    const plain = Object.entries(ids).reduce((p, [id, name]) => p.replace(id, name), path);
+    const at = `${plain} ${lang} ${width}${hasCar ? '' : ' without a car'}`;
     // CI refuses to store files with characters such as "?" in their names.
-    const name =
-      path.replace(offer.id, 'offer').replace(first.id, 'part').replace(/\W+/g, '-').replace(/^-/, '') ||
-      'home';
+    const name = plain.replace(/\W+/g, '-').replace(/^-/, '') || 'home';
     await page.goto(base + path);
     await page.locator('main h1, main .empty h2').first().waitFor();
     // A form is judged at its busiest: every field wrong at once.
-    if (path.startsWith('/order/')) await page.locator('form .btn.wide').click();
+    if (path.startsWith('/order/') || path.endsWith('?new=1')) await page.locator('form .btn.wide').click();
+    if (shop && path === '/supplier') await page.locator('[data-fee] .btn').first().click();
+    if (path.endsWith('?new=1')) {
+      await page.locator('#pickMake').selectOption('Toyota');
+      await page.locator('#pickModel').selectOption('Corolla');
+      await page.locator('[data-car]').first().click();
+    }
     await page.evaluate(axe);
     const found = await page.evaluate(async () => {
       const out = [];
@@ -101,7 +180,9 @@ async function check(lang, width, hasCar = true) {
         if (text && seen(e) && parseFloat(getComputedStyle(e).fontSize) < 12.5)
           out.push(`small text: ${e.className || e.tagName}`);
       }
-      for (const e of document.querySelectorAll('button, .btn, .textlink, .tabs a, .chips a, select')) {
+      for (const e of document.querySelectorAll(
+        'button, .btn, .textlink, .tabs a, .chips a, select, summary',
+      )) {
         const r = e.getBoundingClientRect();
         if (seen(e) && r.height < 43.5)
           out.push(`${Math.round(r.height)}px target: ${e.className || e.tagName}`);
@@ -112,7 +193,9 @@ async function check(lang, width, hasCar = true) {
         const stretch = r.width / r.height / (i.naturalWidth / i.naturalHeight);
         if (Math.abs(stretch - 1) > 0.03) out.push(`stretched image: ${i.className || i.src}`);
       }
-      for (const box of document.querySelectorAll('.mycar, .brief, .partcard, .fitband, .segment, .btn')) {
+      for (const box of document.querySelectorAll(
+        '.mycar, .brief, .partcard, .fitband, .segment, .btn, .deskorder, .panel, .tabs a',
+      )) {
         const b = box.getBoundingClientRect();
         for (const e of box.children) {
           const r = e.getBoundingClientRect();
@@ -137,14 +220,19 @@ async function check(lang, width, hasCar = true) {
   }
   await context.close();
 }
+let shop;
 try {
+  shop = await openShop();
   await Promise.all([
-    ...['ar', 'en'].flatMap(lang => [320, 390, 1280].map(width => check(lang, width))),
-    check('en', 320, false),
-    check('ar', 390, false),
+    ...['ar', 'en'].flatMap(lang =>
+      [320, 390, 1280].flatMap(width => [check(lang, width), check(lang, width, { shop })]),
+    ),
+    check('en', 320, { hasCar: false }),
+    check('ar', 390, { hasCar: false }),
   ]);
   assert.deepEqual(problems, []);
-  console.log(`${screens.length} screens pass at 3 widths in 2 languages`);
+  console.log(`${screens.length + shop.screens.length} screens pass at 3 widths in 2 languages`);
 } finally {
+  await shop?.close();
   await browser.close();
 }

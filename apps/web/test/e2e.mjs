@@ -1,9 +1,13 @@
-// Drives the real app against a real database: customer orders, supplier fulfils, stock moves.
-// Needs a seeded server at BASE_URL and DATABASE_URL for the supplier invite.
+// Drives the real app against a real database: a customer orders, a supplier sets the fee, the customer agrees,
+// the supplier delivers and gets paid. Then the supplier runs their shop: parts, prices, a second device.
+// Needs a seeded server at BASE_URL and DATABASE_URL for the supplier invite. Notifications are followed all the
+// way to the phone's screen when the server has VAPID keys and PUSH_TEST_ORIGIN, which is where this test listens.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { chromium } from 'playwright';
+import { createReceiver } from '../../api/test/push-receiver.mjs';
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3000',
   shots = process.env.SCREENSHOT_DIR;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -27,6 +31,49 @@ const snap = async (p, name) => {
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(over <= 0, `${name} overflows by ${over}px`);
   if (shots) await p.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+};
+const until = async (what, check) => {
+  for (let i = 0; i < 100; i++) {
+    const got = await check();
+    if (got) return got;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  assert.fail(`never happened: ${what}`);
+};
+const { pushKey } = (await (await fetch(base + '/v1/shop/config')).json()).data,
+  pushOrigin = pushKey && process.env.PUSH_TEST_ORIGIN;
+assert.ok(
+  pushOrigin || !process.env.CI,
+  'CI must test notifications: set the VAPID keys and PUSH_TEST_ORIGIN',
+);
+const phoneOf = createReceiver(),
+  phonePath = '/phone-' + Date.now(),
+  received = [];
+// Stands in for the browser maker's push service.
+const pushService = createServer(async (req, res) => {
+  const parts = [];
+  for await (const c of req) parts.push(c);
+  if (req.url !== phonePath) return res.writeHead(410).end(); // a phone from an earlier run
+  received.push(phoneOf.read(Buffer.concat(parts)));
+  res.writeHead(201).end();
+});
+if (pushOrigin) await new Promise(r => pushService.listen(new URL(pushOrigin).port, '127.0.0.1', r));
+/** The browser part of a subscription, pointed at the service above. Everything else is the real thing. */
+const fakeSubscription = ({ endpoint, p256dh, auth }) => {
+  const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const keys = { p256dh, auth };
+  const current = () =>
+    localStorage.getItem('test.push') && {
+      endpoint,
+      options: {},
+      getKey: name => bytes(keys[name]).buffer,
+      unsubscribe: async () => localStorage.removeItem('test.push'),
+    };
+  PushManager.prototype.getSubscription = async () => current() || null;
+  PushManager.prototype.subscribe = async () => {
+    localStorage.setItem('test.push', '1');
+    return current();
+  };
 };
 try {
   const buyer = await open();
@@ -125,20 +172,198 @@ try {
   const invite = execFileSync(process.execPath, ['scripts/invite-supplier.mjs', supplier, base], {
     encoding: 'utf8',
   }).trim();
-  const seller = await open({ viewport: { width: 1280, height: 850 } });
+  const seller = await open({ serviceWorkers: 'allow', permissions: ['notifications'] });
+  await seller.addInitScript(fakeSubscription, {
+    endpoint: pushOrigin + phonePath,
+    p256dh: phoneOf.p256dh,
+    auth: phoneOf.auth,
+  });
+  const cents = s => Math.round(Number(s.replace(/[^\d.]/g, '')) * 100);
+  const id = buyer.url().split('/').at(-1),
+    row = o => seller.locator(`[data-order="${o}"]`);
   await seller.goto(invite);
-  for (const step of ['confirmed', 'shipped', 'delivered'])
-    await seller.locator(`[data-step=${step}]`).first().click();
+  await row(id).waitFor();
+  assert.match(await row(id).textContent(), /كورولا/); // the supplier sees which car it is for
+  // No confirmation without a number the customer can call.
+  const shopPhone = seller.locator('#shopPhone');
+  if (await shopPhone.count()) {
+    await row(id).locator('[data-fee] .input').fill('3');
+    await row(id).locator('[data-fee] .btn').click();
+    assert.equal(await seller.evaluate(() => document.activeElement.id), 'shopPhone');
+    await shopPhone.fill('01 234 567');
+    await seller.locator('[data-phone] .btn').click();
+    await shopPhone.waitFor({ state: 'detached' });
+  }
+  const fee = row(id).locator('[data-fee] .input');
+  await fee.fill('');
+  await row(id).locator('[data-fee] .btn').click();
+  await row(id).locator('[data-fee] .error:not([hidden])').waitFor();
+  await fee.fill('٣٫٥');
+  const due = cents(price) + 350;
+  assert.equal(cents(await row(id).locator('[data-sum]').textContent()), due);
+  await snap(seller, 'supplier-confirm');
+  await row(id).locator('[data-fee] .btn').click();
+  await row(id).locator('details').waitFor();
+  assert.equal(await row(id).locator('[data-step=shipped]').count(), 0, 'shipped before the customer agreed');
+
+  const url = buyer.url();
+  await buyer.reload();
+  await buyer.locator('[data-agree]').waitFor();
+  assert.equal(cents(await buyer.locator('.panel .sum .price').textContent()), due);
+  assert.equal(await buyer.locator('.reach a').first().getAttribute('href'), 'tel:+9611234567');
+  await snap(buyer, 'order-agree');
+  await buyer.locator('[data-agree]').click();
+  await buyer.locator('[data-agree]').waitFor({ state: 'detached' });
+  assert.equal(await buyer.locator('[data-cancel]').count(), 0);
+
+  await seller.reload();
+  await row(id).locator('[data-step=shipped]').click();
+  await row(id).locator('[data-step=delivered]').click();
+  // Taking the money is asked twice, with the amount.
+  assert.equal(cents(await seller.locator('dialog p, dialog h2').first().textContent()), due);
+  await seller.locator('dialog [value=no]').click();
+  await row(id).locator('[data-step=delivered]').click();
+  await seller.locator('dialog [value=yes]').click();
+  await row(id).waitFor({ state: 'detached' });
   await snap(seller, 'supplier');
+
   const thief = await open();
   await thief.goto(invite);
   await thief.locator('.notice.bad').waitFor();
-  const url = buyer.url();
   await buyer.reload();
   await buyer.locator('.trip [aria-current]').waitFor();
   assert.equal((await buyer.locator('h1').textContent()).trim(), 'وصلت');
   await thief.goto(url);
   await thief.locator('[role=alert]').waitFor();
+
+  // The supplier turns notifications on and gets the first one at once.
+  if (pushOrigin) {
+    await seller.goto(base + '/supplier/shop');
+    await seller.evaluate(() => navigator.serviceWorker.ready);
+    await seller.reload();
+    await seller.locator('[data-alerts-on]').click();
+    await seller.locator('[data-alerts-off]').waitFor();
+    await until('the first notice', () => received.find(n => n.tag === 'hello'));
+  }
+  // A part the catalogue does not have, sold with the supplier's own word on the car it fits.
+  const number = 'E2E-' + Date.now();
+  await seller.goto(base + '/supplier/parts');
+  await seller.locator('a[href="/supplier/parts/add"]').click();
+  await seller.locator('input[name=q]').fill(number);
+  await seller.locator('input[name=q]').press('Enter');
+  await seller.locator('a[href*="new=1"]').click();
+  await seller.locator('#kind').selectOption('brake_pads');
+  assert.equal(await seller.locator('#number').inputValue(), number);
+  await seller.locator('form .btn.wide').click();
+  assert.equal(await seller.locator('.fixlist button').count(), 4);
+  await seller.locator('#maker').fill('شركة تجربة');
+  await seller.locator('#description').fill('أمامي يمين');
+  await seller.locator('#price').fill('12,5');
+  await seller.locator('#stock').fill('٢');
+  assert.equal(await seller.locator('.fixlist').count(), 0);
+  await seller.locator('#pickMake').selectOption('Toyota');
+  await seller.locator('#pickModel').selectOption('Corolla');
+  await seller.locator('[data-car]', { hasText: '2016' }).first().click();
+  assert.equal(await seller.locator('.said li').count(), 1);
+  await seller.locator('.lang').click();
+  await seller.locator('html[lang=en]').waitFor();
+  assert.equal(await seller.locator('.said li').count(), 1, 'the chosen car was lost with the language');
+  assert.equal(await seller.locator('#price').inputValue(), '12,5');
+  await seller.locator('.lang').click();
+  await seller.locator('html[lang=ar]').waitFor();
+  await snap(seller, 'supplier-add');
+  await seller.locator('form .btn.wide').click();
+  const mineRow = seller.locator('.offers-mine a', { hasText: number });
+  await mineRow.waitFor();
+  await snap(seller, 'supplier-parts');
+
+  const find = async () => {
+    await buyer.goto(`${base}/parts?q=${number}`);
+    await buyer.locator('main h1').waitFor();
+  };
+  await find();
+  await buyer.locator('.partcard .fit.claimed').waitFor();
+  assert.equal(await buyer.locator('.partcard .price').textContent(), '$12.50');
+  await buyer.locator('.partcard').click();
+  await buyer.locator('.fitband.claimed').waitFor();
+  await buyer.locator('form .btn.wide').click();
+  await buyer.locator('#fullName').fill('كريم حداد');
+  await buyer.locator('#phone').fill(phone);
+  await buyer.locator('#governorate').selectOption('bekaa');
+  await buyer.locator('#address').fill('زحلة، حوش الأمرا');
+  // The supplier's page is open meanwhile: the order appears by itself and a half-typed fee survives.
+  await seller.goto(base + '/supplier');
+  await seller.locator('.desktabs').waitFor();
+  await buyer.locator('form .btn.wide').click();
+  await buyer.locator('.trip').waitFor();
+  const second = buyer.url().split('/').at(-1);
+  await seller.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await row(second).waitFor();
+  assert.match(await seller.title(), /^\(\d+\) /);
+  assert.ok(Number(await seller.locator('.tabs .count').textContent()) > 0);
+  if (pushOrigin) {
+    const notice = await until('the new order notice', () => received.find(n => n.tag === second));
+    assert.match(notice.body, /\$12\.50/);
+    assert.doesNotMatch(JSON.stringify(notice), /كريم|حوش/);
+    // From the push service to the screen: the service worker shows it.
+    const cdp = await seller.context().newCDPSession(seller);
+    const registration = new Promise(r =>
+      cdp.on('ServiceWorker.workerRegistrationUpdated', e => e.registrations[0] && r(e.registrations[0])),
+    );
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.deliverPushMessage', {
+      origin: base,
+      registrationId: (await registration).registrationId,
+      data: JSON.stringify(notice),
+    });
+    const shown = await until('the notification', () =>
+      seller.evaluate(async () => {
+        const [n] = await (await navigator.serviceWorker.ready).getNotifications();
+        return n && { title: n.title, body: n.body, url: n.data.url };
+      }),
+    );
+    assert.deepEqual(shown, { title: notice.title, body: notice.body, url: '/supplier' });
+  }
+  await row(second).locator('[data-fee] .input').fill('7');
+  await buyer.locator('[data-cancel]').click();
+  await buyer.locator('dialog [value=yes]').click();
+  await buyer.locator('[data-cancel]').waitFor({ state: 'detached' });
+  await seller.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await row(second).waitFor({ state: 'detached' });
+
+  // Price and stock change, sales pause, and the customer sees each at once.
+  await seller.goto(base + '/supplier/parts');
+  await mineRow.click();
+  await seller.locator('#price').fill('9');
+  await seller.locator('form .btn.wide').click();
+  await mineRow.waitFor();
+  await find();
+  assert.equal(await buyer.locator('.partcard .price').textContent(), '$9');
+  await mineRow.click();
+  await seller.locator('[data-status=paused]').click();
+  await seller.locator('[data-status=active]').waitFor();
+  await find();
+  assert.equal(await buyer.locator('.partcard .price').count(), 0, 'a paused part still has a price');
+  await seller.locator('[data-status=withdrawn]').click();
+  await seller.locator('dialog [value=yes]').click();
+  await seller.locator('.desktabs').waitFor();
+  assert.equal(await mineRow.count(), 0);
+
+  // A second device joins with a code, once.
+  await seller.goto(base + '/supplier/shop');
+  await seller.locator('[data-devices] .btn').click();
+  const code = await seller.locator('p.code').textContent();
+  await thief.goto(base + '/supplier');
+  await thief.locator('#code').fill(code.toLowerCase());
+  await thief.locator('form .btn').click();
+  await thief.locator('.desktabs').waitFor();
+  const late = await open();
+  await late.goto(base + '/supplier');
+  await late.locator('#code').fill(code);
+  await late.locator('form .btn').click();
+  await late.locator('#code-e:not([hidden])').waitFor();
+  await snap(late, 'supplier-code');
+
   await buyer.goto(base + '/garage');
   await buyer.locator('.actions a').click();
   await buyer.locator('#what').fill('كوليهات بريك');
@@ -154,8 +379,18 @@ try {
         await snap(buyer, `${path.replace('/', '-') || 'home'}-${lang}-${width}`);
       }
     }
+  for (const width of [320, 1280])
+    for (const path of ['supplier', 'supplier/parts', 'supplier/parts/add', 'supplier/shop']) {
+      await seller.setViewportSize({ width, height: 800 });
+      await seller.goto(`${base}/${path}`);
+      await seller.locator('main h1').first().waitFor();
+      await snap(seller, `${path.replaceAll('/', '-')}-${width}`);
+    }
   assert.deepEqual(errors, []);
-  console.log('End-to-end journey passed');
+  console.log(
+    `End-to-end journey passed${pushOrigin ? '' : ', without notifications: the server has no keys'}`,
+  );
 } finally {
   await browser.close();
+  pushService.close();
 }

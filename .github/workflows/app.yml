@@ -37,7 +37,12 @@ jobs:
       - run: npm run migrate && npm run migrate && npm run seed:demo
       - run: npx playwright install --with-deps chromium
       - name: Order a part end to end
+        env:
+          PUSH_TEST_ORIGIN: http://127.0.0.1:4010
         run: |
+          # Fresh keys for each run; a real site keeps its own out of the repository.
+          npm run -s push:keys | sed 's/^/export /' > "$RUNNER_TEMP/push-keys"
+          . "$RUNNER_TEMP/push-keys"
           npm start &
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/health/ready
           SCREENSHOT_DIR=screens npm run test:e2e

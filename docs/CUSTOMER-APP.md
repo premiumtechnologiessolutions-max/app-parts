@@ -4,10 +4,13 @@
 ## Decisions
 | Decision | Why | Revisit when |
 |---|---|---|
-| Browser modules, no framework | Ten screens and a slow-network audience; nothing to build or patch | Several people work on the UI at once, or a native app starts |
+| Browser modules, no framework | Fourteen screens and a slow-network audience; nothing to build or patch | Several people work on the UI at once, or a native app starts |
 | Device session instead of sign-up | First order without a password. An `HttpOnly` cookie holds a random token; the database holds its SHA-256 | Customers need their garage on a second device: add phone verification and attach it to the same account |
 | Unfinished forms are kept in the tab (`js/memory.js`) | Back, a reload or a change of language must never cost the driver what they typed | Drafts need to follow a customer across devices |
 | The delivery form's rules live in `packages/domain` and are copied to `js/domain` by `npm run share` | Instant answers on a slow network, with the server applying the very same rules | A build step exists and can bundle shared code |
+| Web Push for new orders, through `web-push` | Free, works with the app closed on Android and computers, no store listing. The library does the encryption and signing | Suppliers miss orders on iPhones that never add the app to the home screen: add WhatsApp or SMS |
+| The open page also asks the server every 15 seconds | Notifications can be refused, blocked or late. A shop with the page open must still hear of the order | Hundreds of shops are open at once: use a stream |
+| The customer agrees to the total before the part is sent | The delivery fee is known only after the supplier reads the address. Nobody should meet a new price at the door | Fees become fixed by area and are known at checkout |
 | Cash on delivery first | Works without a payment provider | A provider is signed; the capture and ledger code is already there |
 | One supplier offer per order | Stock settlement supports single-line orders | Baskets are needed: extend `settle_cod_reservation` first |
 
@@ -20,7 +23,13 @@ The browser keeps that `requestId` for the same offer and quantity until it gets
 
 Every wrong field comes back in one 422 answer under `error.fields`.
 
-placed → confirmed → shipped → delivered. The customer can cancel until the supplier confirms. The supplier can decline until delivery. Declining or cancelling releases stock; delivery consumes it. Every step checks the order version and writes `cod_order_events` and `outbox`.
+placed → confirmed (the supplier sets the delivery fee) → agreed (the customer accepts the total) → shipped → delivered and paid.
+
+- Free delivery leaves nothing to accept, so the order is agreed as soon as it is confirmed.
+- The supplier can change the fee until the customer agrees. Agreeing names the version that was on screen, so nobody agrees to a total they did not see.
+- The customer can cancel until they agree. The supplier can decline until delivery. Both release the stock; delivery consumes it.
+- The supplier's phone reaches the customer only after confirmation, and a shop without a phone cannot confirm.
+- Every step checks the order version and writes `cod_order_events` and `outbox`.
 
 A buyer or a phone number can hold at most five unconfirmed orders.
 
@@ -31,13 +40,34 @@ Signed-in requests are counted per account, because Lebanese mobile networks put
 A part card shows the lowest price for each condition, new first, and the part page opens on the same numbers. Totals always say that delivery is extra until a supplier has set the fee.
 
 ## Suppliers
-`npm run invite -- "Supplier name" https://your-site` prints a single-use link valid for seven days. The token travels in the URL fragment, so it stays out of server logs. Access lasts as long as that browser keeps its session; send a new link for a new device.
+`npm run invite -- "Supplier name" https://your-site` prints a single-use link valid for seven days. The token travels in the URL fragment, so it stays out of server logs. Access lasts as long as that browser keeps its session. A supplier adds another phone or computer from `/supplier/shop` with an eight-character code that works once, within 15 minutes.
+
+| Address | What it is for |
+|---|---|
+| `/supplier` | Orders by what they wait for, one next step on each |
+| `/supplier/parts` | Parts on sale: add, change price, stock and cars, pause, remove |
+| `/supplier/shop` | Notifications, sound, shop phone, another device |
+
+- Adding a part starts with a search, so two shops selling one filter meet on one page. A part the catalogue lacks can be added; it stays "not confirmed" for every car the supplier did not name.
+- What a supplier says about fit is stored in `supplier_fitment`, apart from reviewed `fitment_evidence`. It shows as "fits, says the supplier" on that supplier's offer only. Reviewed evidence always wins: a car it rules out never sees the claim.
+- An edit carries the version and stock it was based on. If an order came in meanwhile, the save is refused and the page shows the new numbers. Stock cannot go below what orders hold.
+
+## Notifications
+1. `npm run push:keys` prints `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`. Set them on the server, with the site's own address as the subject. Without them the feature is off and the screen says so.
+2. The site must be on HTTPS. On an iPhone the app must first be added to the home screen; the shop page explains how. That app may not share Safari's session, so it may need a device code.
+
+`outbox` rows become `push_deliveries`, one for each device, exactly once. The worker in the API process sends them every 3 seconds and retries after 30 seconds, 2, 8 and 32 minutes, then hourly for a day. A notice about something already dealt with is dropped, and so is a device the push service no longer knows. Several processes can run at once.
+
+A lock screen is public, so a notice carries the part, quantity and total and never the customer's name, phone or address. The server posts only to the push services browsers use. Keep the keys: new ones cut off every device until it opens the app again.
 
 ## Before real customers
 - Real catalogue, reviewed fitment evidence and real suppliers. All seeded data is invented.
 - HTTPS, `NODE_ENV=production`, `TRUST_PROXY=1` behind exactly one proxy, and database backups.
 - A database role limited to what the app needs. The app currently connects as the schema owner.
-- Something that reads `outbox` and tells suppliers about new orders. Today they must have the page open.
+- Notification keys on the server, and a trial on real Android and iPhone devices. So far delivery is proven only against a test push service and Chromium.
+- Someone who reviews the parts and fit claims suppliers add. There is no screen for it yet.
+- A supplier who loses a phone has to ask you: revoke its row in `customer_sessions`. There is no button for it yet.
+- A new part needs a part number and one of the kinds in `taxonomy.mjs`. Used parts often have no readable number.
 - Phone numbers are checked for shape, not ownership.
 - Orders a supplier never answers hold stock until someone declines or cancels.
 - A privacy notice and a retention period for addresses and roadside locations.

@@ -12,7 +12,7 @@ import { checkout } from './views/checkout.js';
 import { orders, orderPage } from './views/orders.js';
 import { garage, addCar, carHistory } from './views/garage.js';
 import { roadside } from './views/roadside.js';
-import { supplier } from './views/supplier.js';
+import { pushSync } from './push.js';
 
 const routes = [
   ['/', home, 'home', 'home'],
@@ -25,8 +25,27 @@ const routes = [
   ['/garage/add', addCar, 'garage', 'form'],
   ['/garage/:id', carHistory, 'garage', 'form'],
   ['/roadside', roadside, '', 'form'],
-  ['/supplier', supplier, '', 'list'],
-  // Loaded only when asked for: customers never download it.
+  // Loaded only when asked for: customers never download these.
+  ['/supplier', async ctx => (await import('./views/supplier.js')).supplier(ctx), 'shop', 'list'],
+  ['/supplier/shop', async ctx => (await import('./views/supplier.js')).supplierShop(ctx), 'shop', 'form'],
+  [
+    '/supplier/parts',
+    async ctx => (await import('./views/supplier-parts.js')).supplierParts(ctx),
+    'shop',
+    'list',
+  ],
+  [
+    '/supplier/parts/add',
+    async ctx => (await import('./views/supplier-parts.js')).addPart(ctx),
+    'shop',
+    'form',
+  ],
+  [
+    '/supplier/parts/:id',
+    async ctx => (await import('./views/supplier-parts.js')).editPart(ctx),
+    'shop',
+    'form',
+  ],
   ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'list'],
 ].map(([p, view, tab, shape]) => ({
   view,
@@ -40,6 +59,9 @@ const tabs = [
   ['orders', '/orders'],
   ['garage', '/garage'],
 ];
+/** A device that belongs to a shop always has the way back to it, with the number of orders waiting. */
+const myTabs = () => (store.suppliers.length ? [...tabs, ['shop', '/supplier']] : tabs);
+const count = k => (k === 'shop' && store.waiting ? html`<b class="count">${store.waiting}</b>` : '');
 let turn = 0,
   leave,
   here, // the history step on screen
@@ -50,13 +72,16 @@ function chrome(tab) {
   Object.assign(document.documentElement, { lang: store.lang, dir: en ? 'ltr' : 'rtl' });
   $('.skip').textContent = t.skip;
   const links = withIcon =>
-    tabs.map(
+    myTabs().map(
       ([k, href]) =>
-        html`<a href="${href}" ${k === tab ? html`aria-current="page"` : ''}>${withIcon ? icon(k) : ''}${t[k]}</a>`,
+        html`<a href="${href}" ${k === tab ? html`aria-current="page"` : ''}>${withIcon ? icon(k) : ''}${t[k]}${count(k)}</a>`,
     );
   $('.top').innerHTML =
     html`<a class="home-link" href="/">${logo}</a><nav>${links(false)}</nav><button class="lang" type="button" lang="${en ? 'ar' : 'en'}">${t.language}</button><a class="stuck" href="/roadside">${icon('triangle')}${t.roadside}</a>`.s;
   $('.tabs').innerHTML = links(true).join('');
+  $('.tabs').classList.toggle('five', store.suppliers.length > 0);
+  // Added to a home screen from here, the app opens on the shop instead of the garage.
+  $('link[rel=manifest]').href = tab === 'shop' ? '/shop.webmanifest' : '/app.webmanifest';
   const demo = $('.demo');
   demo.hidden = !store.demo;
   demo.textContent = t.demo;
@@ -100,6 +125,7 @@ async function render({ keepScroll = false, restore = false } = {}) {
           query: new URLSearchParams(location.search),
           go,
           reload: () => render({ keepScroll: true }),
+          refresh,
         })
       : {
           title: t.notFound,
@@ -118,7 +144,8 @@ async function render({ keepScroll = false, restore = false } = {}) {
   if (mine !== turn) return; // a newer navigation won
   main.classList.toggle('enter', started && !keepScroll);
   main.innerHTML = page.body.s;
-  document.title = page.title === 'App Parts' ? page.title : page.title + ' | App Parts';
+  title = page.title === 'App Parts' ? page.title : page.title + ' | App Parts';
+  nameTab();
   leave = page.mount?.(main) ?? null;
   const y = restore ? restorePage(here, main) : 0;
   settled = true;
@@ -128,14 +155,30 @@ async function render({ keepScroll = false, restore = false } = {}) {
   }
   started = true;
 }
+/** Brings the page up to date without losing what is half typed on it. */
+async function refresh() {
+  if (!settled) return;
+  const at = document.activeElement?.id;
+  keepHere();
+  await render({ keepScroll: true, restore: true });
+  if (at) document.getElementById(at)?.focus({ preventScroll: true });
+}
+let title = 'App Parts';
+const nameTab = () => {
+  document.title = (store.waiting ? `(${store.waiting}) ` : '') + title;
+};
 let started = false,
   boot;
 const booted = () =>
   (boot ??= api
     .config()
     .then(c => {
-      store.demo = c.demo;
+      Object.assign(store, { demo: c.demo, pushKey: c.pushKey });
       return refreshMe();
+    })
+    .then(() => {
+      pushSync().catch(() => {}); // a lost subscription is repaired quietly, or asked for again in the shop
+      if (store.suppliers.length) import('./supplier-watch.js').then(w => w.startWatch());
     })
     .catch(e => {
       boot = null;
@@ -191,6 +234,16 @@ addEventListener('popstate', () => {
   render({ restore: true });
 });
 addEventListener('pagehide', keepHere);
+addEventListener('shop', () => {
+  chrome(routes.find(r => r.re.test(location.pathname))?.tab);
+  nameTab();
+});
+// A tapped notification: sw.js asks the page that is already open to go there.
+navigator.serviceWorker?.addEventListener('message', e => {
+  const to = e.data?.go;
+  if (typeof to !== 'string' || !/^\/(?!\/)/.test(to)) return;
+  to === location.pathname ? refresh() : go(to);
+});
 history.scrollRestoration = 'manual';
 arrive();
 render({ restore: true });

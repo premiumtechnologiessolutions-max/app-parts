@@ -28,3 +28,7 @@ export function resolveFitment(partId, variantId, evidence) {
     evidence: relevant.map(e => ({ source: e.source, revision: e.revision, status: e.status })),
   };
 }
+/** Reviewed evidence decides. A supplier's word only fills a silence, and never settles a contradiction. */
+export function fitWithClaim(resolved, claimed) {
+  return resolved.status === 'unknown' && !resolved.requiresReview && claimed ? 'claimed' : resolved.status;
+}

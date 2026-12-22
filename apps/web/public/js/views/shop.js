@@ -24,7 +24,7 @@ export async function partsList({ query, go }) {
     zone = zones.includes(query.get('zone')) ? query.get('zone') : '',
     q = query.get('q') ?? '',
     condition = conditions.includes(query.get('condition')) ? query.get('condition') : '',
-    fit = car && query.get('fit') === 'verified' ? 'verified' : '';
+    fit = car && query.get('fit') === 'mine' ? 'mine' : '';
   const { items } = await api.parts({ zone, q, condition, fit, variant: car?.variantId });
   const title = zone ? t.zone[zone] : t.parts;
   // One place builds every link here, so changing one choice never drops the others.
@@ -74,12 +74,12 @@ export async function partPage({ params, query, go }) {
       cheapest(query.get('condition')) ??
       cheapest(kinds[0]);
   const offer = o =>
-    html`<li data-condition="${o.condition}" ${o.condition === first.condition ? '' : html`hidden`}><label class="offer"><input type="radio" name="offer" value="${o.id}" ${o === first ? html`checked` : ''}><span><strong>${o.supplier}</strong><br><span class="small muted">${t.left(o.available)}</span></span><span class="price">${money(o.unitMinor)}</span></label></li>`;
+    html`<li data-condition="${o.condition}" ${o.condition === first.condition ? '' : html`hidden`}><label class="offer"><input type="radio" name="offer" value="${o.id}" ${o === first ? html`checked` : ''}><span><strong>${o.supplier}</strong><br><span class="small muted">${t.left(o.available)}</span>${o.fit === 'claimed' ? html`<br><span class="small">${t.offerFits}</span>` : ''}</span><span class="price">${money(o.unitMinor)}</span></label></li>`;
   return {
     title: pick(p.name),
     body: html`<div class="wrap split">
-  <div class="stack product">${stage(p.kind)}${fitBand(car, p.fit)}<div><h1>${pick(p.name)}</h1></div>
-   ${fitAdvice(car, p.fit)}
+  <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit)}<div><h1>${pick(p.name)}</h1></div>
+   <div data-advice>${fitAdvice(car, first?.fit ?? p.fit)}</div>
    <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd><span class="ltr">${p.partNumber}</span></dd></dl></div>
   ${
     p.offers.length
@@ -104,7 +104,8 @@ export async function partPage({ params, query, go }) {
     mount(root) {
       const form = $('form', root);
       if (!form) return;
-      let n = Math.trunc(Number(query.get('n'))) || 1;
+      let n = Math.trunc(Number(query.get('n'))) || 1,
+        said = first.fit;
       const chosen = () => p.offers.find(x => x.id === form.offer.value) ?? first;
       const paint = () => {
         const o = chosen(),
@@ -114,6 +115,12 @@ export async function partPage({ params, query, go }) {
         $('[data-q="-1"]', form).disabled = n <= 1;
         $('[data-q="1"]', form).disabled = n >= max;
         $('[data-total]', form).textContent = money(BigInt(o.unitMinor) * BigInt(n));
+        // Whether it fits may be this supplier's word and not the next one's.
+        if (o.fit !== said) {
+          said = o.fit;
+          $('.fitband', root).outerHTML = fitBand(car, said).s;
+          $('[data-advice]', root).innerHTML = String(fitAdvice(car, said));
+        }
         return o;
       };
       // The choice lives in the address, so back and a change of language come back to it.

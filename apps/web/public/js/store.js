@@ -17,6 +17,14 @@ export const store = {
   garage: [],
   suppliers: [],
   demo: false,
+  pushKey: null, // set when the site can send notifications
+  waiting: 0, // orders this device's shop has not answered
+  get sound() {
+    return read('sound', 'on') === 'on';
+  },
+  set sound(on) {
+    write('sound', on ? 'on' : 'off');
+  },
   get lang() {
     return read('lang', 'ar') === 'en' ? 'en' : 'ar';
   },

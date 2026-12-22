@@ -81,6 +81,8 @@ try {
     await put('INSERT INTO manufacturers(id,name) VALUES($1,$2)', [id('maker:' + m), m]);
   for (const s of suppliers)
     await put("INSERT INTO organizations(id,name,status) VALUES($1,$2,'active')", [id('org:' + s), s]);
+  const clerk = id('account:clerk');
+  await put('INSERT INTO accounts(id) VALUES($1)', [clerk]);
   for (const kind of Object.keys(kinds))
     for (let line = 0; line < 6; line++) {
       const key = `${kind}:${line}`,
@@ -125,6 +127,13 @@ try {
           "INSERT INTO supplier_offers(id,organization_id,part_id,condition,currency,unit_minor,status) VALUES($1,$2,$3,$4,'USD',$5,'active')",
           [offer, id('org:' + suppliers[s]), part, condition, cents],
         );
+        // Some suppliers say what their part fits. That never becomes reviewed evidence.
+        for (const car of variants)
+          if (roll(car.v + offer, 4) === 0)
+            await put(
+              'INSERT INTO supplier_fitment(organization_id,part_id,variant_id,actor_id) VALUES($1,$2,$3,$4)',
+              [id('org:' + suppliers[s]), part, car.v, clerk],
+            );
       }
     }
   await db.query('COMMIT');

@@ -23,9 +23,9 @@ export const field = (name, label, control, hint) =>
   </div>`;
 
 /** Lists every field that still needs attention, each one a button that goes to it. */
-export const fixList = names =>
+export const fixList = (names, title = t.fixCount) =>
   html`<div class="fixlist" role="alert">
-    <strong>${t.fixCount(names.length)}</strong><br />${names.map(
+    <strong>${title(names.length)}</strong><br />${names.map(
       ([id, label]) => html`<button type="button" data-focus="${id}">${label}</button>`,
     )}
   </div>`;
@@ -33,10 +33,13 @@ export const fixList = names =>
 export const fitTag = fit =>
   fit
     ? html`<span class="fit ${fit}"
-        >${icon(fit === 'verified' ? 'check' : 'triangle')}${fitWord(fit)}</span
+        >${icon(fitIcon[fit])}${fitWord(fit)}</span
       >`
     : '';
-const fitWord = fit => ({ verified: t.fits, unknown: t.unknown, incompatible: t.never })[fit];
+const fitWord = fit =>
+  ({ verified: t.fits, claimed: t.claimed, unknown: t.unknown, incompatible: t.never })[fit];
+// The tick, like the green, is kept for reviewed evidence. A supplier's word gets a speech bubble.
+const fitIcon = { verified: 'check', claimed: 'chat', unknown: 'triangle', incompatible: 'triangle' };
 
 /** Whether this part fits this car. Green is reserved for reviewed evidence. */
 export function fitBand(car, fit) {
@@ -48,13 +51,16 @@ export function fitBand(car, fit) {
   return html`<div class="fitband ${fit}">
     ${carPhoto(car, { eager: true })}<span
       ><b>${fitWord(fit)}</b><small>${carName(car)} <span class="ltr">${car.year}</span></small></span
-    ><i>${icon(fit === 'verified' ? 'check' : 'triangle')}</i>
+    ><i>${icon(fitIcon[fit])}</i>
   </div>`;
 }
 export const fitAdvice = (car, fit) =>
   !car || fit === 'verified'
     ? ''
-    : notice(fit === 'incompatible' ? 'bad' : '', fit === 'incompatible' ? t.neverAsk : t.unknownAsk);
+    : notice(
+        fit === 'incompatible' ? 'bad' : '',
+        { claimed: t.claimedAsk, incompatible: t.neverAsk }[fit] ?? t.unknownAsk,
+      );
 
 export const stage = kind =>
   html`<div class="stage">
@@ -99,7 +105,7 @@ const chip = (href, on, body) =>
 /** Tapping a filter that is on turns it off. `here` builds the link for a changed choice. */
 export const filters = ({ car, fit, condition, here }) =>
   html`<nav class="chips filters" aria-label="${t.filter}">
-    ${car ? chip(here({ fit: fit ? '' : 'verified' }), fit, t.fitsMine) : ''}${conditions
+    ${car ? chip(here({ fit: fit ? '' : 'mine' }), fit, t.fitsMine) : ''}${conditions
       .filter(c => c !== 'remanufactured' || condition === c)
       .map(c => chip(here({ condition: condition === c ? '' : c }), condition === c, t.condition[c]))}
   </nav>`;
@@ -126,8 +132,8 @@ export const orderBrief = (part, offer, quantity) =>
     <span class="price">${money(BigInt(offer.unitMinor) * BigInt(quantity))}</span>
   </div>`;
 
-/** The delivery fee is the supplier's to set, so it is named as missing rather than left out of the total. */
-export const priceLines = totalMinor =>
+/** Until the supplier sets the delivery fee it is named as missing, never left out of the total. */
+export const priceLines = (totalMinor, deliveryMinor = null, due = t.pay) =>
   html`<dl class="lines">
     <div>
       <dt>${t.partPrice}</dt>
@@ -135,11 +141,20 @@ export const priceLines = totalMinor =>
     </div>
     <div>
       <dt>${t.delivery}</dt>
-      <dd class="muted">${t.deliveryBySupplier}</dd>
+      ${
+        deliveryMinor === null
+          ? html`<dd class="muted">${t.deliveryBySupplier}</dd>`
+          : html`<dd>
+              ${deliveryMinor === '0' ? t.freeDelivery : html`<span class="price">${money(deliveryMinor)}</span>`}
+            </dd>`
+      }
     </div>
     <div class="sum">
-      <dt>${t.pay}</dt>
-      <dd><span class="price">${money(totalMinor)}</span> ${t.plusDelivery}</dd>
+      <dt>${due}</dt>
+      <dd>
+        <span class="price">${money(BigInt(totalMinor) + BigInt(deliveryMinor ?? 0))}</span>
+        ${deliveryMinor === null ? t.plusDelivery : ''}
+      </dd>
     </div>
   </dl>`;
 
@@ -181,10 +196,15 @@ export const empty = (title, body, action, art) =>
     ${action ?? ''}
   </div>`;
 
-export const currentStep = o => o.events.at(-1).step;
+/** Free delivery leaves nothing to agree to, so a confirmed order may already be settled. */
+export const currentStep = o => {
+  const { step } = o.events.at(-1);
+  return step === 'confirmed' && o.agreed ? 'agreed' : step;
+};
 export const steps = ['placed', 'confirmed', 'shipped', 'delivered'];
 export function trip(order) {
-  const at = Math.max(0, steps.indexOf(currentStep(order)));
+  const step = currentStep(order),
+    at = Math.max(0, steps.indexOf(step === 'agreed' ? 'confirmed' : step));
   return html`<ol class="trip">
     ${steps.map(
       (s, i) =>
@@ -197,6 +217,19 @@ export function trip(order) {
     )}
   </ol>`;
 }
+
+/** Ways to reach someone. Only mobile numbers can be on WhatsApp. */
+export const reach = phone =>
+  html`<div class="reach">
+    <a class="btn plain sm" href="tel:${phone}">${icon('phone')}<span class="ltr">${phone}</span></a
+    >${
+      /^\+961(3|7|81)/.test(phone)
+        ? html`<a class="btn plain sm" href="https://wa.me/${phone.slice(1)}" target="_blank" rel="noopener"
+            >${icon('chat')}${t.whatsapp}</a
+          >`
+        : ''
+    }
+  </div>`;
 
 const bone = kind => html`<span class="bone ${kind}"></span>`;
 const shapes = {

@@ -1,13 +1,13 @@
 import { ServiceError } from './vehicle-service.mjs';
-import { resolveFitment } from '../../../packages/domain/src/fitment.mjs';
+import { resolveFitment, fitWithClaim } from '../../../packages/domain/src/fitment.mjs';
+import { conditions } from '../../../packages/domain/src/offer.mjs';
 import { kinds, zones, kindsInZone, matchKinds } from '../../../packages/domain/src/taxonomy.mjs';
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = v => typeof v === 'string' && uuid.test(v);
 const CURRENCY = 'USD';
 const PAGE = 60;
-export const conditions = ['new', 'remanufactured', 'used'];
-const fitRank = { verified: 0, unknown: 1, incompatible: 2 };
+const fitRank = { verified: 0, claimed: 1, unknown: 2, incompatible: 3 };
 
 function filters(query, allowed) {
   const out = {};
@@ -28,14 +28,31 @@ const present = row => ({
   manufacturer: row.manufacturer,
 });
 
+// Offers a driver can order right now.
+const live = `supplier_offers o JOIN inventory i ON i.offer_id=o.id AND i.on_hand>i.reserved JOIN organizations s ON s.id=o.organization_id AND s.status='active' AND o.status='active'`;
+const evidence = status =>
+  `EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.active AND x.reviewed AND x.status='${status}')`;
+const claim = `EXISTS(SELECT 1 FROM ${live} JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id WHERE o.part_id=p.id AND o.currency=$3 AND f.variant_id=$4)`;
+
 export function createShop(client) {
+  /** Answers `fit(partId, offerId)`: without an offer, the best that any supplier selling it now says. */
   async function fitment(ids, variant) {
     if (!variant || !ids.length) return () => null;
-    const e = await client.query(
-      'SELECT part_id AS "partId",variant_id AS "variantId",source,revision,status,active,reviewed FROM fitment_evidence WHERE part_id=ANY($1::uuid[]) AND variant_id=$2 AND active AND reviewed',
-      [ids, variant],
-    );
-    return id => resolveFitment(id, variant, e.rows).status;
+    const [e, said] = await Promise.all([
+      client.query(
+        'SELECT part_id AS "partId",variant_id AS "variantId",source,revision,status,active,reviewed FROM fitment_evidence WHERE part_id=ANY($1::uuid[]) AND variant_id=$2 AND active AND reviewed',
+        [ids, variant],
+      ),
+      client.query(
+        `SELECT o.part_id AS "partId",o.id AS "offerId" FROM ${live} JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id AND f.variant_id=$2 WHERE o.part_id=ANY($1::uuid[]) AND o.currency=$3`,
+        [ids, variant, CURRENCY],
+      ),
+    ]);
+    return (id, offer) =>
+      fitWithClaim(
+        resolveFitment(id, variant, e.rows),
+        said.rows.some(s => s.partId === id && (!offer || s.offerId === offer)),
+      );
   }
   return {
     // make > model > year > engine, already grouped the way a driver answers the question.
@@ -58,7 +75,7 @@ export function createShop(client) {
       const f = filters(query, ['zone', 'q', 'variant', 'condition', 'fit']);
       if (f.zone && !zones.includes(f.zone)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.condition && !conditions.includes(f.condition)) throw new ServiceError('INVALID_FILTER', 400);
-      if (f.fit && (f.fit !== 'verified' || !f.variant)) throw new ServiceError('INVALID_FILTER', 400);
+      if (f.fit && (f.fit !== 'mine' || !f.variant)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.q && f.q.length > 80) throw new ServiceError('INVALID_FILTER', 400);
       let wanted = f.zone ? kindsInZone(f.zone) : Object.keys(kinds);
       const matched = f.q ? matchKinds(f.q) : null;
@@ -70,13 +87,13 @@ export function createShop(client) {
      count(o.id)::int AS offers,min(o.unit_minor)::text AS "fromMinor",
      jsonb_strip_nulls(jsonb_build_object(${conditions.map(c => `'${c}',(min(o.unit_minor) FILTER (WHERE o.condition='${c}'))::text`).join()})) AS prices
     FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
-    LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition FROM supplier_offers o JOIN inventory i ON i.offer_id=o.id JOIN organizations s ON s.id=o.organization_id
-      WHERE o.status='active' AND s.status='active' AND i.on_hand>i.reserved AND o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
+    LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition FROM ${live}
+      WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
     WHERE p.kind=ANY($1::text[]) AND ($2::text IS NULL OR strpos(lower(p.part_number),lower($2))>0 OR strpos(lower(m.name),lower($2))>0 OR strpos(lower(p.description),lower($2))>0)
-     AND ($4::uuid IS NULL OR NOT EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.active AND x.reviewed AND x.status='incompatible'))
-     AND (NOT $6::boolean OR EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.active AND x.reviewed AND x.status='verified'))
+     AND ($4::uuid IS NULL OR NOT ${evidence('incompatible')})
+     AND (NOT $6::boolean OR ${evidence('verified')} OR ${claim})
     GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
-    ORDER BY ($4::uuid IS NOT NULL AND EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.active AND x.reviewed AND x.status='verified')) DESC,count(o.id)>0 DESC,min(o.unit_minor),p.id
+    ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 WHEN ${evidence('verified')} THEN 0 WHEN ${claim} THEN 1 ELSE 2 END,count(o.id)>0 DESC,min(o.unit_minor),p.id
     LIMIT ${PAGE + 1}`,
         [wanted, text, CURRENCY, f.variant ?? null, f.condition ?? null, !!f.fit],
       );
@@ -95,7 +112,7 @@ export function createShop(client) {
       }));
       return {
         items: items
-          .filter(x => !f.fit || x.fit === f.fit) // conflicting evidence resolves to unknown
+          .filter(x => !f.fit || ['verified', 'claimed'].includes(x.fit)) // conflicting evidence resolves to unknown
           .sort((a, b) => (fitRank[a.fit] ?? 0) - (fitRank[b.fit] ?? 0)),
         truncated: r.rows.length > PAGE,
       };
@@ -110,10 +127,12 @@ export function createShop(client) {
       if (!p.rows[0] || !kinds[p.rows[0].kind]) throw new ServiceError('NOT_FOUND', 404);
       const fit = await fitment([id], f.variant);
       const o = await client.query(
-        "SELECT o.id,o.version,o.condition,o.currency,o.unit_minor::text AS \"unitMinor\",s.name AS supplier,LEAST(i.on_hand-i.reserved,100)::int AS available FROM supplier_offers o JOIN inventory i ON i.offer_id=o.id JOIN organizations s ON s.id=o.organization_id WHERE o.part_id=$1 AND o.currency=$2 AND o.status='active' AND s.status='active' AND i.on_hand>i.reserved ORDER BY o.unit_minor,o.id LIMIT 50",
+        'SELECT o.id,o.version,o.condition,o.currency,o.unit_minor::text AS "unitMinor",s.name AS supplier,LEAST(i.on_hand-i.reserved,100)::int AS available FROM ' +
+          live +
+          ' WHERE o.part_id=$1 AND o.currency=$2 ORDER BY o.unit_minor,o.id LIMIT 50',
         [id, CURRENCY],
       );
-      return { ...present(p.rows[0]), fit: fit(id), offers: o.rows };
+      return { ...present(p.rows[0]), fit: fit(id), offers: o.rows.map(x => ({ ...x, fit: fit(id, x.id) })) };
     },
   };
 }

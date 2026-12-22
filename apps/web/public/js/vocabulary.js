@@ -1,5 +1,5 @@
 // Fixed lists the screens share, in the order they are shown.
-export const conditions = ['new', 'remanufactured', 'used'];
+export { conditions } from './domain/offer.mjs';
 /** The part photograph that stands for each section. */
 export const faces = {
   brakes: 'brake_disc',

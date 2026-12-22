@@ -20,8 +20,9 @@ export DATABASE_URL=postgres://user:password@127.0.0.1/app_parts
 npm run migrate && npm run seed:demo && npm run dev
 npm run test:all
 npm run lint       # ESLint and Prettier; npm run format fixes layout
-npm run test:e2e   # needs the seeded app running and Playwright's Chromium
+npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
 npm run test:look  # same needs; accessibility and layout rules on every main screen
+npm run push:keys  # prints new notification keys as environment variables; never commit them
 ```
 
 ## Rules
@@ -29,9 +30,10 @@ npm run test:look  # same needs; accessibility and layout rules on every main sc
 - Every string exists in Arabic (Lebanese dialect, default) and English. Tests enforce it.
 - Change colours, sizes and spacing in `packages/design-tokens/tokens.json`, then run `npm run tokens`. Stylesheets hold no raw values.
 - `apps/web/public/js/domain` is a copy of rules from `packages/domain`. Edit the original, then run `npm run share`.
-- Reusable markup goes in `js/components.js` and is shown, in every state, at `/library`.
+- Reusable markup goes in `js/components.js`, or `js/supplier-components.js` for the supplier's side, and is shown, in every state, at `/library`.
 - The CSP forbids inline styles and scripts. Set dynamic positions through the CSSOM.
 - Build markup with the `html` template so values are escaped.
+- A supplier's word on fit shows as "حسب المورّد", never green and never as confirmed. Only reviewed evidence is.
 - Never claim fit, stock, arrival time or a diagnosis the data does not support.
 - Seeded makers, prices and suppliers are fictional. Never present them as real.
 - Check screens at 320px, 390px and desktop, in both languages.

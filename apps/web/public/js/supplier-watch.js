@@ -33,7 +33,7 @@ export async function look() {
     changed = last && now.stamp !== last.stamp;
   last = now;
   store.waiting = now.count;
-  const tab = $('.desktabs a');
+  const tab = $('.desktabs a[href="/supplier"]');
   if (tab) tab.innerHTML = ordersTab(now.count).s;
   navigator.setAppBadge?.(now.count).catch(() => {});
   dispatchEvent(new CustomEvent('shop', { detail: { changed } }));

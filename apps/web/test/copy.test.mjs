@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dictionaries } from '../public/js/i18n.js';
+import { adminWords } from '../public/js/admin-words.js';
 import { html, raw } from '../public/js/html.js';
 import { existsSync } from 'node:fs';
 import { faces } from '../public/js/vocabulary.js';
@@ -16,8 +17,9 @@ const shape = o =>
         : [k, Array.isArray(v) ? v.length : typeof v],
     )
     .sort((a, b) => (a[0] < b[0] ? -1 : 1));
-test('Arabic and English have the same strings', () =>
-  assert.deepEqual(shape(dictionaries.ar), shape(dictionaries.en)));
+test('Arabic and English have the same strings', () => {
+  for (const { ar, en } of [dictionaries, adminWords]) assert.deepEqual(shape(ar), shape(en));
+});
 test('client vocabulary matches the domain', () => {
   assert.deepEqual(Object.keys(faces), [...domain.zones]);
   for (const d of Object.values(dictionaries)) {

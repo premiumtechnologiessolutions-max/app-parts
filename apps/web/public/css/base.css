@@ -248,6 +248,9 @@ img {
 .tabs.five {
   grid-template-columns: repeat(5, 1fr);
 }
+.tabs.six {
+  grid-template-columns: repeat(6, 1fr);
+}
 .tabs a {
   position: relative;
 }

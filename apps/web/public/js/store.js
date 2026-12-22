@@ -16,6 +16,7 @@ const write = (k, v) => {
 export const store = {
   garage: [],
   suppliers: [],
+  admin: null, // the admin's name, on a device that runs the site
   demo: false,
   pushKey: null, // set when the site can send notifications
   waiting: 0, // orders this device's shop has not answered

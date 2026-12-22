@@ -5,6 +5,7 @@ import { mountCarPicker } from '../car-picker.js';
 import { toast, confirmBox, busy } from '../ui.js';
 import * as c from '../components.js';
 import * as s from '../supplier-components.js';
+import * as m from '../admin-components.js';
 
 const colours = ['ink', 'soft', 'edge', 'line', 'mist', 'red', 'red-deep', 'blush', 'ok', 'ok-soft', 'warn'];
 const sizes = ['3xl', '2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
@@ -55,6 +56,23 @@ const desk = (step, more) => ({
 });
 const makes = [{ ...car, models: [car] }];
 const sampleYears = [2019, 2018, 2017, 2016, 2014].map(year => ({ ...car, id: String(year), year }));
+
+const adminOrder = (stands, more) => ({
+  ...desk(stands),
+  id: `sample-admin-${stands}`,
+  stands,
+  step: stands,
+  state: stands === 'shipped' ? 'shipped' : 'processing',
+  since: new Date(Date.now() - 9 * 3600000).toISOString(),
+  late: true,
+  supplierId: 'sample',
+  supplier: 'Demo',
+  supplierPhone: '+96170000000',
+  supplierActive: true,
+  ...more,
+});
+const adminPart = { ...part(), hidden: false, unchecked: true, cars: 3, suppliers: 2, wanted: 1 };
+const said = sampleYears.map(c => ({ ...c, supplier: 'Demo', source: 'Demo 2026', revision: '2026-01-02' }));
 
 export async function library() {
   // The samples would mislead a customer, so the page exists only beside the demo banner.
@@ -205,6 +223,42 @@ export async function library() {
         ['on', 'off', 'denied', 'install', 'unsupported', 'unavailable'].map(s.alertsBox),
         s.phoneForm({ id: 'sample', phone: '' }, t.desk.phoneFirst),
         s.codeCard('0A1B2C3D'),
+      ])}
+      ${section(l.admin, [
+        m.waitCards({ late: 2, claims: 14, fresh: 1, missed: 0 }),
+        m.weekFigures({ placed: 21, delivered: 12, stopped: 3, answerMinutes: 95 }),
+        html`<ul class="desklist">
+          ${[
+            adminOrder('placed'),
+            adminOrder('confirmed', { supplierPhone: null }),
+            adminOrder('agreed', { supplierActive: false }),
+            adminOrder('shipped', { late: false }),
+          ].map(m.adminOrder)}
+        </ul>`,
+        html`<ul class="rows">
+          ${m.adminPart(adminPart)}${m.adminPart({ ...part(), hidden: true })}
+        </ul>`,
+        html`<ul class="rows told">
+          ${m.evidenceLines(
+            makes,
+            said.map((c, i) => ({ ...c, status: i < 3 ? 'verified' : 'incompatible' })),
+          )}${m.claimLines(makes, said)}
+        </ul>`,
+        html`<ul class="rows">
+          ${[
+            { status: 'active', parts: 12, open: 2, late: 1, devices: 2 },
+            { status: 'suspended', parts: 0, open: 0, late: 0, devices: 0 },
+          ].map(x => m.supplierRow({ id: 'sample', name: 'Demo', ...x }))}
+        </ul>`,
+        m.supplierFigures({ parts: 12, open: 2, done: 30, missed: 1, answerMinutes: null }),
+        html`<ul class="rows lines2">
+          ${m.sellerLine({ supplierId: 'sample', supplier: 'Demo', condition: 'used', status: 'paused', unitMinor: '1250' })}
+          ${m.deviceLine({ id: 'sample', joined: '2026-01-02T10:00:00Z', alerts: true })}
+          ${m.searchLine({ term: 'demo', times: 3, lastAt: '2026-01-02T10:00:00Z' })}
+          ${m.logLine({ who: 'Demo', action: 'fit_confirmed', subjectId: 'sample', detail: { cars: 3, source: 'Demo 2026' }, at: '2026-01-02T10:00:00Z' })}
+          ${m.accessLine({ id: 'sample', name: 'Demo', until: '2026-01-02T10:00:00Z', mine: true })}
+        </ul>`,
+        m.linkCard('https://example.com/supplier#invite=demo', true),
       ])}
       ${section(l.empty, c.empty(t.noOrders, t.noOrdersBody, '', 'oil_filter'))}
       ${section(

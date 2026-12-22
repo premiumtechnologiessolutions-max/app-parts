@@ -232,10 +232,10 @@ const choice = (name, label) =>
     </select>`,
   );
 /** Behaviour is in car-picker.js. The hidden field is what the form sends and what a reload restores. */
-export const carPicker = (makes, cars) =>
+export const carPicker = (makes, cars, { title = t.desk.cars, hint = t.desk.carsHint } = {}) =>
   html`<fieldset class="carpicker stack">
-    <legend><h2>${t.desk.cars}</h2></legend>
-    <p class="small muted">${t.desk.carsHint}</p>
+    <legend><h2>${title}</h2></legend>
+    <p class="small muted">${hint}</p>
     <input type="hidden" name="cars" value="${keepCars(cars)}" />
     <ul class="rows said"></ul>
     <div class="two">
@@ -251,10 +251,10 @@ export const carPicker = (makes, cars) =>
     <button type="button" class="btn plain" data-add disabled>${icon('plus')}${t.desk.addCars}</button>
   </fieldset>`;
 /** Every kind under its section, for someone listing a part. */
-export const kindOptions = () =>
+export const kindOptions = chosen =>
   zones.map(
     z =>
       html`<optgroup label="${t.zone[z]}">
-        ${kindsInZone(z).map(k => html`<option value="${k}">${pick(kinds[k])}</option>`)}
+        ${kindsInZone(z).map(k => html`<option value="${k}" ${k === chosen ? html`selected` : ''}>${pick(kinds[k])}</option>`)}
       </optgroup>`,
   );

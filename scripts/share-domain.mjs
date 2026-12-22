@@ -11,6 +11,7 @@ export const shared = [
   'taxonomy.mjs',
   'guide.mjs',
   'engine.mjs',
+  'admin.mjs',
 ].map(f => [
   new URL('../packages/domain/src/' + f, import.meta.url),
   new URL('../apps/web/public/js/domain/' + f, import.meta.url),

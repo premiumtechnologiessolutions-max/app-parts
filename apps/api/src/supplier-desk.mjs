@@ -135,6 +135,7 @@ export function createSupplierDesk(client) {
         // The screen goes to the offer that is already there, which also makes a repeated press harmless.
         if (e.code === 'AP002') throw new ServiceError('ALREADY_LISTED', 409, { offerId: e.detail });
         refuse(e, {
+          AP007: ['PART_HIDDEN', 409],
           42501: ['FORBIDDEN', 403],
           22023: ['INVALID_OFFER', 400],
           23503: ['UNKNOWN_REFERENCE', 422],
@@ -188,6 +189,7 @@ export function createSupplierDesk(client) {
         return { id, status: input.status, version: r.rows[0].version };
       } catch (e) {
         refuse(e, {
+          AP007: ['PART_HIDDEN', 409],
           42501: ['NOT_FOUND', 404],
           P0002: ['NOT_FOUND', 404],
           40001: ['OFFER_CONFLICT', 409],

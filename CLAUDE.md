@@ -1,5 +1,5 @@
 # App Parts
-Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, and orders it cash on delivery; a supplier confirms and delivers.
+Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, and orders it cash on delivery; a supplier confirms and delivers; an admin confirms fit and looks after what stands still.
 
 ## Read first
 - `docs/CUSTOMER-APP.md`: what runs today, why, and what is missing before real customers.
@@ -24,6 +24,8 @@ npm run test:all
 npm run lint       # ESLint and Prettier; npm run format fixes layout
 npm run test:race  # many buyers and a supplier on one offer at once; makes and drops its own database
 npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
+npm run test:admin # the admin's side in a browser; same needs
+npm run invite:admin -- "Name" https://site  # single-use link that makes one device an admin
 npm run test:look  # same needs; accessibility and layout rules on every main screen
 npm run push:keys  # prints new notification keys as environment variables; never commit them
 npm run whatsapp:template  # creates the phone-code message in the owner's WhatsApp account; needs its key
@@ -35,7 +37,7 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 - Every string exists in Arabic (Lebanese dialect, default) and English. Tests enforce it.
 - Change colours, sizes and spacing in `packages/design-tokens/tokens.json`, then run `npm run tokens`. Stylesheets hold no raw values.
 - `apps/web/public/js/domain` is a copy of rules from `packages/domain`. Edit the original, then run `npm run share`.
-- Reusable markup goes in `js/components.js`, or `js/supplier-components.js` for the supplier's side, and is shown, in every state, at `/library`.
+- Reusable markup goes in `js/components.js`, `js/supplier-components.js` for the supplier's side or `js/admin-components.js` for the admin's, and is shown, in every state, at `/library`.
 - The CSP forbids inline styles and scripts. Set dynamic positions through the CSSOM.
 - Build markup with the `html` template so values are escaped.
 - A supplier's word on fit shows as "حسب المورّد", never green and never as confirmed. Only reviewed evidence is.
@@ -45,4 +47,7 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 - Check screens at 320px, 390px and desktop, in both languages.
 - `PHONE_CODES=test` shows phone codes on the screen. It is for the demo only and never means a number was proved.
 - A car or maker that sounds like a part goes in `notParts` in `taxonomy.mjs`. The catalogue test names the ones that are missing.
+- The admin's side never shows who an order is for: customers are promised that only their supplier sees their name, number, address and car. A test reads `admin.mjs` for it.
+- Every change an admin makes goes through a function in the database that calls `admin_name` first and `log_admin` last.
+- The words of the admin's side are in `js/admin-words.js`, so that customers never download them.
 - The repository is public: no secrets, customer data or supplier data.

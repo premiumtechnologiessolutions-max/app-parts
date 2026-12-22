@@ -42,7 +42,7 @@ The browser keeps that `requestId` for the same offer and quantity until it gets
 
 Every wrong field comes back in one 422 answer under `error.fields`.
 
-placed → confirmed (the supplier sets the delivery fee) → agreed (the customer accepts the total) → shipped → delivered and paid.
+placed → confirmed (the supplier sets the delivery fee) → agreed (the customer accepts the total) → shipped → delivered and paid. Until it ships an admin can close it.
 
 - Free delivery leaves nothing to accept, so the order is agreed as soon as it is confirmed.
 - The supplier can change the fee until the customer agrees. Agreeing names the version that was on screen, so nobody agrees to a total they did not see.
@@ -90,6 +90,27 @@ A part card shows the lowest price for each condition, new first, and the part p
 - What a supplier says about fit is stored in `supplier_fitment`, apart from reviewed `fitment_evidence`. It shows as "fits, says the supplier" on that supplier's offer only. Reviewed evidence always wins: a car it rules out never sees the claim.
 - An edit carries the version and stock it was based on. If an order came in meanwhile, the save is refused and the page shows the new numbers. Stock cannot go below what orders hold.
 
+## Admins
+`npm run invite:admin -- "Your name" https://your-site` prints a single-use link, valid for one hour. The device it is opened on is an admin for 30 days. There is no other way in and no screen that makes one, so whoever can run that command decides who runs the site.
+
+| Address | What it is for |
+|---|---|
+| `/admin` | What waits, counted, and the last seven days |
+| `/admin/orders` | Orders that stand still, with the shop's number to call. An order can be closed until it ships |
+| `/admin/parts` | Parts whose fit only a supplier vouches for, and parts suppliers typed in. A part somebody has ordered comes first |
+| `/admin/suppliers` | Add a shop, make its link, take a lost phone out, suspend it |
+| `/admin/searches` | Words people looked for and did not find |
+| `/admin/log` | Who did what, and which devices are admins |
+
+- Confirming that a part fits, or does not, needs a source. That is what turns the driver's screen green. The newest decision stands and older ones are kept but no longer count. Taking a decision back returns the part to "not confirmed".
+- A hidden part stops at every supplier, and none of them can put it back until it is shown again. Orders already placed for it carry on.
+- An order stands still after 4 hours without an answer from the supplier, 24 without one from the customer, 48 agreed but not sent, 96 on the road, or as soon as its shop is suspended. The limits are `patience` in `packages/domain/src/admin.mjs`.
+- Closing an order returns the stock and tells both sides.
+- Customers are promised that only their supplier sees their name, number, address and car. The admin's side keeps that promise: it returns none of the four, and tests check it.
+- Every change is made and recorded in one transaction. `admin_actions` refuses updates and deletes.
+- A search that finds nothing is counted by its words alone, for 90 days. Phone numbers and email addresses are never kept.
+- To everyone else each `/v1/admin` address answers 404.
+
 ## Notifications
 1. `npm run push:keys` prints `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`. Set them on the server, with the site's own address as the subject. Without them the feature is off and the screen says so.
 2. The site must be on HTTPS. On an iPhone the app must first be added to the home screen; the shop page explains how. That app may not share Safari's session, so it may need a device code.
@@ -104,10 +125,9 @@ A lock screen is public, so a notice carries the part, quantity and total and ne
 - HTTPS, `NODE_ENV=production`, `TRUST_PROXY=1` behind exactly one proxy, and database backups.
 - A database role limited to what the app needs. The app currently connects as the schema owner.
 - Notification keys on the server, and a trial on real Android and iPhone devices. So far delivery is proven only against a test push service and Chromium.
-- Someone who reviews the parts and fit claims suppliers add. There is no screen for it yet.
-- A supplier who loses a phone has to ask you: revoke its row in `customer_sessions`. There is no button for it yet.
+- Someone who goes through `/admin` every day: suppliers' parts and fit claims wait there, and so do orders nobody answers.
 - A new part needs a part number and one of the kinds in `taxonomy.mjs`.
 - The owner's WhatsApp Business account, to send phone codes. The code is written and tested against a stand-in for Meta, never against Meta itself. Until it is on, numbers are checked for shape, not ownership.
-- Orders a supplier never answers hold stock until someone declines or cancels.
+- Orders a supplier never answers hold stock until someone declines, cancels or closes them. They are listed under `/admin/orders`, and nobody is notified about them yet.
 - A privacy notice and a retention period for addresses and roadside locations.
 - Roadside requests are recorded, but no provider is connected. The screen says so; keep that text until it stops being true.

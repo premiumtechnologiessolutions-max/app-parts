@@ -3,6 +3,7 @@ import { createShop } from './shop.mjs';
 import { createCustomer } from './customer.mjs';
 import { createRoadsideRequest } from './roadside-request.mjs';
 import { createSupplierDesk } from './supplier-desk.mjs';
+import { createAdmin } from './admin.mjs';
 import { createPushSubscriptions } from './push.mjs';
 import { createPhoneCodes } from './phone-codes.mjs';
 import { ServiceError } from './vehicle-service.mjs';
@@ -13,7 +14,8 @@ const browse = { name: 'browse', perMinute: 600 },
   // Per address, and charged only for a new device or an order whose form is right.
   newDevice = { name: 'device', perMinute: 30 },
   newOrder = { name: 'order', perMinute: 20 },
-  newCode = { name: 'code', perMinute: 20 };
+  newCode = { name: 'code', perMinute: 20 },
+  newMiss = { name: 'miss', perMinute: 10 };
 
 export function createAppRoutes({
   client,
@@ -29,6 +31,7 @@ export function createAppRoutes({
     me = createCustomer(client, { codes: !!codes }),
     phones = createPhoneCodes(client, { send: codes, logger }),
     desk = createSupplierDesk(client),
+    admin = createAdmin(client),
     devices = createPushSubscriptions(client, push ?? {}),
     requestRoadside = createRoadsideRequest(client);
   return createRoutes({
@@ -66,7 +69,18 @@ export function createAppRoutes({
         path: '/v1/shop/parts',
         auth: false,
         limit: browse,
-        handle: ({ query }) => shop.parts(query),
+        handle: async ({ query, guard }) => {
+          const found = await shop.parts(query);
+          if (!found.items.length)
+            // The count is for us. A customer's search never fails or changes because of it.
+            await shop
+              .noteMiss(query, () => guard(newMiss))
+              .catch(e => {
+                if (!(e instanceof ServiceError))
+                  logger?.error({ code: 'MISS_NOT_NOTED', sqlState: e?.code });
+              });
+          return found;
+        },
       },
       {
         method: 'GET',
@@ -95,8 +109,12 @@ export function createAppRoutes({
         path: '/v1/me',
         limit: browse,
         handle: async ({ ctx }) => {
-          const [garage, suppliers] = await Promise.all([me.garage(ctx), me.supplierOrganizations(ctx)]);
-          return { garage, suppliers };
+          const [garage, suppliers, name] = await Promise.all([
+            me.garage(ctx),
+            me.supplierOrganizations(ctx),
+            admin.who(ctx),
+          ]);
+          return { garage, suppliers, admin: name };
         },
       },
       {
@@ -262,6 +280,55 @@ export function createAppRoutes({
         limit: write,
         handle: ({ ctx, params, body }) => me.advanceOrder(ctx, params.id, body),
       },
+
+      // Anyone who is not an admin gets the same 404 as for an address that does not exist.
+      {
+        method: 'POST',
+        path: '/v1/admin/redeem',
+        limit: scarce,
+        limitBy: 'address',
+        handle: ({ ctx, body }) => admin.redeem(ctx, body),
+      },
+      ...[
+        ['', ({ ctx }) => admin.overview(ctx)],
+        ['/orders', ({ ctx, query }) => admin.orders(ctx, query)],
+        ['/parts', ({ ctx, query }) => admin.parts(ctx, query)],
+        ['/parts/:id', ({ ctx, params }) => admin.part(ctx, params.id)],
+        ['/suppliers', ({ ctx }) => admin.suppliers(ctx)],
+        ['/suppliers/:id', ({ ctx, params }) => admin.supplier(ctx, params.id)],
+        ['/searches', ({ ctx }) => admin.searches(ctx)],
+        ['/log', ({ ctx }) => admin.log(ctx)],
+        ['/access', ({ ctx }) => admin.access(ctx)],
+      ].map(([path, handle]) => ({ method: 'GET', path: '/v1/admin' + path, limit: browse, handle })),
+      ...[
+        ['POST', '/orders/:id/close', ({ ctx, params, body }) => admin.closeOrder(ctx, params.id, body)],
+        ['POST', '/parts/:id/fitment', ({ ctx, params, body }) => admin.review(ctx, params.id, body)],
+        ['POST', '/parts/:id/retract', ({ ctx, params, body }) => admin.retract(ctx, params.id, body)],
+        ['PUT', '/parts/:id', ({ ctx, params, body }) => admin.savePart(ctx, params.id, body)],
+        ['POST', '/parts/:id/hidden', ({ ctx, params, body }) => admin.hidePart(ctx, params.id, body)],
+        ['POST', '/suppliers', ({ ctx, body }) => admin.addSupplier(ctx, body)],
+        [
+          'POST',
+          '/suppliers/:id/status',
+          ({ ctx, params, body }) => admin.supplierStatus(ctx, params.id, body),
+        ],
+        ['POST', '/searches/forget', ({ ctx, body }) => admin.forgetSearch(ctx, body)],
+      ].map(([method, path, handle]) => ({ method, path: '/v1/admin' + path, limit: write, handle })),
+      ...[
+        ['POST', '/suppliers/:id/invite', ({ ctx, params }) => admin.inviteSupplier(ctx, params.id)],
+        [
+          'DELETE',
+          '/suppliers/:id/devices/:device',
+          ({ ctx, params }) => admin.removeDevice(ctx, params.id, params.device),
+        ],
+        ['DELETE', '/access/:id', ({ ctx, params }) => admin.revoke(ctx, params.id)],
+      ].map(([method, path, handle]) => ({
+        method,
+        path: '/v1/admin' + path,
+        body: false,
+        limit: write,
+        handle,
+      })),
     ],
   });
 }

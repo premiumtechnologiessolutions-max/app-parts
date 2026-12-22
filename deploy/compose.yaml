@@ -1,0 +1,83 @@
+# The real site: HTTPS, a database nobody can reach from outside, an app that cannot change its structure, and a
+# backup every night. Started by setup.sh, which writes the settings it needs. See docs/HOSTING.md.
+name: ${PROJECT:?run deploy/setup.sh first}
+
+x-quiet: &quiet
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: '5' } }
+
+services:
+  db:
+    <<: *quiet
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: owner, POSTGRES_PASSWORD: '${OWNER_DB_PASSWORD}', POSTGRES_DB: parts }
+    volumes: [data:/var/lib/postgresql/data]
+    networks: [inside]
+    shm_size: 256m
+    healthcheck: { test: [CMD-SHELL, pg_isready -U owner -d parts], interval: 5s, timeout: 5s, retries: 30 }
+
+  # Runs once at each start: the schema, the cars and the app's own rights. The app waits for it.
+  prepare:
+    image: ${PROJECT}-app:current
+    build: ..
+    command: [sh, -c, node scripts/migrate.mjs && node scripts/import-cars.mjs && node scripts/grant-app.mjs && $$SEED]
+    environment:
+      DATABASE_URL: postgres://owner:${OWNER_DB_PASSWORD}@db/parts
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      NODE_ENV: ${NODE_ENV}
+      SEED: ${SEED:-true}
+    networks: [inside]
+    depends_on: { db: { condition: service_healthy } }
+    restart: 'no'
+
+  app:
+    <<: *quiet
+    image: ${PROJECT}-app:current
+    pull_policy: never
+    command: [node, apps/api/src/bootstrap.mjs]
+    environment:
+      DATABASE_URL: postgres://app_web:${APP_DB_PASSWORD}@db/parts
+      NODE_ENV: ${NODE_ENV}
+      TRUST_PROXY: '1'
+      DEMO_DATA: ${DEMO_DATA:-}
+      PHONE_CODES: ${PHONE_CODES:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
+      VAPID_SUBJECT: https://${SITE}
+    networks: [inside, outside]
+    depends_on: { prepare: { condition: service_completed_successfully } }
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 512m
+
+  web:
+    <<: *quiet
+    image: caddy:2-alpine
+    environment: { SITE: '${SITE}', ROBOTS: '${ROBOTS:-all}' }
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'certificates:/data', 'caddy:/config']
+    networks: [outside]
+    depends_on: { app: { condition: service_healthy } }
+
+  backup:
+    <<: *quiet
+    image: postgres:16-alpine
+    entrypoint: [sh, /backup.sh]
+    environment: { PGHOST: db, PGUSER: owner, PGPASSWORD: '${OWNER_DB_PASSWORD}', PGDATABASE: parts, TZ: Asia/Beirut }
+    volumes: ['./backup.sh:/backup.sh:ro', './backups/${PROJECT}:/backups']
+    networks: [inside]
+    depends_on: { db: { condition: service_healthy } }
+    # Unwell when the newest backup is older than 26 hours.
+    healthcheck:
+      test: [CMD-SHELL, 'test -n "$$(find /backups -name "*.dump" -mmin -1560)"']
+      interval: 10m
+      start_period: 2m
+
+networks:
+  # No way out and no way in: only the app and the backup can talk to the database.
+  inside: { internal: true }
+  outside: {}
+volumes: { data: {}, certificates: {}, caddy: {} }

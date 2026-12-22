@@ -9,3 +9,4 @@ coverage/
 *.key
 *.p12
 .DS_Store
+deploy/backups/

@@ -4,3 +4,5 @@ docs
 prototypes
 packages/assets
 .env*
+**/.env*
+deploy

@@ -7,6 +7,7 @@ Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, 
 - `docs/CUSTOMER-APP.md`: what runs today, why, and what is missing before real customers.
 - `docs/DESIGN-SYSTEM.md`: the current visual direction. The owner rejected an earlier one as unclear and unattractive.
 - `docs/ENGINEERING.md` is an older proposal (Next.js, React Native, NestJS). It does not describe the running code.
+- `docs/HOSTING.md`: the server, its backups and how to update it. `deploy/test.sh` runs all of it in CI.
 
 ## Layout
 - `apps/web/public`: the app. Native ES modules, no build step, no client dependencies.
@@ -35,6 +36,7 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 
 ## Rules
 - Never edit an applied migration; the runner checks checksums. Add a new one.
+- A new table is closed to the running app until `scripts/grant-app.mjs` lists it. CI runs the app with that role.
 - Lock a `supplier_offers` row `FOR NO KEY UPDATE`, never `FOR UPDATE`: every order holds a foreign key on it, and `FOR UPDATE` makes buyers wait for each other for ever.
 - Every string exists in Arabic (Lebanese dialect, default) and English. Tests enforce it.
 - Change colours, sizes and spacing in `packages/design-tokens/tokens.json`, then run `npm run tokens`. Stylesheets hold no raw values.

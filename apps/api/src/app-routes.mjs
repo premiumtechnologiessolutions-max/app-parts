@@ -59,7 +59,9 @@ export function createAppRoutes({
         // Everything the first screen needs to know, in one answer. `me` is null on a device without a session.
         handle: async ({ req }) => {
           const ctx = await sessions.resolve(req.headers.cookie);
-          return { demo, pushKey: push?.vapid.publicKey ?? null, me: ctx && (await mine(ctx)) };
+          const said = { demo, pushKey: push?.vapid.publicKey ?? null, me: ctx && (await mine(ctx)) },
+            renewed = ctx && (await sessions.renew(req.headers.cookie));
+          return renewed ? withHeaders(renewed, said) : said;
         },
       },
       { method: 'GET', path: '/v1/shop/vehicles', auth: false, limit: browse, handle: () => shop.vehicles() },
@@ -132,6 +134,24 @@ export function createAppRoutes({
           guard(newDevice);
           return withHeaders(await sessions.start(), { started: true });
         },
+      },
+      {
+        method: 'POST',
+        path: '/v1/session/join',
+        auth: false,
+        limit: scarce,
+        handle: async ({ req, body }) => {
+          if (req.headers['x-app-parts'] !== '1') throw new ServiceError('CROSS_SITE_REQUEST', 403);
+          return withHeaders(await sessions.join(req.headers.cookie, body?.code), { joined: true });
+        },
+      },
+      {
+        method: 'POST',
+        path: '/v1/me/devices',
+        body: false,
+        limit: scarce,
+        status: 201,
+        handle: ({ ctx }) => sessions.makeCode(ctx),
       },
       {
         method: 'GET',

@@ -228,6 +228,27 @@ try {
   await toast(driver, 'انمحت');
   assert.equal(await rows.count(), before - 1);
 
+  // The next phone opens the same garage with a code that works once. A stranger's guess opens nothing.
+  await driver.goto(base + '/garage');
+  await driver.locator('[data-move] summary').click();
+  await driver.locator('[data-make]').click();
+  const code = await driver.locator('p.code').textContent();
+  await snap(driver, 'garage-code');
+  const second = await open();
+  await second.goto(base + '/garage');
+  await second.locator('#code').fill('WRONG123');
+  await second.locator('[data-move] form .btn').click();
+  await second.locator('#code-e:not([hidden])').waitFor();
+  await second.locator('#code').fill(code.toLowerCase());
+  await second.locator('[data-move] form .btn').click();
+  await second.locator('.carcard', { hasText: nickname }).locator('a.btn').click();
+  await second.locator('.booklog .entry').first().waitFor();
+  const third = await open();
+  await third.goto(base + '/garage');
+  await third.locator('#code').fill(code);
+  await third.locator('[data-move] form .btn').click();
+  await third.locator('#code-e:not([hidden])').waitFor();
+
   // A light on the dashboard says what to do, and who to look for.
   await driver.goto(base + '/lights');
   await driver.locator('.light', { hasText: 'ضغط الزيت' }).locator('summary').click();

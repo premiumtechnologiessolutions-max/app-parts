@@ -2,12 +2,12 @@ import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { refreshMe } from '../app.js';
-import { t } from '../i18n.js';
+import { t, errorText } from '../i18n.js';
 import { carAnswers, yearAnswers, findCars } from '../car-answers.js';
 import { engines } from '../domain/engine.mjs';
 import { carPhoto, icon } from '../visuals.js';
 import { $, confirmBox, toast, fail, busy } from '../ui.js';
-import { carLabel, empty, field, picks } from '../components.js';
+import { carLabel, codeCard, empty, field, otherPhone, picks } from '../components.js';
 export async function garage({ reload }) {
   const cars = store.garage;
   return {
@@ -25,6 +25,11 @@ export async function garage({ reload }) {
           html`<a class="btn" href="/garage/add">${t.addCar}</a>`,
           carPhoto(null, { cls: 'art' }),
         )
+  }${
+    // A shop's or an admin's device has its own ways in, and would lose them by becoming someone else's.
+    store.suppliers.length || store.admin
+      ? ''
+      : html`<div class="section">${otherPhone(cars.length > 0)}</div>`
   }</div>`,
     mount(root) {
       const click = async e => {
@@ -46,9 +51,43 @@ export async function garage({ reload }) {
         }
       };
       root.addEventListener('click', click);
+      const move = $('[data-move]', root);
+      if (move) mountOtherPhone(move);
       return () => root.removeEventListener('click', click);
     },
   };
+}
+function mountOtherPhone(box) {
+  const make = $('[data-make]', box),
+    form = $('form', box);
+  make?.addEventListener('click', () =>
+    busy(make, async () => {
+      try {
+        $('[data-made]', box).innerHTML = codeCard((await api.makeCode()).code, t.move.how).s;
+      } catch (e) {
+        fail(e);
+      }
+    }),
+  );
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!form.code.value.trim()) return form.code.focus();
+    // What this phone has of its own would no longer show.
+    if (store.garage.length && !(await confirmBox(t.move.sure, t.desk.enter))) return;
+    busy($('.btn:not([data-make])', form), async () => {
+      try {
+        await api.join(form.code.value.trim().slice(0, 60));
+        store.car = null;
+        location.assign('/garage'); // everything this page knows is about someone else now
+      } catch (err) {
+        const line = $('#code-e', form);
+        line.textContent = errorText(err);
+        line.hidden = false;
+        form.code.setAttribute('aria-invalid', 'true');
+        form.code.focus();
+      }
+    });
+  });
 }
 /** Which make, which model, which year, then what only the driver knows: the engine and a name for it. */
 export async function addCar({ query, go }) {

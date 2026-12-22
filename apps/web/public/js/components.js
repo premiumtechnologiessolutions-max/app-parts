@@ -282,6 +282,31 @@ export function broken(error) {
   );
 }
 
+/** A code from one device for another, in two halves that are easy to read out. */
+export const codeCard = (code, how) =>
+  html`<div role="status">
+    <p>${how}</p>
+    <p class="code ltr">${code.slice(0, 4)} ${code.slice(4)}</p>
+  </div>`;
+/** The same garage on another phone: a code to give, and a place to type one. */
+export const otherPhone = hasCars =>
+  html`<details class="panel fold" data-move ${hasCars ? '' : html`open`}>
+    <summary><h2>${icon('phone')}${hasCars ? t.move.title : t.move.have}</h2>${icon('plus')}</summary>
+    <div class="stack">
+      ${
+        hasCars
+          ? html`<p class="muted">${t.move.why}</p>
+              <button class="btn plain" type="button" data-make>${t.desk.makeCode}</button>
+              <div data-made></div>`
+          : ''
+      }
+      <form class="stack" novalidate>
+        ${field('code', hasCars ? t.move.have : t.desk.code, html`<input class="input code" id="code" name="code" dir="ltr" autocomplete="off" autocapitalize="characters" maxlength="12" aria-describedby="code-h code-e" />`, t.move.where)}
+        <button class="btn">${t.desk.enter}</button>
+      </form>
+    </div>
+  </details>`;
+
 /** Free delivery leaves nothing to agree to, so a confirmed order may already be settled. */
 export const currentStep = o => {
   const { step } = o.events.at(-1);

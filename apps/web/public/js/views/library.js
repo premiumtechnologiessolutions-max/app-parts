@@ -255,7 +255,8 @@ export async function library() {
       ${section(l.deskShop, [
         ['on', 'off', 'denied', 'install', 'unsupported', 'unavailable'].map(s.alertsBox),
         s.phoneForm({ id: 'sample', phone: '' }, t.desk.phoneFirst),
-        s.codeCard('0A1B2C3D'),
+        c.codeCard('0A1B2C3D', t.desk.codeHow),
+        c.otherPhone(true),
       ])}
       ${section(l.admin, [
         m.waitCards({ late: 2, claims: 14, fresh: 1, missed: 0, places: 3 }),

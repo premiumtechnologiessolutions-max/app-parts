@@ -19,6 +19,7 @@ export const rights = {
   cod_order_events: add,
   cod_orders: change,
   customer_sessions: change,
+  device_codes: all,
   fitment_evidence: change,
   identity_subjects: read,
   inventory: change,

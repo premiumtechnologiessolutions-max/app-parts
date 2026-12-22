@@ -179,12 +179,6 @@ export const phoneForm = (shop, title) =>
     )}
     <button class="btn">${t.desk.save}</button>
   </form>`;
-export const codeCard = code =>
-  html`<div role="status">
-    <p>${t.desk.codeHow}</p>
-    <p class="code ltr">${code.slice(0, 4)} ${code.slice(4)}</p>
-  </div>`;
-
 /** 2014, 2015, 2016, 2019 reads as "2014–2016, 2019". */
 export const yearSpans = years => {
   const spans = [];

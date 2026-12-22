@@ -92,6 +92,8 @@ export const api = {
     ordering ? (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state)) : undefined,
   addCar: (variantId, { nickname, engine }) =>
     owned('/v1/vehicles', { variantId, ...(nickname && { nickname }), ...(engine && { engine }) }),
+  makeCode: () => call('POST', '/v1/me/devices'),
+  join: code => call('POST', '/v1/session/join', { code }),
   removeCar: id => call('DELETE', `/v1/me/vehicles/${id}`),
   book: id => call('GET', `/v1/me/cars/${id}`),
   addEntry: (id, e) => call('POST', `/v1/me/cars/${id}/entries`, e),

@@ -1,6 +1,7 @@
 // The warning lights of a dashboard: what each one means and what to do.
 import { html } from './html.js';
 import { store } from './store.js';
+import { t } from './i18n.js';
 import { v } from './service-words.js';
 import { warningIcon } from './warning-icons.js';
 import { services } from './domain/services.mjs';
@@ -13,7 +14,7 @@ export const lightCard = key => {
   return html`<details class="light ${l.colour}" name="light">
     <summary>
       ${warningIcon(key)}<span
-        ><b>${name}</b><small>${v.lights.colour[l.colour]}، ${v.lights.act[l.act]}</small></span
+        ><b>${name}</b><small>${v.lights.colour[l.colour]}${t.comma}${v.lights.act[l.act]}</small></span
       >
     </summary>
     <div class="stack">
@@ -32,5 +33,5 @@ export const lightCards = () =>
 export const lightsNote = () =>
   html`<p class="small muted">
     ${v.lights.source(lightsSource.reviewedBy)}
-    ${lightsSource.sources.map(([name, url], i) => html`${i ? '، ' : ''}<a href="${url}" target="_blank" rel="noopener">${name}</a>`)}
+    ${lightsSource.sources.map(([name, url], i) => html`${i ? t.comma : ''}<a href="${url}" target="_blank" rel="noopener">${name}</a>`)}
   </p>`;

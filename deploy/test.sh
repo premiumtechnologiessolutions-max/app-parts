@@ -25,6 +25,27 @@ fails nc -z -w 2 127.0.0.1 5432
 fails nc -z -w 2 127.0.0.1 3000
 "$here/admin-link.sh" CI | grep -E '^https://localhost/admin#invite=.{43}$' >/dev/null
 
+step 'A driver can use everything on a real site'
+jar=$(mktemp)
+me() { ask -b "$jar" -c "$jar" -H 'X-App-Parts: 1' -H 'Content-Type: application/json' "$@"; }
+me -X POST https://localhost/v1/session >/dev/null
+variant=$(ask 'https://localhost/v1/shop/vehicles/years?make=Toyota&model=Corolla' | jq -r '.data[0].id')
+car=$(me -d "{\"variantId\":\"$variant\"}" https://localhost/v1/vehicles | jq -r .data.id)
+book=https://localhost/v1/me/cars/$car
+entry=$(me -d '{"topic":"oil","on":"2026-01-02","km":80000,"cost":"45","everyKm":5000}' "$book/entries" | jq -r .data.id)
+me -X PUT -d '{"km":81000}' "$book/odometer" >/dev/null
+me -X PUT -d '{"topic":"insurance","dueOn":"2032-01-02","cost":"300"}' "$book/reminders" >/dev/null
+me "$book" | jq -e '.data | (.reminders | length == 2) and (.entries | length == 2) and .odometer.km == 81000' >/dev/null
+me "$book/reminders.ics" | grep -q 'BEGIN:VEVENT'
+token=$(me -X POST "$book/share" | jq -r .data.token)
+ask "https://localhost/v1/shop/history/$token" | jq -e '.data.entries | length == 1' >/dev/null
+me -X DELETE "$book/share" >/dev/null
+me -X DELETE "$book/entries/$entry" >/dev/null
+person=$(me -d '{"kind":"tow","personName":"CI","phone":"01 000 000"}' https://localhost/v1/me/people | jq -r .data.id)
+me -X DELETE "https://localhost/v1/me/people/$person" >/dev/null
+me -d '{"kinds":["tow"],"placeName":"CI tow","governorate":"beirut","area":"CI","phone":"01 000 000"}' https://localhost/v1/me/places >/dev/null
+ask https://localhost/v1/shop/places | jq -e '.data.places | length == 0' >/dev/null # nobody is listed before an admin calls
+
 step 'The app owns nothing'
 as_app 'SELECT count(*) FROM vehicle_variants' >/dev/null
 for sql in 'DROP TABLE orders' 'TRUNCATE orders' 'CREATE TABLE x(y int)' 'DELETE FROM admin_actions' 'DELETE FROM orders' \

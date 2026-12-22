@@ -49,6 +49,16 @@ test('one name everywhere, and it never reads backwards in Arabic', () => {
         assert.ok(line.includes(`\u2066${brand}\u2069`), `${f}: ${line}`);
     }
 });
+test('punctuation belongs to the language: no Arabic comma is written into markup', () => {
+  const js = new URL('../public/js/', import.meta.url);
+  for (const f of readdirSync(js, { recursive: true }))
+    if (/\.js$/.test(f) && !/^locales|-words\.js$/.test(f))
+      for (const line of readFileSync(new URL(f, js), 'utf8').split('\n'))
+        assert.ok(
+          !line.replace(/\/[/*].*|^\s*\*.*/, '').includes('،') || /replace\(/.test(line),
+          `${f}: ${line}`,
+        );
+});
 test('client vocabulary matches the domain', () => {
   assert.deepEqual([...signNames].sort(), Object.keys(lights).sort());
   for (const d of Object.values(bookWords))

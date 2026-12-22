@@ -22,7 +22,7 @@ export async function orders() {
   const list = await api.orders();
   return {
     title: t.orders,
-    body: html`<div class="wrap narrow"><h1>${t.orders}</h1><br>${list.length ? html`<ul class="rows">${list.map(o => html`<li><a class="partrow" href="/orders/${o.id}">${partPhoto(o.kind)}<div><h3>${pick(o.name)}</h3><p class="small muted">${when(o.createdAt)}، ${o.supplier}</p><div class="foot"><strong>${t.step[currentStep(o)]}</strong><span class="price">${money(o.dueMinor)}</span></div></div></a></li>`)}</ul>` : empty(t.noOrders, t.noOrdersBody, html`<a class="btn" href="/parts">${t.findPart}</a>`, 'oil_filter')}</div>`,
+    body: html`<div class="wrap narrow"><h1>${t.orders}</h1><br>${list.length ? html`<ul class="rows">${list.map(o => html`<li><a class="partrow" href="/orders/${o.id}">${partPhoto(o.kind)}<div><h3>${pick(o.name)}</h3><p class="small muted">${when(o.createdAt)}${t.comma}${o.supplier}</p><div class="foot"><strong>${t.step[currentStep(o)]}</strong><span class="price">${money(o.dueMinor)}</span></div></div></a></li>`)}</ul>` : empty(t.noOrders, t.noOrdersBody, html`<a class="btn" href="/parts">${t.findPart}</a>`, 'oil_filter')}</div>`,
   };
 }
 /** The step each order was on when it was last on screen, so that news is seen to happen. */
@@ -57,7 +57,7 @@ export async function orderPage({ params, go, reload, refresh }) {
   ${asks ? proofPanel(o.proof, { phone: o.phone, again: o.codeAgain ?? 0, second: asked }) : ''}
   ${o.supplierPhone && open ? html`<section><h2>${t.callSupplier}</h2>${reach(o.supplierPhone)}</section>` : ''}
   <div class="receipt stack"><div class="brief">${partPhoto(o.kind)}<div><h2>${pick(o.name)}</h2><span class="small muted">${partNo(o)}</span></div></div>
-   <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${o.quantity}</dd>${dead ? '' : html`<dt>${t.pay}</dt><dd><span class="price">${money(o.dueMinor)}</span> ${o.deliveryMinor === null ? t.plusDelivery : t.withDelivery}</dd>`}<dt>${t.deliverTo}</dt><dd>${o.fullName}<br>${t.gov[o.governorate]}، ${o.address}<br><span class="ltr">${spokenPhone(o.phone)}</span>${o.proof === 'proved' ? html`<br>${proofTag(true)}` : ''}</dd></dl></div>
+   <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${o.quantity}</dd>${dead ? '' : html`<dt>${t.pay}</dt><dd><span class="price">${money(o.dueMinor)}</span> ${o.deliveryMinor === null ? t.plusDelivery : t.withDelivery}</dd>`}<dt>${t.deliverTo}</dt><dd>${o.fullName}<br>${t.gov[o.governorate]}${t.comma}${o.address}<br><span class="ltr">${spokenPhone(o.phone)}</span>${o.proof === 'proved' ? html`<br>${proofTag(true)}` : ''}</dd></dl></div>
   <ol class="log rows">${o.events.map(e => html`<li><strong>${t.step[e.step]}</strong><time class="muted small" datetime="${e.at}">${when(e.at)} <span class="ltr">${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></time></li>`)}</ol>
   ${step === 'delivered' && carOf(o) ? html`<button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>` : ''}
   ${alerts === 'off' ? html`<button class="btn plain" type="button" data-tell>${icon('bell')}${t.tellMe}</button>` : ''}

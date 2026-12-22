@@ -33,7 +33,7 @@ export async function supplierParts(ctx) {
   return {
     title: t.desk.parts,
     body: html`<div class="wrap narrow">
-      <p class="muted">${store.suppliers.map(s => s.name).join('، ')}</p>
+      <p class="muted">${store.suppliers.map(s => s.name).join(t.comma)}</p>
       <div class="head">
         <h1>${t.desk.parts}</h1>
         ${list.length ? html`<a class="btn sm" href="/supplier/parts/add">${icon('plus')}${t.desk.addPart}</a>` : ''}
@@ -222,7 +222,7 @@ export async function editPart(ctx) {
       <form class="stack" novalidate>
         ${partBrief(o)}
         <div data-fix></div>
-        ${against.length ? notice('', t.desk.ruledOut(against.join('، '))) : ''}
+        ${against.length ? notice('', t.desk.ruledOut(against.join(t.comma))) : ''}
         ${offerFields(o, makes)}
         <button class="btn wide">${t.desk.save}</button>
       </form>

@@ -17,7 +17,7 @@ export async function carHistory({ params }) {
         ${carPhoto(car, { eager: true })}
       </div>
       ${notice('', b.shared.says)}
-      ${odometer ? html`<dl class="facts"><dt>${b.shared.km}</dt><dd>${b.km(odometer.km)}، ${dayWords(odometer.readOn)}</dd></dl>` : ''}
+      ${odometer ? html`<dl class="facts"><dt>${b.shared.km}</dt><dd>${b.km(odometer.km)}${t.comma}${dayWords(odometer.readOn)}</dd></dl>` : ''}
       ${entries.length ? html`<ul class="rows booklog">${entries.map(e => entryRow(e, { own: false }))}</ul>` : html`<p class="muted">${b.shared.none}</p>`}
       <section class="panel stack">
         <h2>${b.shared.mine}</h2>

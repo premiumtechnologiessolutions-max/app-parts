@@ -27,7 +27,7 @@ const part = (fit, offers) => ({
   kind: 'brake_pads',
   name: { ar: 'كوليهات بريك', en: 'Brake pads' },
   manufacturer: 'Demo',
-  description: 'طقم أمامي، 4 قطع | Front set, 4 pads',
+  description: 'طقم أمامي 4 قطع | Front set, 4 pads',
   partNumber: 'DEMO-000',
   fit,
   offers,

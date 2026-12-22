@@ -84,7 +84,7 @@ async function everything() {
         html`<section class="group">
           <div class="head">
             <h2>${t.zone[z]}</h2>
-            <a class="textlink" href="/parts?zone=${z}" aria-label="${t.whatDoes}، ${t.zone[z]}">${t.whatDoes}</a>
+            <a class="textlink" href="/parts?zone=${z}" aria-label="${t.whatDoes}${t.comma}${t.zone[z]}">${t.whatDoes}</a>
           </div>
           ${kindTiles(kindsInZone(z), stock)}
         </section>`,

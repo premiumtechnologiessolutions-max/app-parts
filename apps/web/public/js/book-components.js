@@ -44,8 +44,8 @@ export function dueWords({ due, dueKm }) {
   if (due.kmLeft === null && due.daysLeft === null) return b.noKm(dueKm);
   const km = () => (due.kmLeft > 0 ? b.kmLeft(roughly(due.kmLeft)) : b.kmOver(roughly(-due.kmLeft))),
     days = () => (due.daysLeft > 0 ? b.daysLeft(due.daysLeft) : b.daysOver(-due.daysLeft));
-  if (due.first === 'days') return `${days()}، ${b.onDay(dayWords(due.on))}`;
-  return due.on && due.kmLeft > 0 ? `${km()}، ${b.around(dayWords(due.on))}` : km();
+  if (due.first === 'days') return `${days()}${t.comma}${b.onDay(dayWords(due.on))}`;
+  return due.on && due.kmLeft > 0 ? `${km()}${t.comma}${b.around(dayWords(due.on))}` : km();
 }
 /** The road to the next time: the car is where you are now, the flag is when it is due. */
 const road = ({ due }) =>
@@ -236,7 +236,7 @@ export const entryRow = (e, { own = true } = {}) =>
     <div>
       <h3>${topicName(e)}</h3>
       <p class="small muted">
-        ${dayWords(e.on)}${e.km !== null ? html`، ${b.km(e.km)}` : ''}${e.later ? html`<br />${b.shared.later}` : ''}
+        ${dayWords(e.on)}${e.km !== null ? html`${t.comma}${b.km(e.km)}` : ''}${e.later ? html`<br />${b.shared.later}` : ''}
       </p>
       ${e.note ? html`<p class="small">${e.note}</p>` : ''}
     </div>

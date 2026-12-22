@@ -71,7 +71,7 @@ export const deskOrder = o => {
       <div>
         <h3>${pick(o.name)} <span class="ltr">×${o.quantity}</span></h3>
         <p class="small muted">
-          ${o.manufacturer} ${partNo(o)}، ${t.condition[o.condition]}<br />${when(o.createdAt)}
+          ${o.manufacturer} ${partNo(o)}${t.comma}${t.condition[o.condition]}<br />${when(o.createdAt)}
         </p>
       </div>
     </div>
@@ -81,12 +81,12 @@ export const deskOrder = o => {
           o.car
             ? html`${t.desk.forCar}
                 <strong>${carName(o.car)} <span class="ltr">${o.car.year}</span></strong
-                  >، ${o.car.engine ? t.engineSize(o.car.engine) : t.desk.noEngine}`
+                  >${t.comma}${o.car.engine ? t.engineSize(o.car.engine) : t.desk.noEngine}`
             : t.desk.noCar
         }</span
       >
     </p>
-    <p class="who"><strong>${o.fullName}</strong><br />${t.gov[o.governorate]}، ${o.address}</p>
+    <p class="who"><strong>${o.fullName}</strong><br />${t.gov[o.governorate]}${t.comma}${o.address}</p>
     ${o.note ? html`<p class="small">«${o.note}»</p>` : ''}
     <div class="stack tight">${proofTag(o.phoneProved)}${reach(o.phone)}</div>
     ${step === 'placed' ? html`<p class="sumline"><span>${t.partPrice}</span><span class="price">${money(o.totalMinor)}</span></p>` : priceLines(o.totalMinor, o.deliveryMinor, t.desk.sum)}
@@ -99,7 +99,7 @@ export const doneOrder = o =>
     ${partPhoto(o.kind)}
     <div>
       <h3>${pick(o.name)} <span class="ltr">×${o.quantity}</span></h3>
-      <p class="small muted">${o.fullName}، ${when(o.createdAt)}</p>
+      <p class="small muted">${o.fullName}${t.comma}${when(o.createdAt)}</p>
       <div class="foot">
         <strong>${t.step[currentStep(o)]}</strong><span class="price">${money(o.dueMinor)}</span>
       </div>
@@ -115,7 +115,7 @@ export const offerRow = o =>
       <div>
         <h3>${pick(o.name)}</h3>
         <p class="small muted">
-          ${o.manufacturer} ${partNo(o)}، ${t.condition[o.condition]}<br />${
+          ${o.manufacturer} ${partNo(o)}${t.comma}${t.condition[o.condition]}<br />${
             o.cars ? t.desk.carsN(o.cars) : t.desk.carsNone
           }
         </p>

@@ -157,6 +157,7 @@ export const en = {
     dropped: 'Removed from your parts',
     updated: 'The details have changed. This is the latest version.',
   },
+  comma: ', ',
   skip: 'Skip to content',
   language: 'العربية',
   demo: 'Demo: prices, suppliers and services are not real.',

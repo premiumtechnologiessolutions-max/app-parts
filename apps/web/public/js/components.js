@@ -9,7 +9,7 @@ import { guide, guideSource } from './domain/guide.mjs';
 import { isMobile, spokenPhone } from './domain/phone.mjs';
 
 export const carLabel = c =>
-  html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span>${c.engine ? html`، ${t.engineSize(c.engine)}` : ''}</small></span>`;
+  html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span>${c.engine ? html`${t.comma}${t.engineSize(c.engine)}` : ''}</small></span>`;
 /** A used part may have lost its number. That is said, never left blank. */
 export const partNo = p => (p.partNumber ? html`<span class="ltr">${p.partNumber}</span>` : t.noNumber);
 export const mine = c =>
@@ -196,7 +196,7 @@ export const orderBrief = (part, offer, quantity) =>
     ${partPhoto(part.kind)}
     <div>
       <h2>${pick(part.name)}</h2>
-      <p class="small muted">${t.condition[offer.condition]}، ${t.pieces(quantity)}<br />${offer.supplier}</p>
+      <p class="small muted">${t.condition[offer.condition]}${t.comma}${t.pieces(quantity)}<br />${offer.supplier}</p>
       ${fitTag(part.fit)}
     </div>
     <span class="price">${money(BigInt(offer.unitMinor) * BigInt(quantity))}</span>

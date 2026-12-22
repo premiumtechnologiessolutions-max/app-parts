@@ -8,7 +8,7 @@ import { field, reach } from './components.js';
 import { reportReasons, roadside, services } from './domain/services.mjs';
 import { governorates } from './domain/contact.mjs';
 
-export const kindWords = kinds => kinds.map(k => services[k][store.lang]).join('، ');
+export const kindWords = kinds => kinds.map(k => services[k][store.lang]).join(t.comma);
 /** Someone the driver knows. */
 export const personRow = (p, { drop = true } = {}) =>
   html`<li class="person">
@@ -35,7 +35,7 @@ export const personForm = ({ kind = '', open = false } = {}) =>
 export const placeRow = (p, { kept = false, plain = false } = {}) =>
   html`<li class="place panel" data-place="${p.id}">
     <h3>${p.name}</h3>
-    <p class="small muted">${kindWords(p.kinds)}<br />${p.area}، ${t.gov[p.governorate]}</p>
+    <p class="small muted">${kindWords(p.kinds)}<br />${p.area}${t.comma}${t.gov[p.governorate]}</p>
     ${p.comes || p.always ? html`<p class="tags">${p.comes ? html`<span class="tag">${v.comes}</span>` : ''}${p.always ? html`<span class="tag"><span class="ltr">${v.always}</span></span>` : ''}</p>` : ''}
     ${reach(p.phone)}
     <p class="small muted">${v.checked(when(p.checkedOn + 'T12:00:00'))}</p>

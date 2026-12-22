@@ -114,7 +114,7 @@ export async function supplier(ctx) {
   return {
     title: t.supplierTitle,
     body: html`<div class="wrap">
-      <p class="muted">${store.suppliers.map(s => s.name).join('، ')}</p>
+      <p class="muted">${store.suppliers.map(s => s.name).join(t.comma)}</p>
       <h1>${t.supplierTitle}</h1>
       ${deskTabs('orders', store.waiting)}
       <div class="stack">
@@ -206,7 +206,7 @@ export async function supplierShop(ctx) {
   return {
     title: t.shop,
     body: html`<div class="wrap narrow">
-      <p class="muted">${store.suppliers.map(s => s.name).join('، ')}</p>
+      <p class="muted">${store.suppliers.map(s => s.name).join(t.comma)}</p>
       <h1>${t.shop}</h1>
       ${deskTabs('shop', store.waiting)}
       <div class="stack">

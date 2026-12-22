@@ -10,9 +10,9 @@ import { groupCars } from './supplier-components.js';
 
 const minutesSince = at => Math.max(0, Math.round((Date.now() - new Date(at)) / 60000));
 const names = groups => groups.map(g => html`<strong>${g.name}</strong> <span class="ltr">${g.years}</span>`);
-const joined = list => list.map((x, i) => html`${i ? '، ' : ''}${x}`);
+const joined = list => list.map((x, i) => html`${i ? t.comma : ''}${x}`);
 /** Cars as one line of plain words, for a question. */
-export const sayCars = groups => groups.map(g => `${g.name} \u2066${g.years}\u2069`).join('، ');
+export const sayCars = groups => groups.map(g => `${g.name} \u2066${g.years}\u2069`).join(t.comma);
 
 const links = (cls, label, list, current) =>
   html`<nav class="chips ${cls}" aria-label="${label}">
@@ -96,7 +96,7 @@ export const adminOrder = o => {
       <div>
         <h3>${pick(o.name)} <span class="ltr">×${o.quantity}</span></h3>
         <p class="small muted">
-          ${o.manufacturer} ${partNo(o)}، ${t.condition[o.condition]}<br />${when(o.createdAt)}
+          ${o.manufacturer} ${partNo(o)}${t.comma}${t.condition[o.condition]}<br />${when(o.createdAt)}
         </p>
       </div>
     </div>
@@ -125,7 +125,7 @@ export const placeLine = p =>
       ><span class="shot mark">${icon('services')}</span>
       <div>
         <h3>${p.name}</h3>
-        <p class="small muted">${p.kinds.map(k => pick(services[k])).join('، ')}<br />${p.area}، ${t.gov[p.governorate]}</p>
+        <p class="small muted">${p.kinds.map(k => pick(services[k])).join(t.comma)}<br />${p.area}${t.comma}${t.gov[p.governorate]}</p>
         <p class="tags">${placeTags(p)}</p>
       </div></a
     >
@@ -148,7 +148,7 @@ export const adminPart = p =>
 export const sellerLine = o =>
   html`<li>
     <a class="textlink" href="/admin/suppliers/${o.supplierId}">${o.supplier}</a
-    ><span class="small muted">${t.condition[o.condition]}${o.status === 'paused' ? html`، ${t.desk.paused}` : ''}</span
+    ><span class="small muted">${t.condition[o.condition]}${o.status === 'paused' ? html`${t.comma}${t.desk.paused}` : ''}</span
     ><span class="price">${money(o.unitMinor)}</span>
   </li>`;
 
@@ -177,7 +177,7 @@ export function evidenceLines(makes, evidence) {
         <span class="fit ${status}">${icon(status === 'verified' ? 'check' : 'triangle')}${status === 'verified' ? a.fits : a.never}</span>
       </p>
       <p>${joined(names(cars))}</p>
-      <p class="small muted">${a.source(source)}، <span class="ltr">${revision}</span></p>
+      <p class="small muted">${a.source(source)}${t.comma}<span class="ltr">${revision}</span></p>
       <button class="textlink" type="button" data-retract="${list.map(c => c.id).join()}" data-names="${sayCars(cars)}">
         ${a.retract}
       </button>
@@ -216,7 +216,7 @@ export const linkCard = (link, canShare) =>
 
 export const searchLine = s =>
   html`<li data-term="${s.term}">
-    <span><strong>${s.term}</strong><br /><span class="small muted">${a.times(s.times)}، ${when(s.lastAt)}</span></span
+    <span><strong>${s.term}</strong><br /><span class="small muted">${a.times(s.times)}${t.comma}${when(s.lastAt)}</span></span
     ><button class="textlink" type="button" data-handled>${a.handled}</button>
   </li>`;
 

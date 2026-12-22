@@ -5,14 +5,15 @@ import { t, pick } from '../i18n.js';
 import { carSpots, watchSpots, partPhoto, icon } from '../visuals.js';
 import { carLabel, currentStep, trip, finder, sectionTiles } from '../components.js';
 import { faces } from '../vocabulary.js';
+import { mountSuggest } from '../suggest.js';
 import { symptoms } from '../domain/taxonomy.mjs';
 export async function home({ go }) {
   const car = store.car;
-  const open = (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state));
+  const open = await api.openOrder();
   return {
     title: 'App Parts',
     body: html`<div class="wrap">
- <section class="hero"><div><h1>${t.ask}</h1><p class="muted">${t.askSub}</p>${finder('')}</div>
+ <section class="hero"><div><h1>${t.ask}</h1><p class="muted">${t.askSub}</p>${finder('', true)}</div>
   <div class="bay">${car ? html`<a class="mycar" href="/garage">${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}
    ${carSpots(car, z => '/parts?zone=' + z)}
    ${car ? '' : html`<a class="btn wide" href="/garage/add">${t.addCar}</a><p class="small muted hint">${t.addCarHint}</p>`}</div></section>
@@ -23,6 +24,7 @@ export async function home({ go }) {
   <ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?zone=${s.zone}">${partPhoto(faces[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></section></div>`,
     mount(root) {
       const stop = watchSpots(root);
+      mountSuggest(root.querySelector('.finder'), go);
       root.querySelector('.finder').addEventListener('submit', e => {
         e.preventDefault();
         const q = e.target.q.value.trim();

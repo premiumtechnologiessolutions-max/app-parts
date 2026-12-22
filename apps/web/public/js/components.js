@@ -14,8 +14,25 @@ export const carLabel = c =>
 export const partNo = p => (p.partNumber ? html`<span class="ltr">${p.partNumber}</span>` : t.noNumber);
 export const mine = c =>
   html`<div class="mine">${c ? html`<a class="mycar" href="/garage">${carPhoto(c)}${carLabel(c)}<span class="swap">${t.changeCar}</span></a>` : html`<a class="mycar" href="/garage/add">${carPhoto(null)}<span><b>${t.addCar}</b><small>${t.addCarHint}</small></span>${icon('plus')}</a>`}</div>`;
-export const finder = q =>
-  html`<form class="finder" role="search" action="/parts">${icon('search')}<input class="input" name="q" type="search" maxlength="80" value="${q}" aria-label="${t.search}" placeholder="${t.search}" enterkeyhint="search"><button class="btn" aria-label="${t.searchGo}">${icon('next')}</button></form>`;
+/** What a finder offers while someone types, from `suggest` in the domain. */
+export const suggestions = found =>
+  found.map(
+    ({ zone, kind }, i) =>
+      html`<li
+        role="option"
+        id="suggest-${i}"
+        aria-selected="false"
+        data-to="${zone ? '/parts?zone=' + zone : '/parts?kind=' + kind}"
+      >
+        ${partPhoto(kind ?? faces[zone])}<span
+          ><b>${zone ? t.wholeZone(t.zone[zone]) : pick(kinds[kind])}</b
+          >${kind ? html`<small>${t.zone[kinds[kind].zone]}</small>` : ''}</span
+        >
+      </li>`,
+  );
+/** Pass `offers` where suggest.js runs, so that the field says what it does. */
+export const finder = (q, offers = false) =>
+  html`<form class="finder" role="search" action="/parts">${icon('search')}<input class="input" name="q" type="search" maxlength="80" value="${q}" aria-label="${t.search}" placeholder="${t.search}" enterkeyhint="search" ${offers ? html`role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"` : ''}><button class="btn" aria-label="${t.searchGo}">${icon('next')}</button>${offers ? html`<ul class="suggest" id="suggest" role="listbox" aria-label="${t.offered}" hidden></ul>` : ''}</form>`;
 
 export const notice = (kind, body) => html`<p class="notice ${kind}">${body}</p>`;
 

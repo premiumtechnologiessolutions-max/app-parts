@@ -71,6 +71,14 @@ export function createCustomer(client, { codes = false } = {}) {
       );
       return r.rows;
     },
+    /** Whether an order is under way, so that the home screen asks for orders only when there is one to show. */
+    async ordering(ctx) {
+      const r = await client.query(
+        "SELECT EXISTS(SELECT 1 FROM orders o JOIN cod_orders c ON c.order_id=o.id WHERE o.buyer_id=$1 AND o.state IN ('processing','shipped')) AS yes",
+        [ctx.accountId],
+      );
+      return r.rows[0].yes;
+    },
     async removeVehicle(ctx, id) {
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       const r = await client.query(

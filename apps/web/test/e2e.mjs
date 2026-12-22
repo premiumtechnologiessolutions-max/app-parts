@@ -450,6 +450,63 @@ try {
   await buyer.context().setOffline(false);
   await buyer.locator('.rows .partrow').first().waitFor();
 
+  // Parts are offered while the word is still being typed, by touch and by keyboard.
+  await buyer.goto(base + '/');
+  const box = buyer.locator('.finder input');
+  await box.pressSequentially('batar');
+  await buyer.locator('.suggest [role=option]').first().waitFor();
+  await snap(buyer, 'suggest');
+  await box.press('ArrowDown');
+  assert.equal(await box.getAttribute('aria-activedescendant'), 'suggest-0');
+  await box.press('Enter');
+  await buyer.waitForURL('**/parts?kind=battery');
+  await box.fill('فرا');
+  await buyer.locator('.suggest [data-to="/parts?zone=brakes"]').click();
+  await buyer.waitForURL('**/parts?zone=brakes');
+  await box.fill('zzzz');
+  assert.ok(await buyer.locator('.suggest').isHidden());
+  await box.fill('fren');
+  await box.press('Escape');
+  assert.ok(await buyer.locator('.suggest').isHidden());
+  assert.equal(await box.inputValue(), 'fren');
+  await box.press('Enter');
+  await buyer.waitForURL('**/parts?q=fren');
+
+  // A phone that has been here before opens from what it kept: at once without a signal, soon with a weak one.
+  const again = await open({ serviceWorkers: 'allow' });
+  await again.goto(base + '/');
+  await until('the page is kept', () => again.evaluate(async () => !!(await caches.match('/'))));
+  const releases = await again.evaluate(async () => {
+    const all = await (await caches.open((await caches.keys())[0])).keys();
+    return [
+      ...new Set(
+        all
+          .map(r => new URL(r.url).pathname.split('/'))
+          .filter(p => p[1] === 'r')
+          .map(p => p[2]),
+      ),
+    ];
+  });
+  assert.equal(releases.length, 1);
+  await again.context().setOffline(true);
+  await again.reload();
+  await again.locator('[role=alert] [data-retry]').waitFor(); // our own page, not the browser's
+  await again.context().setOffline(false);
+  await again.locator('.spots').waitFor();
+  const stuck = Promise.withResolvers();
+  await again.context().route(base + '/', async r => {
+    await stuck.promise;
+    await r.continue().catch(() => {});
+  });
+  await again.goto(base + '/', { waitUntil: 'commit' });
+  await again.locator('.spots').waitFor(); // while the network still owes us the page
+  stuck.resolve();
+  assert.equal(
+    await again.evaluate(async () => (await caches.match('/v1/shop/config')) ?? null),
+    null,
+    'answers about a person are never kept',
+  );
+
   // A second device joins with a code, once.
   await seller.goto(base + '/supplier/shop');
   await seller.locator('[data-devices] .btn').click();

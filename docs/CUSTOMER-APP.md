@@ -5,6 +5,8 @@
 | Decision | Why | Revisit when |
 |---|---|---|
 | Browser modules, no framework | Fourteen screens and a slow-network audience; nothing to build or patch | Several people work on the UI at once, or a native app starts |
+| Scripts and styles live under `/r/<release>/` and a phone keeps them for good (`apps/api/src/static-site.mjs`) | A phone that has the app asks for one small page and one answer, not for forty files. Releases are still live on the next load, because the page itself is always asked for | Someone wants a bundler: this then has to go |
+| The service worker waits 2.5 seconds for the page, then opens the one it kept | A weak signal is common here, and a blank screen is worse than yesterday's release | Two releases must never run side by side |
 | Device session instead of sign-up | First order without a password. An `HttpOnly` cookie holds a random token; the database holds its SHA-256 | Customers need their garage on a second device: add phone verification and attach it to the same account |
 | Unfinished forms are kept in the tab (`js/memory.js`) | Back, a reload or a change of language must never cost the driver what they typed | Drafts need to follow a customer across devices |
 | The delivery form's rules live in `packages/domain` and are copied to `js/domain` by `npm run share` | Instant answers on a slow network, with the server applying the very same rules | A build step exists and can bundle shared code |
@@ -30,6 +32,7 @@ What a customer reads comes from three files. All seeded offers, prices and supp
 - 349 models carry their first and last year of production from the Wikipedia article named on each. A driver may pick one year past the last, because a car can be registered late. The other 70 were already made in 1990, or have no clear source; they offer every year from 1990 to next year. When a source covers only part of a name's life, leave the years open: a missing year locks a driver out.
 - The driver may state the engine size. It is their word: it is shown to the supplier and never used to claim a fit.
 - A section leads to its kinds, a kind to its parts. A search that means one kind goes straight to it.
+- Parts are offered while someone types, from the third letter or earlier, and one tap goes to them (`suggest` in `taxonomy.mjs`, `js/suggest.js`).
 - A word nobody listed is read as the one it sounds like: `fren`, `frein`, `فران` and `فرام` all mean brakes, and `2shat` is `قشاط`. A guess counts for less than a word typed as we know it. Part numbers, makers and car names are left alone. The words it is tested with are ours: add the ones real drivers type and do not find.
 - A used part may be sold without a number. The customer is told so before ordering.
 

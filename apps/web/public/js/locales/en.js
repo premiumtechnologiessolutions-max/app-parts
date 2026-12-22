@@ -164,6 +164,7 @@ export const en = {
   sections: 'Sections',
   photoNote: 'Photos are illustrative and may differ from your car.',
   search: 'Part name or number',
+  offered: 'Parts by that name',
   searchGo: 'Search',
   addCar: 'Add your car',
   addCarHint: 'So we can tell you what fits it',

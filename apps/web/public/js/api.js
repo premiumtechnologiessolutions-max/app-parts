@@ -30,6 +30,8 @@ const query = o => {
   return s ? '?' + s : '';
 };
 const years = new Map();
+const nobody = { garage: [], suppliers: [], admin: null };
+let ordering = false; // an order is under way
 let vehicles,
   known = false; // known: this device already has a session, so personal reads are worth sending
 const mine = (path, none) =>
@@ -57,8 +59,9 @@ async function owned(path, body) {
 export const api = {
   async config() {
     const c = await call('GET', '/v1/shop/config');
-    known = c.session;
-    return c;
+    known = !!c.me;
+    ordering = !!c.me?.ordering;
+    return { ...c, me: c.me ?? nobody };
   },
   vehicles: () =>
     (vehicles ??= call('GET', '/v1/shop/vehicles').catch(e => {
@@ -81,7 +84,10 @@ export const api = {
   stock: variant => call('GET', '/v1/shop/stock' + query({ variant })),
   parts: f => call('GET', '/v1/shop/parts' + query(f)),
   part: (id, variant) => call('GET', `/v1/shop/parts/${id}` + query({ variant })),
-  me: () => mine('/v1/me', { garage: [], suppliers: [], admin: null }),
+  me: () => mine('/v1/me', nobody),
+  /** The order to show on the home screen, if there is one. Most visits have none and ask nothing. */
+  openOrder: async () =>
+    ordering ? (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state)) : undefined,
   addCar: (variantId, { nickname, engine }) =>
     owned('/v1/vehicles', { variantId, ...(nickname && { nickname }), ...(engine && { engine }) }),
   removeCar: id => call('DELETE', `/v1/me/vehicles/${id}`),
@@ -89,7 +95,10 @@ export const api = {
   addHistory: (id, r) => call('POST', `/v1/vehicles/${id}/maintenance`, r),
   orders: () => mine('/v1/me/orders', []),
   order: id => call('GET', `/v1/me/orders/${id}`),
-  placeOrder: o => owned('/v1/me/orders', o),
+  placeOrder(o) {
+    ordering = true;
+    return owned('/v1/me/orders', o);
+  },
   agree: (id, version) => call('POST', `/v1/me/orders/${id}/agree`, { version }),
   askCode: (id, lang) => call('POST', `/v1/me/orders/${id}/code`, { lang }),
   checkCode: (id, code) => call('POST', `/v1/me/orders/${id}/code/check`, { code }),

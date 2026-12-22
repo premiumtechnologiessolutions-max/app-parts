@@ -480,13 +480,14 @@ export function kindsInZone(zone) {
 const typed = (word, name) => name === word || (word.length >= 3 && name.startsWith(word));
 const says = (words, term) => words.some(w => w.split(' ').some(x => typed(term, x)));
 
-// Cars and makers that sound like a part. A test reads every name in the car list to keep this complete.
+// Cars, makers and small talk that sound like a part. A test reads every name in the car list.
 const notParts = new Set(
   [
     'accent أكسنت الميرا and آند baleno bmw byd caliber cla cls clio كليو colt كولت corsa كورسا cross كروس',
     'fiat فيات gla galant غالانت hiace إمبالا كوليوس mkx opel patriot باتريوت بيجو pilot polo بولو ram رام راش',
     'فور sienna سيينا سيل سبارك تيريوس tipo تيبو توروس tundra تندرا volvo فولفو يونغ',
     'bosch depo fag gates hella trw wix كوري',
+    'بدي بدنا بدو badde baddi bade bede عندك عندكم',
   ].flatMap(names => normalizeTerm(names).split(' ')),
 );
 const notPartNames = new Set(['إكس تريل'].map(normalizeTerm));
@@ -633,4 +634,51 @@ export function matchKinds(query) {
   ]);
   const best = Math.max(0, ...scored.map(s => s[1]));
   return best ? scored.filter(s => s[1] === best).map(s => s[0]) : [];
+}
+const written = [
+  ...new Set([...sections, ...index].flatMap(([, words]) => words.flatMap(w => [...w.split(' '), w]))),
+];
+/**
+ * Words we know that the letters so far could become. Those that are written the same come first, and then only a
+ * word that sounds exactly the same may join them: "bat" is battery and بطارية, and not boot.
+ */
+function finish(start) {
+  if (start.length < 2 || notParts.has(start) || /(\d)(?!\1)\d|[^\p{L}\d]/u.test(start)) return [];
+  const same = written.filter(w => w.startsWith(start)).sort((a, b) => a.length - b.length),
+    said = sound(start),
+    bones = consonants(said);
+  const far = w => Math.min(...[-1, 0, 1].map(n => distance(said, w.sound.slice(0, said.length + n))));
+  const alike =
+    start.length > 2 && said.length > 1 && bones
+      ? spoken
+          .filter(w => w.bones.startsWith(bones))
+          .map(w => ({ word: w.word, far: far(w) }))
+          .sort((a, b) => a.far - b.far || a.word.length - b.word.length)
+      : [];
+  const limit = same.length ? 0 : Math.min(bones.length > 1 ? 0.6 : 0.25, (alike[0]?.far ?? 0) + 0.15);
+  return [...new Set([...same, ...alike.filter(w => w.far <= limit).map(w => w.word)])].slice(0, 8);
+}
+/**
+ * What to offer while someone is still typing: {zone} for a word that means a whole section, or a {kind} of part.
+ * A word that has only begun is finished first, "batar" as بطارية, and read as a misspelling only if none fits.
+ */
+export function suggest(query, most = 6) {
+  const words = normalizeTerm(query).slice(0, 80).split(/\s+/),
+    last = words.pop(),
+    start = last.length > 4 ? last.replace(/^ال/, '') : last,
+    found = finish(start).map(w => matchKinds([...words, w].join(' ')));
+  const out = new Map(),
+    later = [];
+  for (const list of found.length ? found : [matchKinds(query)]) {
+    const zone = list.length > 1 && zones.find(z => list.join() === kindsInZone(z).join());
+    if (zone) {
+      out.set(zone, { zone });
+      later.push(...list);
+    } else for (const kind of list) out.set('kind:' + kind, { kind });
+  }
+  for (const kind of later) if (!out.has('kind:' + kind)) out.set('kind:' + kind, { kind });
+  // Words already finished decide what the last one may mean: "disk br" is a brake disc.
+  const before = words.length ? matchKinds(words.join(' ')) : [],
+    both = [...out.values()].filter(x => before.includes(x.kind));
+  return (both.length ? both : [...out.values()]).slice(0, most);
 }

@@ -34,6 +34,15 @@ export function createAppRoutes({
     admin = createAdmin(client),
     devices = createPushSubscriptions(client, push ?? {}),
     requestRoadside = createRoadsideRequest(client);
+  const mine = async ctx => {
+    const [garage, suppliers, name, ordering] = await Promise.all([
+      me.garage(ctx),
+      me.supplierOrganizations(ctx),
+      admin.who(ctx),
+      me.ordering(ctx),
+    ]);
+    return { garage, suppliers, admin: name, ordering };
+  };
   return createRoutes({
     authenticate,
     limit,
@@ -43,11 +52,11 @@ export function createAppRoutes({
         path: '/v1/shop/config',
         auth: false,
         limit: browse,
-        handle: async ({ req }) => ({
-          demo,
-          session: !!(await sessions.resolve(req.headers.cookie)),
-          pushKey: push?.vapid.publicKey ?? null,
-        }),
+        // Everything the first screen needs to know, in one answer. `me` is null on a device without a session.
+        handle: async ({ req }) => {
+          const ctx = await sessions.resolve(req.headers.cookie);
+          return { demo, pushKey: push?.vapid.publicKey ?? null, me: ctx && (await mine(ctx)) };
+        },
       },
       { method: 'GET', path: '/v1/shop/vehicles', auth: false, limit: browse, handle: () => shop.vehicles() },
       {
@@ -108,14 +117,7 @@ export function createAppRoutes({
         method: 'GET',
         path: '/v1/me',
         limit: browse,
-        handle: async ({ ctx }) => {
-          const [garage, suppliers, name] = await Promise.all([
-            me.garage(ctx),
-            me.supplierOrganizations(ctx),
-            admin.who(ctx),
-          ]);
-          return { garage, suppliers, admin: name };
-        },
+        handle: ({ ctx }) => mine(ctx),
       },
       {
         method: 'DELETE',

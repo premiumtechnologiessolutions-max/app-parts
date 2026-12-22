@@ -19,6 +19,8 @@
       type="font/woff2"
       crossorigin
     />
+    <!-- The first question the app asks. It travels with the page instead of after it. -->
+    <link rel="preload" href="/v1/shop/config" as="fetch" crossorigin />
     <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/base.css" />
     <link rel="stylesheet" href="/css/components.css" />
@@ -27,9 +29,15 @@
   </head>
   <body>
     <a class="skip" href="#main"></a>
-    <header class="top"></header>
+    <!-- Shown until the app runs. The logo is the one in visuals.js; a test compares them. -->
+    <!-- prettier-ignore -->
+    <header class="top"><a class="home-link" href="/"><span class="logo" role="img" aria-label="App Parts"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10"/><path fill-rule="evenodd" d="M18 7.500l9.100 5.250v10.500L18 28.500l-9.100-5.250v-10.500zM18 13.600a4.400 4.400 0 1 0 0 8.800 4.400 4.400 0 0 0 0-8.800z"/></svg><b aria-hidden="true">App Parts</b></span></a></header>
     <div class="demo" hidden></div>
-    <main id="main" tabindex="-1"></main>
+    <main id="main" tabindex="-1">
+      <div class="wrap stack waiting">
+        <span class="bone title"></span><span class="bone line"></span><span class="bone bar"></span>
+      </div>
+    </main>
     <nav class="tabs"></nav>
     <div class="live" aria-live="polite"></div>
     <noscript>App Parts needs JavaScript. فعّل JavaScript ليشتغل التطبيق.</noscript>

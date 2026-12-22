@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { readTokens, renderTokens, target } from '../../../scripts/build-tokens.mjs';
 import { shared } from '../../../scripts/share-domain.mjs';
 import { dictionaries } from '../public/js/i18n.js';
+import { logo } from '../public/js/visuals.js';
 import { guideSource } from '../../../packages/domain/src/guide.mjs';
 import { carAnswers, yearAnswers, findCars } from '../public/js/car-answers.js';
 import {
@@ -38,6 +39,8 @@ const sheets = readdirSync(css)
   .filter(f => f !== 'tokens.css')
   .map(f => [f, readFileSync(new URL(f, css), 'utf8').replace(/url\("data:.*?"\)/gs, '')]);
 
+test('the logo on the empty page is the one the app draws', () =>
+  assert.ok(readFileSync(new URL('../public/index.html', import.meta.url), 'utf8').includes(String(logo))));
 test('tokens.css is generated from tokens.json', () =>
   assert.equal(readFileSync(target, 'utf8'), renderTokens(readTokens())));
 

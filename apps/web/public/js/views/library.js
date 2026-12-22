@@ -137,6 +137,7 @@ export async function library() {
       )}
       ${section(l.cards, c.partGroups([part('verified', 2), part('claimed', 1), part('unknown', 1), { ...part(null, 0), partNumber: null }]))}
       ${section(l.catalogue, [
+        c.finder('', true),
         c.sectionTiles(),
         c.kindTiles(['radiator', 'water_pump', 'thermostat'], { radiator: '9200', thermostat: '1700' }),
         c.kindRows(['radiator', 'water_pump'], { radiator: '9200' }),

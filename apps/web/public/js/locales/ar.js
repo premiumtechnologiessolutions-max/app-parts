@@ -164,6 +164,7 @@ export const ar = {
   photoNote: 'الصور للتوضيح، ممكن تختلف عن سيارتك.',
   search: 'اسم القطعة أو رقمها',
   searchGo: 'فتّش',
+  offered: 'قطع بهالاسم',
   addCar: 'زيد سيارتك',
   addCarHint: 'لنقلّك شو بيركب عليها',
   changeCar: 'غيّرها',

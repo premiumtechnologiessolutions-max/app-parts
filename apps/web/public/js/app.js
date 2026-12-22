@@ -226,8 +226,7 @@ const booted = () =>
   (boot ??= api
     .config()
     .then(c => {
-      Object.assign(store, { demo: c.demo, pushKey: c.pushKey });
-      return refreshMe();
+      Object.assign(store, { demo: c.demo, pushKey: c.pushKey }, c.me);
     })
     .then(() => {
       pushSync().catch(() => {}); // a lost subscription is repaired quietly, or asked for again in the shop

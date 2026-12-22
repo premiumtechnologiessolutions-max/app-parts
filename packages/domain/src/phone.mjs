@@ -14,10 +14,10 @@ export function normalizeLebanesePhone(input) {
 
 /** Only a mobile can receive a code or be on WhatsApp. Takes a number that is already normalised. */
 export const isMobile = phone => /^\+961(?:3|70|71|76|78|79|81)\d{6}$/.test(phone);
-/** The way people here say a number: 70 123 456, 03 123 456, 01 234 567. */
+/** The way people here say a number: 70 123 456, 03 123 456, 01 234 567. Its spaces never break across two lines. */
 export function spokenPhone(phone) {
   const local = phone.replace(/^\+961/, '').replace(/^(?=\d{7}$)/, '0');
-  return local.replace(/^(\d\d)(\d{3})(\d{3})$/, '$1 $2 $3');
+  return local.replace(/^(\d\d)(\d{3})(\d{3})$/, '$1\u00a0$2\u00a0$3');
 }
 /** The six digits of a code, however they were typed or pasted. Null when they are not six digits. */
 export function readCode(input) {

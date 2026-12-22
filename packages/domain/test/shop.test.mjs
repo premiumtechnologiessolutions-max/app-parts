@@ -27,8 +27,8 @@ test('only a mobile can receive a code, and a number is shown the way people say
     ['07123456', false, '07 123 456'], // the south, one digit short of a 71 mobile
   ]) {
     assert.equal(isMobile(phone(input)), mobile, input);
-    assert.equal(spokenPhone(phone(input)), said);
-    assert.equal(phone(said), phone(input), 'what is shown can be typed back');
+    assert.equal(spokenPhone(phone(input)), said.replaceAll(' ', '\u00a0'));
+    assert.equal(phone(spokenPhone(phone(input))), phone(input), 'what is shown can be pasted back');
   }
 });
 test('a code is six digits, typed or pasted in either script', () => {

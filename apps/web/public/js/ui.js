@@ -37,6 +37,7 @@ export async function busy(button, work, label) {
   if (button.disabled) return;
   const before = button.innerHTML,
     focused = document.activeElement === button;
+  $('.live .bad')?.remove(); // the last failure is no longer news once it is tried again
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
   if (label) button.textContent = label;

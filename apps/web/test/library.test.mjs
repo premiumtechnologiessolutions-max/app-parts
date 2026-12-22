@@ -168,7 +168,7 @@ test('the total names the delivery fee as missing, free or included', () => {
 });
 test('proving a number says the order goes on, and never asks for a code on a landline', () => {
   const at = (state, more) => String(proofPanel(state, { phone: '+96170123456', ...more }));
-  assert.match(at('ask'), /70 123 456.*data-send.*data-change/s);
+  assert.match(at('ask'), /70\u00a0123\u00a0456.*data-send.*data-change/s);
   assert.match(at('sent', { again: 45 }), /one-time-code.*data-send disabled.*0:45/s);
   assert.doesNotMatch(at('sent', { again: 0 }), /data-send disabled/);
   assert.match(at('sent', { shown: '123456' }), /123456/);

@@ -202,8 +202,15 @@ try {
   await buyer.locator('[data-number] .btn').click();
   await buyer.locator('#newPhone').waitFor({ state: 'detached' });
   const codeShown = async () => (await buyer.locator('[data-proof] .notice').textContent()).match(/\d{6}/)[0];
+  // The message cannot be sent: that is said, and trying again takes the bad news away.
+  await buyer.route('**/code', r => r.fulfill({ status: 502, json: { error: { code: 'CODE_NOT_SENT' } } }), {
+    times: 1,
+  });
+  await buyer.locator('[data-proof] [data-send]').click();
+  await buyer.locator('.toast.bad').waitFor();
   await buyer.locator('[data-proof] [data-send]').click();
   await buyer.locator('#code').waitFor();
+  assert.equal(await buyer.locator('.toast.bad').count(), 0, 'an old failure stayed on the screen');
   assert.equal(await buyer.evaluate(() => document.activeElement.id), 'code');
   assert.ok(await buyer.locator('[data-proof] [data-send]').isDisabled(), 'a second code at once');
   const real = await codeShown();

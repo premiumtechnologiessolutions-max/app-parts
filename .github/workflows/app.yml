@@ -81,5 +81,6 @@ jobs:
           curl --retry 30 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:3000/health/ready || { docker logs site; exit 1; }
           curl -fsS http://127.0.0.1:3000/v1/shop/vehicles | jq -e '.data | length > 50'
           curl -fsS http://127.0.0.1:3000/ | grep -q '<title>'
+      # The image is a production one, which refuses demo data. compose.yaml sets this for the local demo too.
       - name: The demo data loads from the same image
-        run: docker run --rm --network host -e DATABASE_URL app-parts node scripts/seed-demo.mjs
+        run: docker run --rm --network host -e DATABASE_URL -e NODE_ENV=development app-parts node scripts/seed-demo.mjs

@@ -13,6 +13,7 @@ Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, 
 ## Layout
 - `apps/web/public`: the app. Native ES modules, no build step, no client dependencies.
 - `apps/api/src`: Node HTTP API that also serves the app. New routes go in `app-routes.mjs`, SQL in a service, and what a shared link says in `page-heads.mjs`.
+- `apps/demo`: the app as plain files, with its server and PostgreSQL (PGlite) inside the page, for a link anyone can try. `vercel.json` says how it is served.
 - `packages/domain/src`: shared rules, including `taxonomy.mjs` for part kinds and search words, and `guide.mjs` for what each kind does.
 - `packages/catalog/cars.json`: the cars, each with a recorded source. Real data, unlike the demo parts.
 - `database/migrations`: PostgreSQL. Stock, order and money rules live here as functions.
@@ -30,6 +31,7 @@ npm run test:race  # many buyers and a supplier on one offer at once; makes and 
 npm run test:load  # how many drivers one local server can take; docs/ARCHITECTURE.md has the last figures
 npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
 npm run test:admin # the admin's side in a browser; same needs
+npm run demo:build # makes dist/demo; npm run test:demo tries it, or BASE_URL=https://… one that is online
 npm run invite:admin -- "Name" https://site  # single-use link that makes one device an admin
 npm run test:book  # the car's book, services and warning lights in a browser; same needs
 npm run test:look  # same needs; accessibility and layout rules on every main screen

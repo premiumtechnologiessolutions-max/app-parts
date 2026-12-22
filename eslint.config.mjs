@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['prototypes/**', 'packages/assets/**', 'node_modules/**'] },
+  { ignores: ['prototypes/**', 'packages/assets/**', 'node_modules/**', 'dist/**'] },
   js.configs.recommended,
   {
     rules: {
@@ -27,6 +27,9 @@ export default [
       ],
     },
   },
+  { files: ['apps/demo/*.js'], languageOptions: { globals: { ...globals.browser, where: 'writable' } } },
+  // The demo's server runs in a browser, and its build in Node.
+  { files: ['apps/demo/**/*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   // Browser tests hand functions to the page, so both sets of globals are real there.
   { files: ['apps/web/test/**'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 ];

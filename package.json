@@ -28,13 +28,18 @@
     "test:admin": "node apps/web/test/admin.mjs",
     "test:book": "node apps/web/test/book.mjs",
     "test:look": "node apps/web/test/look.mjs",
+    "test:demo": "node apps/demo/test.mjs",
     "tokens": "node scripts/build-tokens.mjs",
     "share": "node scripts/share-domain.mjs",
+    "demo:build": "node apps/demo/build.mjs",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write ."
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^10.0.1",
+    "@noble/hashes": "^2.5.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "prettier": "^3.10.3"

@@ -34,6 +34,7 @@ npm run test:e2e   # customer orders, supplier delivers (needs a running, seeded
 ## Repository map
 - `apps/web` — the customer app and supplier screen, see `docs/CUSTOMER-APP.md`.
 - `apps/api` — the server: the API, the app's files and what a shared link says. See `docs/ARCHITECTURE.md`.
+- `apps/demo` — the same app and server inside one browser tab, to show it from a link.
 - `packages/domain` — business invariants and domain tests.
 - `database/migrations` — incremental PostgreSQL schema and transactions.
 - `database/tests` — rollback-only synthetic integration fixtures.

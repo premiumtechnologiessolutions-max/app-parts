@@ -21,6 +21,7 @@
     "invite": "node scripts/invite-supplier.mjs",
     "test": "node --test packages/domain/test/*.test.mjs",
     "test:all": "node --test packages/domain/test/*.test.mjs apps/api/test/*.test.mjs apps/web/test/*.test.mjs packages/assets/test/*.test.mjs packages/catalog/test/*.test.mjs prototypes/test/copy.test.mjs",
+    "test:race": "node apps/api/test/race.mjs",
     "test:e2e": "node apps/web/test/e2e.mjs",
     "test:look": "node apps/web/test/look.mjs",
     "tokens": "node scripts/build-tokens.mjs",

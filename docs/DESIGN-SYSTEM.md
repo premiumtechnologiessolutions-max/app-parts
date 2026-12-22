@@ -7,7 +7,7 @@ Clear first. White space, one typeface, and real-looking photographs of the driv
 ## The library
 - `packages/design-tokens/tokens.json` is the only place a colour, size, space, radius, shadow or duration is defined. `npm run tokens` writes `css/tokens.css` from it; a test fails if they drift or if a stylesheet uses a raw value.
 - `css/base.css` holds the page frame, `css/components.css` the reusable pieces, `css/screens.css` what belongs to one screen.
-- `js/components.js` holds the markup of every reusable piece, `js/supplier-components.js` those of the supplier's side, `js/admin-components.js` those of the admin's, and `js/form.js` the way every form checks what is typed. Screens compose these and do not invent their own.
+- `js/components.js` holds the markup of every reusable piece, `js/supplier-components.js` those of the supplier's side, `js/admin-components.js` those of the admin's, `js/book-components.js` those of the car's book, `js/service-components.js` and `js/light-components.js` those of the services and warning lights, and `js/form.js` the way every form checks what is typed. Screens compose these and do not invent their own.
 - `/library` shows every piece in every state. It opens only when the app runs with demo data. Add a new piece there in the same change.
 - `npm run test:look` opens the main screens at 320, 390 and 1280px in both languages and fails on: WCAG A/AA problems found by axe, text under 12.5px, targets under 44px, sideways scroll, stretched photographs, and car labels that touch or leave their frame on any car photograph.
 
@@ -30,6 +30,9 @@ Alexandria (OFL, self-hosted) for everything, 400 to 700. Seven sizes from 13 to
 
 ## Voice
 Lebanese dialect, as a mechanic you trust would say it. Buttons say what happens. Errors say how to fix it. Never claim fit, stock, arrival time or a diagnosis that the data does not support.
+
+## The car's book
+It begins with one line to write in, because a form is what makes people give up. Each thing that comes next is a road: the car is where you are now, the flag is when it is due, and it turns amber when near and red when late. The words beside it say the same, so colour is never alone. Warning lights sit on a dark square, as on a dashboard, in their own red and amber (`lamp-red`, `lamp-amber`), used nowhere else.
 
 ## The supplier's side
 A shop counter is busy, so every open order shows one filled button: the next step. Orders are grouped by whom they wait for, with the supplier's own first. Money is confirmed with its amount before an order closes. The count of unanswered orders sits on the shop tab and in the page title.

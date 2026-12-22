@@ -29,6 +29,7 @@ npm run test:race  # many buyers and a supplier on one offer at once; makes and 
 npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
 npm run test:admin # the admin's side in a browser; same needs
 npm run invite:admin -- "Name" https://site  # single-use link that makes one device an admin
+npm run test:book  # the car's book, services and warning lights in a browser; same needs
 npm run test:look  # same needs; accessibility and layout rules on every main screen
 npm run push:keys  # prints new notification keys as environment variables; never commit them
 npm run whatsapp:template  # creates the phone-code message in the owner's WhatsApp account; needs its key
@@ -54,4 +55,8 @@ npm run whatsapp:template  # creates the phone-code message in the owner's Whats
 - The admin's side never shows who an order is for: customers are promised that only their supplier sees their name, number, address and car. A test reads `admin.mjs` for it.
 - Every change an admin makes goes through a function in the database that calls `admin_name` first and `log_admin` last.
 - The words of the admin's side are in `js/admin-words.js`, so that customers never download them.
+- The car's book is the driver's word. Offer choices for a reminder, never pick one; an estimate says "about"; a page a buyer sees says nobody checked it and never holds a name, cost, note or paper.
+- Nobody is in the services directory before an admin has called. No ratings and no opinions about people.
+- Words of the car's book are in `js/book-words.js`, those of services and warning lights in `js/service-words.js`: they are downloaded with their screens. Commas between words come from `t.comma`.
+- `/roadside` and `/lights` must open without a signal. Routes marked `alone` in `app.js` do not wait for the server.
 - The repository is public: no secrets, customer data or supplier data.

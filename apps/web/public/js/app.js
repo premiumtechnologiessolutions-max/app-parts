@@ -15,6 +15,7 @@ import { orders, orderPage } from './views/orders.js';
 import { garage, addCar } from './views/garage.js';
 import { roadside } from './views/roadside.js';
 import { pushSync } from './push.js';
+import { watchErrors } from './oops.js';
 
 // The fourth word names the outline shown while the screen is on its way; see `outlines` in components.js. The fifth,
 // `alone`, marks a screen that opens without the server: it is needed most where there is no signal.
@@ -64,6 +65,7 @@ const routes = [
   ['/admin', async ctx => (await import('./views/admin.js')).admin(ctx), 'admin', 'rows'],
   ['/admin/orders', async ctx => (await import('./views/admin.js')).adminOrders(ctx), 'admin', 'order'],
   ['/admin/searches', async ctx => (await import('./views/admin.js')).adminSearches(ctx), 'admin', 'rows'],
+  ['/admin/errors', async ctx => (await import('./views/admin.js')).adminErrors(ctx), 'admin', 'rows'],
   ['/admin/log', async ctx => (await import('./views/admin.js')).adminLog(ctx), 'admin', 'rows'],
   ['/admin/parts', async ctx => (await import('./views/admin-parts.js')).adminParts(ctx), 'admin', 'finds'],
   [
@@ -105,6 +107,7 @@ const routes = [
   ],
   ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'tiles'],
 ].map(([p, view, tab, shape, alone]) => ({
+  name: p.replace(/{?:\w+/g, ':id'),
   view,
   alone: !!alone,
   shape,
@@ -126,6 +129,8 @@ const myTabs = () => [
   ...(store.admin ? [['admin', '/admin']] : []),
 ];
 const count = k => (k === 'shop' && store.waiting ? html`<b class="count">${store.waiting}</b>` : '');
+/** The kind of screen that is open, without the id in its address. */
+const tellError = watchErrors(() => routes.find(r => r.re.test(location.pathname))?.name ?? '/unknown');
 let turn = 0,
   leave,
   here, // the history step on screen
@@ -225,7 +230,10 @@ async function render({ keepScroll = false, restore = false } = {}) {
           body: html`<div class="wrap">${empty(t.notFound, t.notFoundBody, html`<a class="btn" href="/">${t.goHome}</a>`, 'side_mirror')}</div>`,
         };
   } catch (e) {
-    if (!e.code) console.error(e);
+    if (!e.code) {
+      console.error(e);
+      tellError(e);
+    }
     // A refresh that fails takes nothing away: the page stays, and says why it is not newer.
     if (keepScroll && shown && e.status !== 404) {
       if (mine !== turn) return;

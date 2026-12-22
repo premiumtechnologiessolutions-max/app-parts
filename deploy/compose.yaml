@@ -20,7 +20,7 @@ services:
   # Runs once at each start: the schema, the cars and the app's own rights. The app waits for it.
   prepare:
     image: ${PROJECT}-app:current
-    build: ..
+    build: { context: .., args: { COMMIT: '${COMMIT:-}' } }
     command: [sh, -c, node scripts/migrate.mjs && node scripts/import-cars.mjs && node scripts/grant-app.mjs && $$SEED]
     environment:
       DATABASE_URL: postgres://owner:${OWNER_DB_PASSWORD}@db/parts

@@ -413,6 +413,7 @@ export const en = {
     SHOP_DEVICE:
       'This device belongs to a shop or an admin, so it gives no code. Use another phone for your car.',
     ENOUGH_DEVICES: 'The garage is open on 10 devices, which is the limit.',
+    GARAGE_FULL: 'You have 20 cars, which is the limit. Remove one to add another.',
     BOOK_FULL: 'The book is full. Delete something old first.',
     INVALID_SERVICE: 'Pick what they do.',
     INVALID_PLACE_NAME: 'Write the name, at least two letters.',

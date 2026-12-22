@@ -3,12 +3,13 @@ import { createShop } from './shop.mjs';
 import { createCustomer } from './customer.mjs';
 import { createRoadsideRequest } from './roadside-request.mjs';
 import { createSupplierDesk } from './supplier-desk.mjs';
+import { createPhoneErrors } from './phone-errors.mjs';
 import { createCarBook } from './car-book.mjs';
 import { createPlaces } from './places.mjs';
 import { createAdmin } from './admin.mjs';
 import { createPushSubscriptions } from './push.mjs';
 import { createPhoneCodes } from './phone-codes.mjs';
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 
 const browse = { name: 'browse', perMinute: 600 },
   write = { name: 'write', perMinute: 30 },
@@ -17,7 +18,8 @@ const browse = { name: 'browse', perMinute: 600 },
   newDevice = { name: 'device', perMinute: 30 },
   newOrder = { name: 'order', perMinute: 20 },
   newCode = { name: 'code', perMinute: 20 },
-  newMiss = { name: 'miss', perMinute: 10 };
+  newMiss = { name: 'miss', perMinute: 10 },
+  oops = { name: 'oops', perMinute: 10 };
 
 export function createAppRoutes({
   client,
@@ -34,6 +36,7 @@ export function createAppRoutes({
     phones = createPhoneCodes(client, { send: codes, logger }),
     book = createCarBook(client),
     places = createPlaces(client),
+    phoneErrors = createPhoneErrors(client, { logger }),
     desk = createSupplierDesk(client),
     admin = createAdmin(client),
     devices = createPushSubscriptions(client, push ?? {}),
@@ -46,6 +49,15 @@ export function createAppRoutes({
       me.ordering(ctx),
     ]);
     return { garage, suppliers, admin: name, ordering };
+  };
+  // An order, a supplier or an admin may change what is for sale, also when the change is refused halfway.
+  const changesStock = r => r.method !== 'GET' && /^\/v1\/(supplier|admin|me\/orders)/.test(r.path);
+  const thenForget = handle => async args => {
+    try {
+      return await handle(args);
+    } finally {
+      shop.changed();
+    }
   };
   return createRoutes({
     authenticate,
@@ -112,6 +124,17 @@ export function createAppRoutes({
         limit: browse,
         handle: ({ query }) => places.list(query),
       },
+      {
+        method: 'POST',
+        path: '/v1/errors',
+        auth: false,
+        limit: oops,
+        status: 201,
+        handle: ({ req, body }) => {
+          if (req.headers['x-app-parts'] !== '1') throw new ServiceError('CROSS_SITE_REQUEST', 403);
+          return phoneErrors.note(body);
+        },
+      },
       // A car's history, for whoever its owner sent the link to.
       {
         method: 'GET',
@@ -158,6 +181,13 @@ export function createAppRoutes({
         path: '/v1/me',
         limit: browse,
         handle: ({ ctx }) => mine(ctx),
+      },
+      {
+        method: 'POST',
+        path: '/v1/me/vehicles',
+        limit: write,
+        status: 201,
+        handle: ({ ctx, body }) => me.addVehicle(ctx, body),
       },
       {
         method: 'DELETE',
@@ -396,6 +426,7 @@ export function createAppRoutes({
         ['/suppliers', ({ ctx }) => admin.suppliers(ctx)],
         ['/suppliers/:id', ({ ctx, params }) => admin.supplier(ctx, params.id)],
         ['/searches', ({ ctx }) => admin.searches(ctx)],
+        ['/errors', ({ ctx }) => admin.errors(ctx)],
         ['/log', ({ ctx }) => admin.log(ctx)],
         ['/places', ({ ctx }) => admin.places(ctx)],
         ['/places/:id', ({ ctx, params }) => admin.place(ctx, params.id)],
@@ -415,6 +446,7 @@ export function createAppRoutes({
         ],
         ['POST', '/places', ({ ctx, body }) => admin.savePlace(ctx, null, body)],
         ['PUT', '/places/:id', ({ ctx, params, body }) => admin.savePlace(ctx, params.id, body)],
+        ['POST', '/errors/settle', ({ ctx, body }) => admin.settleError(ctx, body)],
         ['POST', '/searches/forget', ({ ctx, body }) => admin.forgetSearch(ctx, body)],
       ].map(([method, path, handle]) => ({ method, path: '/v1/admin' + path, limit: write, handle })),
       ...[
@@ -433,6 +465,6 @@ export function createAppRoutes({
         limit: write,
         handle,
       })),
-    ],
+    ].map(r => (changesStock(r) ? { ...r, handle: thenForget(r.handle) } : r)),
   });
 }

@@ -1,4 +1,4 @@
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 export async function readJson(req, maxBytes = 16384) {
   if (!/^application\/json(?:\s*;.*)?$/i.test(req.headers['content-type'] ?? ''))
     throw new ServiceError('UNSUPPORTED_MEDIA_TYPE', 415);

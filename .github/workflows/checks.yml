@@ -1,0 +1,119 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  DATABASE_URL: postgres://app:ci-only-password@localhost:5432/app_parts
+jobs:
+  code:
+    name: Code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: shellcheck -x deploy/*.sh
+      - run: npm run test:all
+
+  database:
+    name: Database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services: &postgres
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: app, POSTGRES_PASSWORD: ci-only-password, POSTGRES_DB: app_parts }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U app -d app_parts" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: From nothing to today, and again with nothing to do
+        run: npm run migrate && npm run migrate
+      - name: Rules that live in the database
+        run: for f in database/tests/*.sql; do echo "$f"; psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f" || exit 1; done
+      - name: Many people on one offer at once
+        run: npm run seed:demo && npm run test:race
+      - name: Many drivers at once, and every answer right
+        run: |
+          TRUST_PROXY=1 DEMO_DATA=1 npm start &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/health/ready
+          npm run test:load
+
+  journeys:
+    name: In a browser (${{ matrix.what }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: orders, tests: e2e }
+          - { what: admin and book, tests: admin book }
+          - { what: looks, tests: look }
+    services: *postgres
+    env:
+      DEMO_DATA: '1'
+      PHONE_CODES: test
+      PUSH_TEST_ORIGIN: http://127.0.0.1:4010
+      APP_DB_PASSWORD: ci-only-password-for-the-app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run migrate && npm run seed:demo
+      - name: Start it as on a real server, with a database role that owns nothing
+        run: |
+          node scripts/grant-app.mjs
+          npm run -s push:keys | sed 's/^/export /' > "$RUNNER_TEMP/push-keys"
+          . "$RUNNER_TEMP/push-keys"
+          DATABASE_URL=postgres://app_web:$APP_DB_PASSWORD@localhost:5432/app_parts nohup npm start > app.log 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/health/ready
+      - run: for t in ${{ matrix.tests }}; do SCREENSHOT_DIR=screens/$t npm run test:$t || exit 1; done
+      - run: cat app.log
+        if: failure()
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: screens-${{ strategy.job-index }}
+          path: screens
+          if-no-files-found: ignore
+          retention-days: 7
+
+  server:
+    # Oracle's free servers are ARM, most others are not.
+    name: On a server (${{ matrix.machine }})
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Install, back up, restore, update and go back, as docs/HOSTING.md says
+        run: deploy/test.sh
+
+  # The one check to require before a merge.
+  passed:
+    name: Everything passed
+    if: always()
+    needs: [code, database, journeys, server]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = false

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 
 const COOKIE = 'ap_session';
 // As long as browsers keep a cookie. Each visit starts it again, so a book that is opened once a year stays open.

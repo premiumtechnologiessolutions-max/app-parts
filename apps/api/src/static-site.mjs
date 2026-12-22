@@ -92,7 +92,8 @@ export async function loadSite(root) {
           ? 'public, max-age=86400, stale-while-revalidate=2592000' // a changed photograph is seen within a day
           : 'no-cache';
   }
-  return function serve(req, res) {
+  return Object.assign(serve, { release });
+  function serve(req, res) {
     if (!['GET', 'HEAD'].includes(req.method)) return false;
     let path;
     try {
@@ -123,5 +124,5 @@ export async function loadSite(root) {
     res.setHeader('Content-Length', body.length);
     res.end(req.method === 'HEAD' ? undefined : body);
     return true;
-  };
+  }
 }

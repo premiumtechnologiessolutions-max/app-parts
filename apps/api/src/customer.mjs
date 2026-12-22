@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { checkContact } from '../../../packages/domain/src/contact.mjs';
 import { checkDelivery } from '../../../packages/domain/src/offer.mjs';
 import { isMobile } from '../../../packages/domain/src/phone.mjs';
 import { carNow } from './car-book.mjs';
+import { engines } from '../../../packages/domain/src/engine.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 
 const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
@@ -66,6 +67,30 @@ export function createCustomer(client, { codes = false } = {}) {
         [ctx.accountId],
       );
       return r.rows;
+    },
+    async addVehicle(ctx, input) {
+      if (!only(input, ['variantId', 'nickname', 'engine']) || !isUuid(input.variantId))
+        throw new ServiceError('INVALID_VEHICLE', 400);
+      const { nickname = null, engine = null } = input;
+      if (
+        nickname !== null &&
+        (typeof nickname !== 'string' || !nickname.trim() || nickname.trim().length > 80)
+      )
+        throw new ServiceError('INVALID_NICKNAME', 400);
+      if (engine !== null && !engines.includes(engine)) throw new ServiceError('INVALID_ENGINE', 400);
+      const r = await client.query(
+        `INSERT INTO vehicles(id,owner_id,variant_id,nickname,engine_said) SELECT $1,$2,id,$4,$5 FROM vehicle_variants
+         WHERE id=$3 AND (SELECT count(*) FROM vehicles WHERE owner_id=$2 AND archived_at IS NULL)<20 RETURNING id,variant_id AS "variantId",nickname`,
+        [randomUUID(), ctx.accountId, input.variantId, nickname?.trim() ?? null, engine],
+      );
+      if (r.rows[0]) return r.rows[0];
+      const full = await client.query(
+        'SELECT count(*)>=20 AS yes FROM vehicles WHERE owner_id=$1 AND archived_at IS NULL',
+        [ctx.accountId],
+      );
+      throw full.rows[0]?.yes
+        ? new ServiceError('GARAGE_FULL', 409)
+        : new ServiceError('UNKNOWN_VARIANT', 422);
     },
     async supplierOrganizations(ctx) {
       const r = await client.query(

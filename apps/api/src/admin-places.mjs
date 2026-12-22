@@ -1,4 +1,4 @@
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 import { checkPlace } from '../../../packages/domain/src/services.mjs';
 
 const fields = `p.id,p.kinds,p.name,p.governorate,p.area,p.phone,p.comes,p.always,p.state,p.checked_at AS "checkedAt",p.created_at AS "createdAt",

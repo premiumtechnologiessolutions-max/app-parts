@@ -157,6 +157,7 @@ async function openShop() {
       '/admin/places',
       '/admin/places/add',
       '/admin/searches',
+      '/admin/errors',
       '/admin/log',
     ],
     names: Object.fromEntries([
@@ -191,7 +192,7 @@ async function check(lang, width, { hasCar = true, shop } = {}) {
   if (hasCar && !shop) {
     const headers = { 'X-App-Parts': '1' };
     await context.request.post(`${base}/v1/session`, { headers });
-    const added = await context.request.post(`${base}/v1/vehicles`, {
+    const added = await context.request.post(`${base}/v1/me/vehicles`, {
       headers,
       data: { variantId: corolla.id },
     });

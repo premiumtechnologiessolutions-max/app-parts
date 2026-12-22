@@ -1,4 +1,4 @@
-import { ServiceError } from './vehicle-service.mjs';
+import { ServiceError } from './service-error.mjs';
 import { readJson } from './json-body.mjs';
 
 /**

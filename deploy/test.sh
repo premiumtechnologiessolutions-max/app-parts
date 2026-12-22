@@ -40,7 +40,7 @@ jar=$(mktemp)
 me() { ask -b "$jar" -c "$jar" -H 'X-App-Parts: 1' -H 'Content-Type: application/json' "$@"; }
 me -X POST https://localhost/v1/session >/dev/null
 variant=$(ask 'https://localhost/v1/shop/vehicles/years?make=Toyota&model=Corolla' | jq -r '.data[0].id')
-car=$(me -d "{\"variantId\":\"$variant\"}" https://localhost/v1/vehicles | jq -r .data.id)
+car=$(me -d "{\"variantId\":\"$variant\"}" https://localhost/v1/me/vehicles | jq -r .data.id)
 book=https://localhost/v1/me/cars/$car
 entry=$(me -d '{"topic":"oil","on":"2026-01-02","km":80000,"cost":"45","everyKm":5000}' "$book/entries" | jq -r .data.id)
 me -X PUT -d '{"km":81000}' "$book/odometer" >/dev/null
@@ -84,6 +84,8 @@ ask https://localhost/health/ready >/dev/null
 
 step 'Update, then an update that does not start'
 SKIP_PULL=1 "$here/update.sh"
+[ "$(ask https://localhost/health/version | jq -r .commit)" = "$(git -C "$here/.." rev-parse HEAD)" ]
+fails dc exec -T app npm --version
 echo 'throw new Error("broken on purpose");' >>"$here/../apps/api/src/bootstrap.mjs"
 fails env SKIP_PULL=1 "$here/update.sh"
 grep -q 'the one before is running again' /tmp/out

@@ -15,23 +15,10 @@ export function readWhatsApp(env, k, as) {
 }
 export function readConfig(env) {
   const required = k => need(env, k);
-  const https = k => {
-    const u = new URL(required(k));
-    if (u.protocol !== 'https:' || u.username || u.password || u.hash) throw new Error('Invalid ' + k);
-    return u.href;
-  };
   const databaseUrl = required('DATABASE_URL');
   if (!['postgres:', 'postgresql:'].includes(new URL(databaseUrl).protocol))
     throw new Error('Invalid DATABASE_URL');
-  // Device sessions work on their own. OIDC is optional, but never half-configured.
-  const usesOidc = ['OIDC_ISSUER', 'OIDC_JWKS_URL', 'OIDC_AUDIENCE'].some(k => env[k] !== undefined);
-  let oidc = {};
-  if (usesOidc) {
-    const issuer = required('OIDC_ISSUER');
-    https('OIDC_ISSUER');
-    oidc = { issuer, jwksUrl: https('OIDC_JWKS_URL'), audience: required('OIDC_AUDIENCE') };
-  }
-  // Browser notifications are optional too. The private key signs every one of them.
+  // Browser notifications are optional. The private key signs every one of them.
   let push = null;
   if (['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'].some(k => env[k])) {
     const subject = required('VAPID_SUBJECT');
@@ -60,7 +47,6 @@ export function readConfig(env) {
     throw new Error('PHONE_CODES=test is for the demo only');
   return {
     databaseUrl,
-    ...oidc,
     push,
     phoneCodes,
     whatsapp: phoneCodes === 'whatsapp' ? readWhatsApp(env, 'WHATSAPP_PHONE_ID', 'phoneId') : null,
@@ -69,5 +55,6 @@ export function readConfig(env) {
     production,
     demo,
     trustProxy: env.TRUST_PROXY === '1',
+    commit: /^[0-9a-f]{7,40}$/.test(env.COMMIT ?? '') ? env.COMMIT : null, // set when the image is built
   };
 }

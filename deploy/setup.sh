@@ -47,14 +47,20 @@ fi
 
 mkdir -p "backups/961-$MODE"
 say 'Starting'
-up() { dc up -d --build --remove-orphans; }
-# Once more after a moment: a port that something else has just let go of can take a few seconds to be free.
-{ { up || { sleep 10 && up; }; } && healthy; } || {
-  dc ps -a
-  dc logs --tail 40
-  taken=$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v docker || true)
+if [ -z "$(dc ps -q --status running web)" ]; then
+  # Docker would find a taken port only at the very end, and might then start the web server without its ports.
+  for _ in 1 2 3 4 5 6; do
+    taken=$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null || true)
+    [ -n "$taken" ] || break
+    sleep 5
+  done
   [ -z "$taken" ] || stop "Another program on this server holds port 80 or 443, often apache2 or nginx. Stop it and run this again:
 $taken"
+  dc rm -sf web >/dev/null 2>&1 || true # what a failed start left behind
+fi
+{ dc up -d --build --remove-orphans && healthy; } || {
+  dc ps -a
+  dc logs --tail 40
   stop 'The site did not answer. The lines above say why.'
 }
 site=$(setting SITE)

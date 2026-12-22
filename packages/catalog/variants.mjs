@@ -12,11 +12,16 @@ export function carId(make, model, year) {
   const h = createHash('sha256').update(`app-parts-car:${make}|${model}|${year}`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
-/** `lastYear` is the newest model year on sale, which is next year's. */
+/** `lastYear` is the newest model year on sale, which is next year's. `to` is the last year of production, and a car
+ *  built then may be registered as the next year's, so that year stays open. */
 export function* variants(lastYear, { makes } = catalog) {
   for (const { make, ar, models } of makes)
     for (const m of models)
-      for (let year = Math.max(m.from ?? firstYear, firstYear); year <= (m.to ?? lastYear); year++)
+      for (
+        let year = Math.max(m.from ?? firstYear, firstYear);
+        year <= Math.min(m.to + 1 || lastYear, lastYear);
+        year++
+      )
         yield {
           id: carId(make, m.model, year),
           make,

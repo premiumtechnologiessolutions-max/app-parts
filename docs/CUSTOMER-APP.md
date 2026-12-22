@@ -21,12 +21,12 @@ What a customer reads comes from three files. All seeded offers, prices and supp
 
 | File | Holds | Source |
 |---|---|---|
-| `packages/catalog/cars.json` | 54 makes and 419 models, in both languages | Each model has a Wikidata item. Those seen for sale in Lebanon also name where |
+| `packages/catalog/cars.json` | 54 makes and 419 models, in both languages | Each model has a Wikidata item, and most a Wikipedia article for their years. Those seen for sale in Lebanon also name where |
 | `packages/domain/src/taxonomy.mjs` | 68 kinds of part in 13 sections, the words people use for them and nine symptoms | Written by us |
 | `packages/domain/src/guide.mjs` | What each kind does, when to have it checked, what must match | Written by us. No mechanic has reviewed it, and the screen says so |
 
 - `npm run cars` puts the cars in the database. It is safe to repeat and right for production. A car's id is made from its make, model and year, so a garage never loses its car. A model that leaves the file is hidden, not deleted.
-- Years run from 1990 to next year for every model, because we have no source for production years. A driver can therefore pick a year in which the model was not made. `from`, `to` and `years` in `cars.json` narrow a model once a source is recorded.
+- 349 models carry their first and last year of production from the Wikipedia article named on each. A driver may pick one year past the last, because a car can be registered late. The other 70 were already made in 1990, or have no clear source; they offer every year from 1990 to next year. When a source covers only part of a name's life, leave the years open: a missing year locks a driver out.
 - The driver may state the engine size. It is their word: it is shown to the supplier and never used to claim a fit.
 - A section leads to its kinds, a kind to its parts. A search that means one kind goes straight to it.
 - A used part may be sold without a number. The customer is told so before ordering.
@@ -78,7 +78,6 @@ A lock screen is public, so a notice carries the part, quantity and total and ne
 ## Before real customers
 - Reviewed fitment evidence and real suppliers. The cars are real; every seeded part, price and supplier is invented.
 - A mechanic who reads `guide.mjs` and puts their name in `reviewedBy`.
-- Sourced production years for the cars.
 - HTTPS, `NODE_ENV=production`, `TRUST_PROXY=1` behind exactly one proxy, and database backups.
 - A database role limited to what the app needs. The app currently connects as the schema owner.
 - Notification keys on the server, and a trial on real Android and iPhone devices. So far delivery is proven only against a test push service and Chromium.

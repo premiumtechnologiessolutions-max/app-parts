@@ -15,7 +15,9 @@ test('every car names its source, and every source says what it is and when it w
     assert.match(m.wikidata, /^Q\d+$/, name);
     for (const s of [m.seen ?? []].flat()) assert.ok(catalog.sources[s], `${name}: ${s}`);
     // A narrower span of years is a claim, so it needs a source of its own.
-    if (m.from || m.to) assert.ok(catalog.sources[m.years], `${name}: years without a source`);
+    if (m.from || m.to) assert.ok(catalog.sources[m.years] && m.article, `${name}: years without a source`);
+    if (m.from && m.to) assert.ok(m.from <= m.to, name);
+    if (m.from) assert.ok(m.from > firstYear && m.from <= 2026, name);
   }
 });
 test('names are complete, unique and typed like names', () => {
@@ -34,10 +36,10 @@ test('a car keeps its id for ever, and no two share one', () => {
   assert.equal(new Set(all.map(v => v.id)).size, all.length);
   assert.ok(all.every(v => v.model_year >= firstYear && v.model_year <= 2027));
 });
-test('sourced years narrow the list, and the rest stay open to the driver', () => {
+test('sourced years narrow the list with a year to spare, and the rest stay open to the driver', () => {
   const model = more => ({ model: 'M', body: 'suv', wikidata: 'Q1', ...more });
   const years = m =>
     [...variants(2027, { makes: [{ make: 'T', ar: 'ت', models: [m] }] })].map(v => v.model_year);
-  assert.deepEqual(years(model({ from: 2003, to: 2005 })), [2003, 2004, 2005]);
+  assert.deepEqual(years(model({ from: 2003, to: 2005 })), [2003, 2004, 2005, 2006]);
   assert.deepEqual([years(model({ from: 1971 }))[0], years(model({})).at(-1)], [firstYear, 2027]);
 });

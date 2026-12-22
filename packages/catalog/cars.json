@@ -23,6 +23,12 @@
       "url": "https://www.olx.com.lb/vehicles/cars-for-sale/",
       "retrieved": "2026-12-21",
       "says": "Seen for sale in Lebanon."
+    },
+    "wikipedia": {
+      "title": "Wikipedia, CC BY-SA 4.0",
+      "url": "https://en.wikipedia.org/wiki/",
+      "retrieved": "2026-12-22",
+      "says": "First and last year of production, in the article named on each model."
     }
   },
   "makes": [
@@ -42,13 +48,20 @@
           "ar": "يارس",
           "body": "hatch",
           "wikidata": "Q6902966",
+          "from": 1999,
+          "years": "wikipedia",
+          "article": "Toyota Yaris",
           "seen": "market-2026"
         },
         {
           "model": "Echo",
           "ar": "إيكو",
           "body": "sedan",
-          "wikidata": "Q1518802"
+          "wikidata": "Q1518802",
+          "from": 1999,
+          "to": 2012,
+          "years": "wikipedia",
+          "article": "Toyota Platz"
         },
         {
           "model": "Camry",
@@ -60,36 +73,54 @@
           "model": "Avalon",
           "ar": "أفالون",
           "body": "sedan",
-          "wikidata": "Q1417715"
+          "wikidata": "Q1417715",
+          "from": 1994,
+          "years": "wikipedia",
+          "article": "Toyota Avalon"
         },
         {
           "model": "Prius",
           "ar": "بريوس",
           "body": "hatch",
-          "wikidata": "Q213115"
+          "wikidata": "Q213115",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Toyota Prius"
         },
         {
           "model": "RAV4",
           "ar": "راف 4",
           "body": "suv",
-          "wikidata": "Q819982"
+          "wikidata": "Q819982",
+          "from": 1994,
+          "years": "wikipedia",
+          "article": "Toyota RAV4"
         },
         {
           "model": "C-HR",
           "body": "suv",
-          "wikidata": "Q24732059"
+          "wikidata": "Q24732059",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Toyota C-HR"
         },
         {
           "model": "Corolla Cross",
           "ar": "كورولا كروس",
           "body": "suv",
-          "wikidata": "Q97094785"
+          "wikidata": "Q97094785",
+          "from": 2020,
+          "years": "wikipedia",
+          "article": "Toyota Corolla Cross"
         },
         {
           "model": "Highlander",
           "ar": "هايلندر",
           "body": "suv",
-          "wikidata": "Q1421661"
+          "wikidata": "Q1421661",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Toyota Highlander"
         },
         {
           "model": "Hilux",
@@ -117,6 +148,10 @@
           "ar": "إف جي كروزر",
           "body": "suv",
           "wikidata": "Q1342708",
+          "from": 2006,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Toyota FJ Cruiser",
           "seen": "listings-2026"
         },
         {
@@ -129,49 +164,73 @@
           "model": "Sequoia",
           "ar": "سيكويا",
           "body": "suv",
-          "wikidata": "Q1512971"
+          "wikidata": "Q1512971",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Toyota Sequoia"
         },
         {
           "model": "Tacoma",
           "ar": "تاكوما",
           "body": "pickup",
-          "wikidata": "Q1581540"
+          "wikidata": "Q1581540",
+          "from": 1995,
+          "years": "wikipedia",
+          "article": "Toyota Tacoma"
         },
         {
           "model": "Tundra",
           "ar": "تندرا",
           "body": "pickup",
-          "wikidata": "Q1353337"
+          "wikidata": "Q1353337",
+          "from": 1999,
+          "years": "wikipedia",
+          "article": "Toyota Tundra"
         },
         {
           "model": "Avanza",
           "ar": "أفانزا",
           "body": "suv",
-          "wikidata": "Q1820293"
+          "wikidata": "Q1820293",
+          "from": 2003,
+          "years": "wikipedia",
+          "article": "Toyota Avanza"
         },
         {
           "model": "Innova",
           "ar": "إينوفا",
           "body": "suv",
-          "wikidata": "Q1402888"
+          "wikidata": "Q1402888",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Toyota Innova"
         },
         {
           "model": "Rush",
           "ar": "راش",
           "body": "suv",
-          "wikidata": "Q2447201"
+          "wikidata": "Q2447201",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Toyota Rush"
         },
         {
           "model": "Fortuner",
           "ar": "فورتشنر",
           "body": "suv",
-          "wikidata": "Q1424419"
+          "wikidata": "Q1424419",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Toyota Fortuner"
         },
         {
           "model": "Sienna",
           "ar": "سيينا",
           "body": "suv",
-          "wikidata": "Q1139368"
+          "wikidata": "Q1139368",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Toyota Sienna"
         },
         {
           "model": "HiAce",
@@ -196,7 +255,10 @@
           "model": "Almera",
           "ar": "ألميرا",
           "body": "sedan",
-          "wikidata": "Q1141759"
+          "wikidata": "Q1141759",
+          "from": 1995,
+          "years": "wikipedia",
+          "article": "Nissan Almera"
         },
         {
           "model": "Sentra",
@@ -208,13 +270,19 @@
           "model": "Altima",
           "ar": "ألتيما",
           "body": "sedan",
-          "wikidata": "Q636791"
+          "wikidata": "Q636791",
+          "from": 1992,
+          "years": "wikipedia",
+          "article": "Nissan Altima"
         },
         {
           "model": "Maxima",
           "ar": "ماكسيما",
           "body": "sedan",
-          "wikidata": "Q377287"
+          "wikidata": "Q377287",
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Nissan Maxima"
         },
         {
           "model": "Micra",
@@ -226,49 +294,73 @@
           "model": "Tiida",
           "ar": "تيدا",
           "body": "hatch",
-          "wikidata": "Q530013"
+          "wikidata": "Q530013",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Nissan Tiida"
         },
         {
           "model": "Note",
           "ar": "نوت",
           "body": "hatch",
-          "wikidata": "Q776328"
+          "wikidata": "Q776328",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Nissan Note"
         },
         {
           "model": "Juke",
           "ar": "جوك",
           "body": "suv",
-          "wikidata": "Q1415815"
+          "wikidata": "Q1415815",
+          "from": 2010,
+          "years": "wikipedia",
+          "article": "Nissan Juke"
         },
         {
           "model": "Kicks",
           "ar": "كيكس",
           "body": "suv",
-          "wikidata": "Q26186522"
+          "wikidata": "Q26186522",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Nissan Kicks"
         },
         {
           "model": "Qashqai",
           "ar": "قشقاي",
           "body": "suv",
-          "wikidata": "Q926124"
+          "wikidata": "Q926124",
+          "from": 2006,
+          "years": "wikipedia",
+          "article": "Nissan Qashqai"
         },
         {
           "model": "X-Trail",
           "ar": "إكس تريل",
           "body": "suv",
-          "wikidata": "Q1135638"
+          "wikidata": "Q1135638",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Nissan X-Trail"
         },
         {
           "model": "Rogue",
           "ar": "روغ",
           "body": "suv",
-          "wikidata": "Q1993846"
+          "wikidata": "Q1993846",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "Nissan Rogue"
         },
         {
           "model": "Murano",
           "ar": "مورانو",
           "body": "suv",
-          "wikidata": "Q1278086"
+          "wikidata": "Q1278086",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Nissan Murano"
         },
         {
           "model": "Pathfinder",
@@ -287,7 +379,10 @@
           "model": "Armada",
           "ar": "أرمادا",
           "body": "suv",
-          "wikidata": "Q611158"
+          "wikidata": "Q611158",
+          "from": 2003,
+          "years": "wikipedia",
+          "article": "Nissan Armada"
         },
         {
           "model": "Navara",
@@ -312,6 +407,9 @@
           "ar": "بيكانتو",
           "body": "hatch",
           "wikidata": "Q494465",
+          "from": 2003,
+          "years": "wikipedia",
+          "article": "Kia Picanto",
           "seen": "market-2025"
         },
         {
@@ -319,104 +417,160 @@
           "ar": "ريو",
           "body": "sedan",
           "wikidata": "Q493781",
+          "from": 1999,
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Kia Rio",
           "seen": "listings-2026"
         },
         {
           "model": "Cerato",
           "ar": "سيراتو",
           "body": "sedan",
-          "wikidata": "Q489832"
+          "wikidata": "Q489832",
+          "from": 2003,
+          "years": "wikipedia",
+          "article": "Kia Cerato"
         },
         {
           "model": "Forte",
           "ar": "فورتي",
           "body": "sedan",
           "wikidata": "Q489621",
+          "from": 2008,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Kia Forte",
           "seen": "listings-2026"
         },
         {
           "model": "Pegas",
           "ar": "بيغاس",
           "body": "sedan",
-          "wikidata": "Q29578353"
+          "wikidata": "Q29578353",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Kia Pegas"
         },
         {
           "model": "Optima",
           "ar": "أوبتيما",
           "body": "sedan",
-          "wikidata": "Q498936"
+          "wikidata": "Q498936",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Kia Optima"
         },
         {
           "model": "K5",
           "body": "sedan",
-          "wikidata": "Q12586722"
+          "wikidata": "Q12586722",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Kia K5"
         },
         {
           "model": "Cadenza",
           "ar": "كادينزا",
           "body": "sedan",
-          "wikidata": "Q483342"
+          "wikidata": "Q483342",
+          "from": 2009,
+          "to": 2021,
+          "years": "wikipedia",
+          "article": "Kia Cadenza"
         },
         {
           "model": "Soul",
           "ar": "سول",
           "body": "hatch",
-          "wikidata": "Q420780"
+          "wikidata": "Q420780",
+          "from": 2008,
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Kia Soul"
         },
         {
           "model": "Carens",
           "ar": "كارنز",
           "body": "hatch",
-          "wikidata": "Q488191"
+          "wikidata": "Q488191",
+          "from": 1999,
+          "years": "wikipedia",
+          "article": "Kia Carens"
         },
         {
           "model": "Carnival",
           "ar": "كارنيفال",
           "body": "suv",
-          "wikidata": "Q488173"
+          "wikidata": "Q488173",
+          "from": 1998,
+          "years": "wikipedia",
+          "article": "Kia Carnival"
         },
         {
           "model": "Stonic",
           "ar": "ستونيك",
           "body": "suv",
-          "wikidata": "Q31208577"
+          "wikidata": "Q31208577",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Kia Stonic"
         },
         {
           "model": "Seltos",
           "ar": "سيلتوس",
           "body": "suv",
-          "wikidata": "Q65044174"
+          "wikidata": "Q65044174",
+          "from": 2019,
+          "years": "wikipedia",
+          "article": "Kia Seltos"
         },
         {
           "model": "Sonet",
           "ar": "سونيت",
           "body": "suv",
-          "wikidata": "Q97613890"
+          "wikidata": "Q97613890",
+          "from": 2020,
+          "years": "wikipedia",
+          "article": "Kia Sonet"
         },
         {
           "model": "Sportage",
           "ar": "سبورتاج",
           "body": "suv",
           "wikidata": "Q145527",
+          "from": 1993,
+          "years": "wikipedia",
+          "article": "Kia Sportage",
           "seen": "listings-2026"
         },
         {
           "model": "Sorento",
           "ar": "سورنتو",
           "body": "suv",
-          "wikidata": "Q489836"
+          "wikidata": "Q489836",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Kia Sorento"
         },
         {
           "model": "Telluride",
           "ar": "تيلورايد",
           "body": "suv",
-          "wikidata": "Q23058524"
+          "wikidata": "Q23058524",
+          "from": 2019,
+          "years": "wikipedia",
+          "article": "Kia Telluride"
         },
         {
           "model": "Mohave",
           "ar": "موهافي",
           "body": "suv",
-          "wikidata": "Q484201"
+          "wikidata": "Q484201",
+          "from": 2008,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Kia Mohave"
         }
       ]
     },
@@ -428,36 +582,56 @@
           "model": "i10",
           "body": "hatch",
           "wikidata": "Q494384",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "Hyundai i10",
           "seen": "market-2026"
         },
         {
           "model": "i20",
           "body": "hatch",
           "wikidata": "Q494379",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Hyundai i20",
           "seen": "listings-2026"
         },
         {
           "model": "i30",
           "body": "hatch",
-          "wikidata": "Q482604"
+          "wikidata": "Q482604",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "Hyundai i30"
         },
         {
           "model": "Atos",
           "ar": "أتوس",
           "body": "hatch",
-          "wikidata": "Q482491"
+          "wikidata": "Q482491",
+          "from": 1997,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Hyundai Atos"
         },
         {
           "model": "Getz",
           "ar": "غيتز",
           "body": "hatch",
-          "wikidata": "Q482462"
+          "wikidata": "Q482462",
+          "from": 2002,
+          "to": 2011,
+          "years": "wikipedia",
+          "article": "Hyundai Getz"
         },
         {
           "model": "Accent",
           "ar": "أكسنت",
           "body": "sedan",
-          "wikidata": "Q482410"
+          "wikidata": "Q482410",
+          "from": 1994,
+          "years": "wikipedia",
+          "article": "Hyundai Accent"
         },
         {
           "model": "Elantra",
@@ -482,50 +656,75 @@
           "model": "Veloster",
           "ar": "فيلوستر",
           "body": "hatch",
-          "wikidata": "Q178581"
+          "wikidata": "Q178581",
+          "from": 2011,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Hyundai Veloster"
         },
         {
           "model": "Venue",
           "ar": "فينيو",
           "body": "suv",
-          "wikidata": "Q62381823"
+          "wikidata": "Q62381823",
+          "from": 2019,
+          "years": "wikipedia",
+          "article": "Hyundai Venue"
         },
         {
           "model": "Kona",
           "ar": "كونا",
           "body": "suv",
-          "wikidata": "Q30322680"
+          "wikidata": "Q30322680",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Hyundai Kona"
         },
         {
           "model": "Creta",
           "ar": "كريتا",
           "body": "suv",
-          "wikidata": "Q18683502"
+          "wikidata": "Q18683502",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "Hyundai Creta"
         },
         {
           "model": "Tucson",
           "ar": "توسان",
           "body": "suv",
           "wikidata": "Q482430",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Hyundai Tucson",
           "seen": "listings-2026"
         },
         {
           "model": "Santa Fe",
           "ar": "سانتافي",
           "body": "suv",
-          "wikidata": "Q489852"
+          "wikidata": "Q489852",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Hyundai Santa Fe"
         },
         {
           "model": "Palisade",
           "ar": "باليسايد",
           "body": "suv",
-          "wikidata": "Q55735991"
+          "wikidata": "Q55735991",
+          "from": 2018,
+          "years": "wikipedia",
+          "article": "Hyundai Palisade"
         },
         {
           "model": "Staria",
           "ar": "ستاريا",
           "body": "van",
-          "wikidata": "Q106069882"
+          "wikidata": "Q106069882",
+          "from": 2021,
+          "years": "wikipedia",
+          "article": "Hyundai Staria"
         }
       ]
     },
@@ -536,17 +735,26 @@
         {
           "model": "A-Class",
           "body": "hatch",
-          "wikidata": "Q49384"
+          "wikidata": "Q49384",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz A-Class"
         },
         {
           "model": "B-Class",
           "body": "hatch",
-          "wikidata": "Q49386"
+          "wikidata": "Q49386",
+          "from": 2005,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz B-Class"
         },
         {
           "model": "C-Class",
           "body": "sedan",
           "wikidata": "Q331694",
+          "from": 1992,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz C-Class",
           "seen": "listings-2026"
         },
         {
@@ -563,57 +771,95 @@
         {
           "model": "CLA",
           "body": "sedan",
-          "wikidata": "Q2571085"
+          "wikidata": "Q2571085",
+          "from": 2013,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz CLA"
         },
         {
           "model": "CLK",
           "body": "sedan",
-          "wikidata": "Q1921187"
+          "wikidata": "Q595857",
+          "from": 1996,
+          "to": 2009,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz CLK-Class"
         },
         {
           "model": "CLS",
           "body": "sedan",
-          "wikidata": "Q81663"
+          "wikidata": "Q81663",
+          "from": 2003,
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz CLS"
         },
         {
           "model": "GLA",
           "body": "suv",
-          "wikidata": "Q11338233"
+          "wikidata": "Q11338233",
+          "from": 2013,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz GLA"
         },
         {
           "model": "GLB",
           "body": "suv",
-          "wikidata": "Q18164886"
+          "wikidata": "Q18164886",
+          "from": 2019,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz GLB"
         },
         {
           "model": "GLC",
           "body": "suv",
-          "wikidata": "Q20634916"
+          "wikidata": "Q20634916",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz GLC"
         },
         {
           "model": "GLE",
           "body": "suv",
-          "wikidata": "Q56600097"
+          "wikidata": "Q24056154",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz M-Class"
         },
         {
           "model": "GLS",
           "body": "suv",
-          "wikidata": "Q63441377"
+          "wikidata": "Q63441377",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz GLS"
         },
         {
           "model": "GLK",
           "body": "suv",
-          "wikidata": "Q667377"
+          "wikidata": "Q667377",
+          "from": 2008,
+          "to": 2015,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz GLK-Class"
         },
         {
           "model": "ML-Class",
           "body": "suv",
-          "wikidata": "Q849935"
+          "wikidata": "Q849935",
+          "from": 1997,
+          "to": 2015,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz M-Class"
         },
         {
           "model": "GL-Class",
           "body": "suv",
-          "wikidata": "Q1128405"
+          "wikidata": "Q1128405",
+          "from": 2006,
+          "to": 2015,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz GLS"
         },
         {
           "model": "G-Class",
@@ -624,13 +870,19 @@
           "model": "Sprinter",
           "ar": "سبرينتر",
           "body": "van",
-          "wikidata": "Q930495"
+          "wikidata": "Q930495",
+          "from": 1995,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz Sprinter"
         },
         {
           "model": "Vito",
           "ar": "فيتو",
           "body": "van",
-          "wikidata": "Q345168"
+          "wikidata": "Q345168",
+          "from": 1995,
+          "years": "wikipedia",
+          "article": "Mercedes-Benz Vito"
         }
       ]
     },
@@ -642,13 +894,19 @@
           "model": "1 Series",
           "ar": "الفئة 1",
           "body": "hatch",
-          "wikidata": "Q796395"
+          "wikidata": "Q796395",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "BMW 1 Series"
         },
         {
           "model": "2 Series",
           "ar": "الفئة 2",
           "body": "sedan",
-          "wikidata": "Q12062562"
+          "wikidata": "Q12062562",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "BMW 2 Series"
         },
         {
           "model": "3 Series",
@@ -661,7 +919,10 @@
           "model": "4 Series",
           "ar": "الفئة 4",
           "body": "sedan",
-          "wikidata": "Q499497"
+          "wikidata": "Q499497",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "BMW 4 Series"
         },
         {
           "model": "5 Series",
@@ -673,7 +934,11 @@
           "model": "6 Series",
           "ar": "الفئة 6",
           "body": "sedan",
-          "wikidata": "Q796427"
+          "wikidata": "Q796427",
+          "from": 2003,
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "BMW 6 Series"
         },
         {
           "model": "7 Series",
@@ -684,44 +949,69 @@
         {
           "model": "X1",
           "body": "suv",
-          "wikidata": "Q746980"
+          "wikidata": "Q746980",
+          "from": 2009,
+          "years": "wikipedia",
+          "article": "BMW X1"
         },
         {
           "model": "X2",
           "body": "suv",
-          "wikidata": "Q15947574"
+          "wikidata": "Q15947574",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "BMW X2"
         },
         {
           "model": "X3",
           "body": "suv",
           "wikidata": "Q796780",
+          "from": 2003,
+          "years": "wikipedia",
+          "article": "BMW X3",
           "seen": "listings-2026"
         },
         {
           "model": "X4",
           "body": "suv",
-          "wikidata": "Q4836084"
+          "wikidata": "Q4836084",
+          "from": 2014,
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "BMW X4"
         },
         {
           "model": "X5",
           "body": "suv",
-          "wikidata": "Q796458",
+          "wikidata": "Q796778",
+          "from": 1999,
+          "years": "wikipedia",
+          "article": "BMW X5",
           "seen": "listings-2026"
         },
         {
           "model": "X6",
           "body": "suv",
-          "wikidata": "Q796781"
+          "wikidata": "Q796781",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "BMW X6"
         },
         {
           "model": "X7",
           "body": "suv",
-          "wikidata": "Q12062564"
+          "wikidata": "Q12062564",
+          "from": 2018,
+          "years": "wikipedia",
+          "article": "BMW X7"
         },
         {
           "model": "M4",
           "body": "sedan",
           "wikidata": "Q14927963",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "BMW M4",
           "seen": "listings-2026"
         }
       ]
@@ -764,30 +1054,46 @@
         {
           "model": "CC",
           "body": "sedan",
-          "wikidata": "Q910892"
+          "wikidata": "Q910892",
+          "from": 2008,
+          "to": 2018,
+          "years": "wikipedia",
+          "article": "Volkswagen CC"
         },
         {
           "model": "Tiguan",
           "ar": "تيغوان",
           "body": "suv",
-          "wikidata": "Q782671"
+          "wikidata": "Q782671",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "Volkswagen Tiguan"
         },
         {
           "model": "Touareg",
           "ar": "طوارق",
           "body": "suv",
-          "wikidata": "Q208553"
+          "wikidata": "Q208553",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Volkswagen Touareg"
         },
         {
           "model": "T-Roc",
           "body": "suv",
-          "wikidata": "Q15966358"
+          "wikidata": "Q15966358",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Volkswagen T-Roc"
         },
         {
           "model": "Atlas",
           "ar": "أطلس",
           "body": "suv",
-          "wikidata": "Q27765737"
+          "wikidata": "Q27765737",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Volkswagen Atlas"
         },
         {
           "model": "Caddy",
@@ -799,7 +1105,10 @@
           "model": "Amarok",
           "ar": "أماروك",
           "body": "pickup",
-          "wikidata": "Q1027973"
+          "wikidata": "Q1027973",
+          "from": 2010,
+          "years": "wikipedia",
+          "article": "Volkswagen Amarok"
         }
       ]
     },
@@ -810,68 +1119,109 @@
         {
           "model": "A1",
           "body": "hatch",
-          "wikidata": "Q758735"
+          "wikidata": "Q758735",
+          "from": 2010,
+          "years": "wikipedia",
+          "article": "Audi A1"
         },
         {
           "model": "A3",
           "body": "sedan",
-          "wikidata": "Q161880"
+          "wikidata": "Q161880",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Audi A3"
         },
         {
           "model": "A4",
           "body": "sedan",
           "wikidata": "Q758729",
+          "from": 1994,
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Audi A4",
           "seen": "listings-2026"
         },
         {
           "model": "A5",
           "body": "sedan",
-          "wikidata": "Q758752"
+          "wikidata": "Q758752",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "Audi A5"
         },
         {
           "model": "A6",
           "body": "sedan",
-          "wikidata": "Q758718"
+          "wikidata": "Q758718",
+          "from": 1994,
+          "years": "wikipedia",
+          "article": "Audi A6"
         },
         {
           "model": "A7",
           "body": "sedan",
-          "wikidata": "Q1814381"
+          "wikidata": "Q1814381",
+          "from": 2010,
+          "years": "wikipedia",
+          "article": "Audi A7"
         },
         {
           "model": "A8",
           "body": "sedan",
-          "wikidata": "Q207341"
+          "wikidata": "Q207341",
+          "from": 1994,
+          "years": "wikipedia",
+          "article": "Audi A8"
         },
         {
           "model": "TT",
           "body": "sedan",
-          "wikidata": "Q531690"
+          "wikidata": "Q531690",
+          "from": 1998,
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Audi TT"
         },
         {
           "model": "Q2",
           "body": "suv",
-          "wikidata": "Q22927297"
+          "wikidata": "Q22927297",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Audi Q2"
         },
         {
           "model": "Q3",
           "body": "suv",
-          "wikidata": "Q758768"
+          "wikidata": "Q758768",
+          "from": 2011,
+          "years": "wikipedia",
+          "article": "Audi Q3"
         },
         {
           "model": "Q5",
           "body": "suv",
-          "wikidata": "Q758769"
+          "wikidata": "Q758769",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Audi Q5"
         },
         {
           "model": "Q7",
           "body": "suv",
-          "wikidata": "Q118840"
+          "wikidata": "Q118840",
+          "from": 2005,
+          "years": "wikipedia",
+          "article": "Audi Q7"
         },
         {
           "model": "Q8",
           "body": "suv",
-          "wikidata": "Q16687488"
+          "wikidata": "Q16687488",
+          "from": 2018,
+          "years": "wikipedia",
+          "article": "Audi Q8"
         }
       ]
     },
@@ -901,30 +1251,45 @@
           "model": "Jazz",
           "ar": "جاز",
           "body": "hatch",
-          "wikidata": "Q1135125"
+          "wikidata": "Q1135125",
+          "from": 2001,
+          "years": "wikipedia",
+          "article": "Honda Fit"
         },
         {
           "model": "CR-V",
           "body": "suv",
           "wikidata": "Q255461",
+          "from": 1995,
+          "years": "wikipedia",
+          "article": "Honda CR-V",
           "seen": "listings-2026"
         },
         {
           "model": "HR-V",
           "body": "suv",
-          "wikidata": "Q1426415"
+          "wikidata": "Q1426415",
+          "from": 1999,
+          "years": "wikipedia",
+          "article": "Honda HR-V"
         },
         {
           "model": "Pilot",
           "ar": "بايلوت",
           "body": "suv",
-          "wikidata": "Q1422815"
+          "wikidata": "Q3139963",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Honda Pilot"
         },
         {
           "model": "Odyssey",
           "ar": "أوديسي",
           "body": "suv",
-          "wikidata": "Q1626648"
+          "wikidata": "Q1626648",
+          "from": 1994,
+          "years": "wikipedia",
+          "article": "Honda Odyssey (international)"
         }
       ]
     },
@@ -937,6 +1302,9 @@
           "ar": "لانسر",
           "body": "sedan",
           "wikidata": "Q272268",
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Mitsubishi Lancer",
           "seen": "listings-2026"
         },
         {
@@ -955,30 +1323,45 @@
           "model": "Colt",
           "ar": "كولت",
           "body": "hatch",
-          "wikidata": "Q934776"
+          "wikidata": "Q934776",
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Mitsubishi Colt"
         },
         {
           "model": "Galant",
           "ar": "غالانت",
           "body": "sedan",
-          "wikidata": "Q826737"
+          "wikidata": "Q826737",
+          "to": 2012,
+          "years": "wikipedia",
+          "article": "Mitsubishi Galant"
         },
         {
           "model": "ASX",
           "body": "suv",
-          "wikidata": "Q1284007"
+          "wikidata": "Q1284007",
+          "from": 1991,
+          "years": "wikipedia",
+          "article": "Mitsubishi RVR"
         },
         {
           "model": "Eclipse Cross",
           "ar": "إكليبس كروس",
           "body": "suv",
-          "wikidata": "Q28956871"
+          "wikidata": "Q28956871",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Mitsubishi Eclipse Cross"
         },
         {
           "model": "Outlander",
           "ar": "أوتلاندر",
           "body": "suv",
-          "wikidata": "Q1044544"
+          "wikidata": "Q1044544",
+          "from": 2001,
+          "years": "wikipedia",
+          "article": "Mitsubishi Outlander"
         },
         {
           "model": "Pajero",
@@ -990,19 +1373,28 @@
           "model": "Pajero Sport",
           "ar": "باجيرو سبورت",
           "body": "suv",
-          "wikidata": "Q911859"
+          "wikidata": "Q911859",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Mitsubishi Pajero Sport"
         },
         {
           "model": "Montero Sport",
           "ar": "مونتيرو سبورت",
           "body": "suv",
-          "wikidata": "Q911859"
+          "wikidata": "Q911859",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Mitsubishi Pajero Sport"
         },
         {
           "model": "Xpander",
           "ar": "إكسباندر",
           "body": "suv",
-          "wikidata": "Q1993748"
+          "wikidata": "Q34001920",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Mitsubishi Xpander"
         },
         {
           "model": "L200",
@@ -1026,79 +1418,122 @@
           "model": "Twingo",
           "ar": "توينغو",
           "body": "hatch",
-          "wikidata": "Q720634"
+          "wikidata": "Q720634",
+          "from": 1992,
+          "years": "wikipedia",
+          "article": "Renault Twingo"
         },
         {
           "model": "Megane",
           "ar": "ميغان",
           "body": "hatch",
-          "wikidata": "Q222764"
+          "wikidata": "Q222764",
+          "from": 1995,
+          "years": "wikipedia",
+          "article": "Renault Mégane"
         },
         {
           "model": "Symbol",
           "ar": "سيمبول",
           "body": "sedan",
-          "wikidata": "Q2702123"
+          "wikidata": "Q2702123",
+          "from": 1999,
+          "to": 2021,
+          "years": "wikipedia",
+          "article": "Renault Symbol"
         },
         {
           "model": "Fluence",
           "ar": "فلوانس",
           "body": "sedan",
-          "wikidata": "Q1050584"
+          "wikidata": "Q1050584",
+          "from": 2009,
+          "to": 2020,
+          "years": "wikipedia",
+          "article": "Renault Fluence"
         },
         {
           "model": "Laguna",
           "ar": "لاغونا",
           "body": "sedan",
-          "wikidata": "Q504162"
+          "wikidata": "Q504162",
+          "from": 1994,
+          "to": 2015,
+          "years": "wikipedia",
+          "article": "Renault Laguna"
         },
         {
           "model": "Logan",
           "ar": "لوغان",
           "body": "sedan",
-          "wikidata": "Q668565"
+          "wikidata": "Q668565",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Dacia Logan"
         },
         {
           "model": "Sandero",
           "ar": "سانديرو",
           "body": "hatch",
-          "wikidata": "Q926562"
+          "wikidata": "Q926562",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Dacia Sandero"
         },
         {
           "model": "Captur",
           "ar": "كابتور",
           "body": "suv",
-          "wikidata": "Q903839"
+          "wikidata": "Q903839",
+          "from": 2013,
+          "years": "wikipedia",
+          "article": "Renault Captur"
         },
         {
           "model": "Duster",
           "ar": "داستر",
           "body": "suv",
-          "wikidata": "Q950506"
+          "wikidata": "Q950506",
+          "from": 2010,
+          "years": "wikipedia",
+          "article": "Dacia Duster"
         },
         {
           "model": "Kadjar",
           "ar": "كادجار",
           "body": "suv",
-          "wikidata": "Q18913449"
+          "wikidata": "Q18913449",
+          "from": 2015,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Renault Kadjar"
         },
         {
           "model": "Koleos",
           "ar": "كوليوس",
           "body": "suv",
-          "wikidata": "Q867211"
+          "wikidata": "Q867211",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "Renault Koleos"
         },
         {
           "model": "Scenic",
           "ar": "سينيك",
           "body": "hatch",
-          "wikidata": "Q108297096"
+          "wikidata": "Q531589",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Renault Scénic"
         },
         {
           "model": "Kangoo",
           "ar": "كانغو",
           "body": "van",
-          "wikidata": "Q918137"
+          "wikidata": "Q918137",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Renault Kangoo"
         }
       ]
     },
@@ -1110,19 +1545,28 @@
           "model": "Logan",
           "ar": "لوغان",
           "body": "sedan",
-          "wikidata": "Q668565"
+          "wikidata": "Q668565",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Dacia Logan"
         },
         {
           "model": "Sandero",
           "ar": "سانديرو",
           "body": "hatch",
-          "wikidata": "Q926562"
+          "wikidata": "Q926562",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Dacia Sandero"
         },
         {
           "model": "Duster",
           "ar": "داستر",
           "body": "suv",
-          "wikidata": "Q950506"
+          "wikidata": "Q950506",
+          "from": 2010,
+          "years": "wikipedia",
+          "article": "Dacia Duster"
         }
       ]
     },
@@ -1133,83 +1577,139 @@
         {
           "model": "106",
           "body": "hatch",
-          "wikidata": "Q826094"
+          "wikidata": "Q826094",
+          "from": 1991,
+          "to": 2003,
+          "years": "wikipedia",
+          "article": "Peugeot 106"
         },
         {
           "model": "107",
           "body": "hatch",
-          "wikidata": "Q214229"
+          "wikidata": "Q214229",
+          "from": 2005,
+          "to": 2014,
+          "years": "wikipedia",
+          "article": "Peugeot 107"
         },
         {
           "model": "206",
           "body": "hatch",
-          "wikidata": "Q207976"
+          "wikidata": "Q207976",
+          "from": 1998,
+          "years": "wikipedia",
+          "article": "Peugeot 206"
         },
         {
           "model": "207",
           "body": "hatch",
-          "wikidata": "Q222775"
+          "wikidata": "Q222775",
+          "from": 2006,
+          "to": 2015,
+          "years": "wikipedia",
+          "article": "Peugeot 207"
         },
         {
           "model": "208",
           "body": "hatch",
-          "wikidata": "Q1164784"
+          "wikidata": "Q1164784",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Peugeot 208"
         },
         {
           "model": "301",
           "body": "sedan",
-          "wikidata": "Q1892787"
+          "wikidata": "Q1892787",
+          "from": 2012,
+          "to": 2021,
+          "years": "wikipedia",
+          "article": "Peugeot 301 (2012)"
         },
         {
           "model": "306",
           "body": "hatch",
-          "wikidata": "Q431152"
+          "wikidata": "Q431152",
+          "from": 1993,
+          "to": 2002,
+          "years": "wikipedia",
+          "article": "Peugeot 306"
         },
         {
           "model": "307",
           "body": "hatch",
-          "wikidata": "Q215227"
+          "wikidata": "Q215227",
+          "from": 2001,
+          "to": 2014,
+          "years": "wikipedia",
+          "article": "Peugeot 307"
         },
         {
           "model": "308",
           "body": "hatch",
-          "wikidata": "Q497858"
+          "wikidata": "Q497858",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "Peugeot 308"
         },
         {
           "model": "406",
           "body": "sedan",
-          "wikidata": "Q328139"
+          "wikidata": "Q328139",
+          "from": 1995,
+          "to": 2008,
+          "years": "wikipedia",
+          "article": "Peugeot 406"
         },
         {
           "model": "407",
           "body": "sedan",
-          "wikidata": "Q465995"
+          "wikidata": "Q465995",
+          "from": 2004,
+          "to": 2011,
+          "years": "wikipedia",
+          "article": "Peugeot 407"
         },
         {
           "model": "508",
           "body": "sedan",
-          "wikidata": "Q898017"
+          "wikidata": "Q898017",
+          "from": 2010,
+          "years": "wikipedia",
+          "article": "Peugeot 508"
         },
         {
           "model": "2008",
           "body": "suv",
-          "wikidata": "Q2081398"
+          "wikidata": "Q2081398",
+          "from": 2013,
+          "years": "wikipedia",
+          "article": "Peugeot 2008"
         },
         {
           "model": "3008",
           "body": "suv",
-          "wikidata": "Q1130819"
+          "wikidata": "Q1130819",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Peugeot 3008"
         },
         {
           "model": "5008",
           "body": "suv",
-          "wikidata": "Q1165454"
+          "wikidata": "Q1165454",
+          "from": 2009,
+          "years": "wikipedia",
+          "article": "Peugeot 5008"
         },
         {
           "model": "Partner",
           "ar": "بارتنر",
           "body": "van",
-          "wikidata": "Q898614"
+          "wikidata": "Q898614",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Peugeot Partner"
         }
       ]
     },
@@ -1220,55 +1720,91 @@
         {
           "model": "C1",
           "body": "hatch",
-          "wikidata": "Q214229"
+          "wikidata": "Q728076",
+          "from": 2005,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Citroën C1"
         },
         {
           "model": "C2",
           "body": "hatch",
-          "wikidata": "Q728314"
+          "wikidata": "Q728314",
+          "from": 2003,
+          "to": 2009,
+          "years": "wikipedia",
+          "article": "Citroën C2"
         },
         {
           "model": "C3",
           "body": "hatch",
-          "wikidata": "Q726411"
+          "wikidata": "Q726411",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Citroën C3"
         },
         {
           "model": "C4",
           "body": "hatch",
-          "wikidata": "Q643966"
+          "wikidata": "Q643966",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Citroën C4"
         },
         {
           "model": "C5",
           "body": "sedan",
-          "wikidata": "Q822665"
+          "wikidata": "Q822665",
+          "from": 2000,
+          "to": 2021,
+          "years": "wikipedia",
+          "article": "Citroën C5"
         },
         {
           "model": "C-Elysée",
           "body": "sedan",
-          "wikidata": "Q2974492"
+          "wikidata": "Q2974492",
+          "from": 2012,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Citroën C-Elysée"
         },
         {
           "model": "Xsara",
           "ar": "إكسارا",
           "body": "hatch",
-          "wikidata": "Q504633"
+          "wikidata": "Q504633",
+          "from": 1997,
+          "to": 2006,
+          "years": "wikipedia",
+          "article": "Citroën Xsara"
         },
         {
           "model": "Xsara Picasso",
           "ar": "بيكاسو",
           "body": "hatch",
-          "wikidata": "Q1093728"
+          "wikidata": "Q1093728",
+          "from": 1999,
+          "to": 2012,
+          "years": "wikipedia",
+          "article": "Citroën Xsara Picasso"
         },
         {
           "model": "Berlingo",
           "ar": "برلينغو",
           "body": "van",
-          "wikidata": "Q756741"
+          "wikidata": "Q756741",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Citroën Berlingo"
         },
         {
           "model": "C5 Aircross",
           "body": "suv",
-          "wikidata": "Q29402168"
+          "wikidata": "Q29402168",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Citroën C5 Aircross"
         }
       ]
     },
@@ -1280,25 +1816,37 @@
           "model": "Fabia",
           "ar": "فابيا",
           "body": "hatch",
-          "wikidata": "Q163053"
+          "wikidata": "Q163053",
+          "from": 1999,
+          "years": "wikipedia",
+          "article": "Škoda Fabia"
         },
         {
           "model": "Octavia",
           "ar": "أوكتافيا",
           "body": "sedan",
-          "wikidata": "Q223696"
+          "wikidata": "Q223696",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Škoda Octavia"
         },
         {
           "model": "Superb",
           "ar": "سوبيرب",
           "body": "sedan",
-          "wikidata": "Q392083"
+          "wikidata": "Q392083",
+          "from": 2001,
+          "years": "wikipedia",
+          "article": "Škoda Superb"
         },
         {
           "model": "Kodiaq",
           "ar": "كودياك",
           "body": "suv",
-          "wikidata": "Q11832265"
+          "wikidata": "Q11832265",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Škoda Kodiaq"
         }
       ]
     },
@@ -1316,13 +1864,20 @@
           "model": "Leon",
           "ar": "ليون",
           "body": "hatch",
-          "wikidata": "Q827056"
+          "wikidata": "Q827056",
+          "from": 1999,
+          "years": "wikipedia",
+          "article": "SEAT León"
         },
         {
           "model": "Cordoba",
           "ar": "كوردوبا",
           "body": "sedan",
-          "wikidata": "Q631013"
+          "wikidata": "Q631013",
+          "from": 1993,
+          "to": 2008,
+          "years": "wikipedia",
+          "article": "SEAT Córdoba"
         }
       ]
     },
@@ -1340,31 +1895,48 @@
           "model": "Astra",
           "ar": "أسترا",
           "body": "hatch",
-          "wikidata": "Q1350"
+          "wikidata": "Q1350",
+          "from": 1991,
+          "years": "wikipedia",
+          "article": "Opel Astra"
         },
         {
           "model": "Vectra",
           "ar": "فيكترا",
           "body": "sedan",
-          "wikidata": "Q246644"
+          "wikidata": "Q246644",
+          "to": 2008,
+          "years": "wikipedia",
+          "article": "Opel Vectra"
         },
         {
           "model": "Insignia",
           "ar": "إنسيغنيا",
           "body": "sedan",
-          "wikidata": "Q580068"
+          "wikidata": "Q580068",
+          "from": 2008,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Opel Insignia"
         },
         {
           "model": "Mokka",
           "ar": "موكا",
           "body": "suv",
-          "wikidata": "Q1805731"
+          "wikidata": "Q1805731",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Opel Mokka"
         },
         {
           "model": "Zafira",
           "ar": "زافيرا",
           "body": "hatch",
-          "wikidata": "Q671495"
+          "wikidata": "Q671495",
+          "from": 1999,
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "Opel Zafira"
         }
       ]
     },
@@ -1375,7 +1947,10 @@
         {
           "model": "500",
           "body": "hatch",
-          "wikidata": "Q467767"
+          "wikidata": "Q927839",
+          "from": 2007,
+          "years": "wikipedia",
+          "article": "Fiat 500 (2007)"
         },
         {
           "model": "Panda",
@@ -1387,7 +1962,11 @@
           "model": "Punto",
           "ar": "بونتو",
           "body": "hatch",
-          "wikidata": "Q223864"
+          "wikidata": "Q223864",
+          "from": 1993,
+          "to": 2018,
+          "years": "wikipedia",
+          "article": "Fiat Punto"
         },
         {
           "model": "Tipo",
@@ -1399,13 +1978,20 @@
           "model": "Linea",
           "ar": "لينيا",
           "body": "sedan",
-          "wikidata": "Q864676"
+          "wikidata": "Q864676",
+          "from": 2006,
+          "to": 2018,
+          "years": "wikipedia",
+          "article": "Fiat Linea"
         },
         {
           "model": "Doblò",
           "ar": "دوبلو",
           "body": "van",
-          "wikidata": "Q934197"
+          "wikidata": "Q934197",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Fiat Doblò"
         },
         {
           "model": "Fiorino",
@@ -1422,35 +2008,57 @@
         {
           "model": "147",
           "body": "hatch",
-          "wikidata": "Q174366"
+          "wikidata": "Q174366",
+          "from": 2000,
+          "to": 2010,
+          "years": "wikipedia",
+          "article": "Alfa Romeo 147"
         },
         {
           "model": "156",
           "body": "sedan",
-          "wikidata": "Q926738"
+          "wikidata": "Q926738",
+          "from": 1996,
+          "to": 2007,
+          "years": "wikipedia",
+          "article": "Alfa Romeo 156"
         },
         {
           "model": "159",
           "body": "sedan",
-          "wikidata": "Q1610"
+          "wikidata": "Q1610",
+          "from": 2004,
+          "to": 2011,
+          "years": "wikipedia",
+          "article": "Alfa Romeo 159"
         },
         {
           "model": "Giulietta",
           "ar": "جولييتا",
           "body": "hatch",
-          "wikidata": "Q1417241"
+          "wikidata": "Q1417241",
+          "from": 2010,
+          "to": 2020,
+          "years": "wikipedia",
+          "article": "Alfa Romeo Giulietta (2010)"
         },
         {
           "model": "Giulia",
           "ar": "جوليا",
           "body": "sedan",
-          "wikidata": "Q1423569"
+          "wikidata": "Q2575932",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "Alfa Romeo Giulia (2015)"
         },
         {
           "model": "Stelvio",
           "ar": "ستيلفيو",
           "body": "suv",
-          "wikidata": "Q4033699"
+          "wikidata": "Q4033699",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Alfa Romeo Stelvio"
         }
       ]
     },
@@ -1462,19 +2070,29 @@
           "model": "Hatch",
           "ar": "كوبر",
           "body": "hatch",
-          "wikidata": "Q36024"
+          "wikidata": "Q11781425",
+          "from": 2001,
+          "years": "wikipedia",
+          "article": "Mini Hatch"
         },
         {
           "model": "Countryman",
           "ar": "كونتريمان",
           "body": "suv",
-          "wikidata": "Q1578941"
+          "wikidata": "Q1578941",
+          "from": 2010,
+          "years": "wikipedia",
+          "article": "Mini Countryman"
         },
         {
           "model": "Clubman",
           "ar": "كلوبمان",
           "body": "hatch",
-          "wikidata": "Q2342984"
+          "wikidata": "Q2342984",
+          "from": 2007,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Mini Clubman (2007)"
         }
       ]
     },
@@ -1486,13 +2104,21 @@
           "model": "Fortwo",
           "ar": "فورتو",
           "body": "hatch",
-          "wikidata": "Q834494"
+          "wikidata": "Q834494",
+          "from": 1998,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Smart Fortwo"
         },
         {
           "model": "Forfour",
           "ar": "فورفور",
           "body": "hatch",
-          "wikidata": "Q1328950"
+          "wikidata": "Q1328950",
+          "from": 2003,
+          "to": 2021,
+          "years": "wikipedia",
+          "article": "Smart Forfour"
         }
       ]
     },
@@ -1503,37 +2129,61 @@
         {
           "model": "S40",
           "body": "sedan",
-          "wikidata": "Q756322"
+          "wikidata": "Q756322",
+          "from": 1995,
+          "to": 2012,
+          "years": "wikipedia",
+          "article": "Volvo S40"
         },
         {
           "model": "S60",
           "body": "sedan",
-          "wikidata": "Q1123538"
+          "wikidata": "Q1123538",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Volvo S60"
         },
         {
           "model": "S80",
           "body": "sedan",
-          "wikidata": "Q542787"
+          "wikidata": "Q542787",
+          "from": 1998,
+          "to": 2016,
+          "years": "wikipedia",
+          "article": "Volvo S80"
         },
         {
           "model": "V40",
           "body": "hatch",
-          "wikidata": "Q1574600"
+          "wikidata": "Q765360",
+          "from": 1995,
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "Volvo V40"
         },
         {
           "model": "XC40",
           "body": "suv",
-          "wikidata": "Q28127228"
+          "wikidata": "Q28127228",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Volvo XC40"
         },
         {
           "model": "XC60",
           "body": "suv",
-          "wikidata": "Q956861"
+          "wikidata": "Q956861",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Volvo XC60"
         },
         {
           "model": "XC90",
           "body": "suv",
-          "wikidata": "Q933275"
+          "wikidata": "Q933275",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Volvo XC90"
         }
       ]
     },
@@ -1544,7 +2194,11 @@
         {
           "model": "XE",
           "body": "sedan",
-          "wikidata": "Q15939056"
+          "wikidata": "Q15939056",
+          "from": 2015,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Jaguar XE"
         },
         {
           "model": "XF",
@@ -1554,22 +2208,37 @@
         {
           "model": "XJ",
           "body": "sedan",
-          "wikidata": "Q1142339"
+          "wikidata": "Q1142339",
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "Jaguar XJ"
         },
         {
           "model": "X-Type",
           "body": "sedan",
-          "wikidata": "Q475753"
+          "wikidata": "Q475753",
+          "from": 2001,
+          "to": 2009,
+          "years": "wikipedia",
+          "article": "Jaguar X-Type"
         },
         {
           "model": "F-Pace",
           "body": "suv",
-          "wikidata": "Q18972506"
+          "wikidata": "Q18972506",
+          "from": 2016,
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Jaguar F-Pace"
         },
         {
           "model": "E-Pace",
           "body": "suv",
-          "wikidata": "Q33026750"
+          "wikidata": "Q33026750",
+          "from": 2017,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Jaguar E-Pace"
         }
       ]
     },
@@ -1589,19 +2258,28 @@
           "ar": "رانج روفر سبورت",
           "body": "suv",
           "wikidata": "Q1165231",
+          "from": 2005,
+          "years": "wikipedia",
+          "article": "Range Rover Sport",
           "seen": "listings-2026"
         },
         {
           "model": "Range Rover Evoque",
           "ar": "إيفوك",
           "body": "suv",
-          "wikidata": "Q642647"
+          "wikidata": "Q642647",
+          "from": 2011,
+          "years": "wikipedia",
+          "article": "Range Rover Evoque"
         },
         {
           "model": "Range Rover Velar",
           "ar": "فيلار",
           "body": "suv",
-          "wikidata": "Q28843797"
+          "wikidata": "Q28843797",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Range Rover Velar"
         },
         {
           "model": "Discovery",
@@ -1614,13 +2292,20 @@
           "ar": "ديسكفري سبورت",
           "body": "suv",
           "wikidata": "Q18111920",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "Land Rover Discovery Sport",
           "seen": "listings-2026"
         },
         {
           "model": "Freelander",
           "ar": "فريلاندر",
           "body": "suv",
-          "wikidata": "Q1130052"
+          "wikidata": "Q1130052",
+          "from": 1997,
+          "to": 2014,
+          "years": "wikipedia",
+          "article": "Land Rover Freelander"
         },
         {
           "model": "Defender",
@@ -1638,19 +2323,28 @@
           "model": "Cayenne",
           "ar": "كايين",
           "body": "suv",
-          "wikidata": "Q337148"
+          "wikidata": "Q337148",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Porsche Cayenne"
         },
         {
           "model": "Macan",
           "ar": "ماكان",
           "body": "suv",
-          "wikidata": "Q2753440"
+          "wikidata": "Q2753440",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "Porsche Macan"
         },
         {
           "model": "Panamera",
           "ar": "باناميرا",
           "body": "sedan",
-          "wikidata": "Q501349"
+          "wikidata": "Q501349",
+          "from": 2009,
+          "years": "wikipedia",
+          "article": "Porsche Panamera"
         },
         {
           "model": "911",
@@ -1661,7 +2355,11 @@
           "model": "Boxster",
           "ar": "بوكستر",
           "body": "sedan",
-          "wikidata": "Q463640"
+          "wikidata": "Q463640",
+          "from": 1996,
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Porsche Boxster"
         }
       ]
     },
@@ -1674,19 +2372,30 @@
           "ar": "سبارك",
           "body": "hatch",
           "wikidata": "Q14515874",
+          "from": 1998,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Chevrolet Spark",
           "seen": "listings-2026"
         },
         {
           "model": "Aveo",
           "ar": "أفيو",
           "body": "sedan",
-          "wikidata": "Q497226"
+          "wikidata": "Q497226",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Chevrolet Aveo"
         },
         {
           "model": "Lacetti",
           "ar": "لاسيتي",
           "body": "sedan",
-          "wikidata": "Q493989"
+          "wikidata": "Q493989",
+          "from": 2002,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Daewoo Lacetti"
         },
         {
           "model": "Optra",
@@ -1698,13 +2407,20 @@
           "model": "Cruze",
           "ar": "كروز",
           "body": "sedan",
-          "wikidata": "Q494073"
+          "wikidata": "Q494073",
+          "from": 2008,
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Chevrolet Cruze"
         },
         {
           "model": "Malibu",
           "ar": "ماليبو",
           "body": "sedan",
-          "wikidata": "Q287723"
+          "wikidata": "Q287723",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Chevrolet Malibu"
         },
         {
           "model": "Epica",
@@ -1716,49 +2432,74 @@
           "model": "Impala",
           "ar": "إمبالا",
           "body": "sedan",
-          "wikidata": "Q226062"
+          "wikidata": "Q226062",
+          "from": 1994,
+          "to": 2020,
+          "years": "wikipedia",
+          "article": "Chevrolet Impala"
         },
         {
           "model": "Camaro",
           "ar": "كامارو",
           "body": "sedan",
-          "wikidata": "Q332448"
+          "wikidata": "Q332448",
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Chevrolet Camaro"
         },
         {
           "model": "Trax",
           "ar": "تراكس",
           "body": "suv",
-          "wikidata": "Q1071315"
+          "wikidata": "Q1071315",
+          "from": 2013,
+          "years": "wikipedia",
+          "article": "Chevrolet Trax"
         },
         {
           "model": "Captiva",
           "ar": "كابتيفا",
           "body": "suv",
-          "wikidata": "Q482542"
+          "wikidata": "Q482542",
+          "from": 2006,
+          "years": "wikipedia",
+          "article": "Chevrolet Captiva"
         },
         {
           "model": "Equinox",
           "ar": "إكوينوكس",
           "body": "suv",
-          "wikidata": "Q1071199"
+          "wikidata": "Q1071199",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Chevrolet Equinox"
         },
         {
           "model": "Traverse",
           "ar": "ترافيرس",
           "body": "suv",
-          "wikidata": "Q1071327"
+          "wikidata": "Q1071327",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Chevrolet Traverse"
         },
         {
           "model": "TrailBlazer",
           "ar": "تريل بليزر",
           "body": "suv",
-          "wikidata": "Q1071321"
+          "wikidata": "Q1071321",
+          "from": 1998,
+          "years": "wikipedia",
+          "article": "Chevrolet TrailBlazer (SUV)"
         },
         {
           "model": "Tahoe",
           "ar": "تاهو",
           "body": "suv",
-          "wikidata": "Q910928"
+          "wikidata": "Q910928",
+          "from": 1994,
+          "years": "wikipedia",
+          "article": "Chevrolet Tahoe"
         },
         {
           "model": "Suburban",
@@ -1782,25 +2523,39 @@
           "model": "Fiesta",
           "ar": "فييستا",
           "body": "hatch",
-          "wikidata": "Q3077171"
+          "wikidata": "Q3077171",
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Ford Fiesta"
         },
         {
           "model": "Focus",
           "ar": "فوكس",
           "body": "hatch",
-          "wikidata": "Q209029"
+          "wikidata": "Q209029",
+          "from": 1998,
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Ford Focus"
         },
         {
           "model": "Fusion",
           "ar": "فيوجن",
           "body": "sedan",
-          "wikidata": "Q920675"
+          "wikidata": "Q920675",
+          "from": 2005,
+          "to": 2020,
+          "years": "wikipedia",
+          "article": "Ford Fusion (Americas)"
         },
         {
           "model": "Mondeo",
           "ar": "مونديو",
           "body": "sedan",
-          "wikidata": "Q275747"
+          "wikidata": "Q275747",
+          "from": 1992,
+          "years": "wikipedia",
+          "article": "Ford Mondeo"
         },
         {
           "model": "Taurus",
@@ -1818,25 +2573,38 @@
           "model": "EcoSport",
           "ar": "إيكو سبورت",
           "body": "suv",
-          "wikidata": "Q338888"
+          "wikidata": "Q338888",
+          "from": 2003,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Ford EcoSport"
         },
         {
           "model": "Escape",
           "ar": "إسكيب",
           "body": "suv",
-          "wikidata": "Q680524"
+          "wikidata": "Q680524",
+          "from": 2000,
+          "years": "wikipedia",
+          "article": "Ford Escape"
         },
         {
           "model": "Kuga",
           "ar": "كوغا",
           "body": "suv",
-          "wikidata": "Q668293"
+          "wikidata": "Q668293",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Ford Kuga"
         },
         {
           "model": "Edge",
           "ar": "إيدج",
           "body": "suv",
-          "wikidata": "Q962328"
+          "wikidata": "Q962328",
+          "from": 2006,
+          "years": "wikipedia",
+          "article": "Ford Edge"
         },
         {
           "model": "Explorer",
@@ -1848,7 +2616,10 @@
           "model": "Expedition",
           "ar": "إكسبيديشن",
           "body": "suv",
-          "wikidata": "Q1339764"
+          "wikidata": "Q1339764",
+          "from": 1996,
+          "years": "wikipedia",
+          "article": "Ford Expedition"
         },
         {
           "model": "Ranger",
@@ -1889,43 +2660,66 @@
           "model": "Grand Cherokee",
           "ar": "غراند شيروكي",
           "body": "suv",
-          "wikidata": "Q1129521"
+          "wikidata": "Q1129521",
+          "from": 1992,
+          "years": "wikipedia",
+          "article": "Jeep Grand Cherokee"
         },
         {
           "model": "Liberty",
           "ar": "ليبرتي",
           "body": "suv",
-          "wikidata": "Q2298934"
+          "wikidata": "Q18456106",
+          "from": 2001,
+          "to": 2012,
+          "years": "wikipedia",
+          "article": "Jeep Liberty"
         },
         {
           "model": "Compass",
           "ar": "كومباس",
           "body": "suv",
-          "wikidata": "Q1686208"
+          "wikidata": "Q1686208",
+          "from": 2006,
+          "years": "wikipedia",
+          "article": "Jeep Compass"
         },
         {
           "model": "Patriot",
           "ar": "باتريوت",
           "body": "suv",
-          "wikidata": "Q1686221"
+          "wikidata": "Q1686221",
+          "from": 2006,
+          "to": 2016,
+          "years": "wikipedia",
+          "article": "Jeep Patriot"
         },
         {
           "model": "Renegade",
           "ar": "رينيغيد",
           "body": "suv",
-          "wikidata": "Q15907271"
+          "wikidata": "Q15907271",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "Jeep Renegade"
         },
         {
           "model": "Commander",
           "ar": "كوماندر",
           "body": "suv",
-          "wikidata": "Q1563979"
+          "wikidata": "Q1563979",
+          "from": 2005,
+          "years": "wikipedia",
+          "article": "Jeep Commander (XK)"
         },
         {
           "model": "Gladiator",
           "ar": "غلادييتور",
           "body": "pickup",
-          "wikidata": "Q1686209"
+          "wikidata": "Q60756198",
+          "from": 2019,
+          "years": "wikipedia",
+          "article": "Jeep Gladiator (JT)"
         }
       ]
     },
@@ -1938,25 +2732,38 @@
           "ar": "تيرين",
           "body": "suv",
           "wikidata": "Q1485959",
+          "from": 2009,
+          "years": "wikipedia",
+          "article": "GMC Terrain",
           "seen": "listings-2026"
         },
         {
           "model": "Acadia",
           "ar": "أكاديا",
           "body": "suv",
-          "wikidata": "Q936505"
+          "wikidata": "Q936505",
+          "from": 2006,
+          "years": "wikipedia",
+          "article": "GMC Acadia"
         },
         {
           "model": "Envoy",
           "ar": "إنفوي",
           "body": "suv",
-          "wikidata": "Q1485939"
+          "wikidata": "Q1485939",
+          "from": 1997,
+          "to": 2008,
+          "years": "wikipedia",
+          "article": "GMC Envoy"
         },
         {
           "model": "Yukon",
           "ar": "يوكون",
           "body": "suv",
-          "wikidata": "Q1485965"
+          "wikidata": "Q1485965",
+          "from": 1991,
+          "years": "wikipedia",
+          "article": "GMC Yukon"
         },
         {
           "model": "Sierra",
@@ -1973,29 +2780,47 @@
         {
           "model": "CTS",
           "body": "sedan",
-          "wikidata": "Q770733"
+          "wikidata": "Q770733",
+          "from": 2002,
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "Cadillac CTS"
         },
         {
           "model": "ATS",
           "body": "sedan",
-          "wikidata": "Q979003"
+          "wikidata": "Q979003",
+          "from": 2012,
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "Cadillac ATS"
         },
         {
           "model": "SRX",
           "body": "suv",
           "wikidata": "Q1025220",
+          "from": 2003,
+          "to": 2016,
+          "years": "wikipedia",
+          "article": "Cadillac SRX",
           "seen": "listings-2026"
         },
         {
           "model": "XT5",
           "body": "suv",
-          "wikidata": "Q21055461"
+          "wikidata": "Q21055461",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Cadillac XT5"
         },
         {
           "model": "Escalade",
           "ar": "إسكاليد",
           "body": "suv",
-          "wikidata": "Q830369"
+          "wikidata": "Q830369",
+          "from": 1998,
+          "years": "wikipedia",
+          "article": "Cadillac Escalade"
         }
       ]
     },
@@ -2007,37 +2832,59 @@
           "model": "Charger",
           "ar": "تشارجر",
           "body": "sedan",
-          "wikidata": "Q669856"
+          "wikidata": "Q669856",
+          "from": 2005,
+          "years": "wikipedia",
+          "article": "Dodge Charger"
         },
         {
           "model": "Challenger",
           "ar": "تشالنجر",
           "body": "sedan",
-          "wikidata": "Q428688"
+          "wikidata": "Q428688",
+          "from": 2008,
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Dodge Challenger"
         },
         {
           "model": "Caliber",
           "ar": "كاليبر",
           "body": "hatch",
-          "wikidata": "Q672234"
+          "wikidata": "Q672234",
+          "from": 2006,
+          "to": 2011,
+          "years": "wikipedia",
+          "article": "Dodge Caliber"
         },
         {
           "model": "Nitro",
           "ar": "نيترو",
           "body": "suv",
-          "wikidata": "Q1045792"
+          "wikidata": "Q1045792",
+          "from": 2006,
+          "to": 2011,
+          "years": "wikipedia",
+          "article": "Dodge Nitro"
         },
         {
           "model": "Journey",
           "ar": "جورني",
           "body": "suv",
-          "wikidata": "Q1165880"
+          "wikidata": "Q1165880",
+          "from": 2008,
+          "to": 2020,
+          "years": "wikipedia",
+          "article": "Dodge Journey"
         },
         {
           "model": "Durango",
           "ar": "دورانغو",
           "body": "suv",
-          "wikidata": "Q973654"
+          "wikidata": "Q973654",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Dodge Durango"
         }
       ]
     },
@@ -2048,7 +2895,7 @@
         {
           "model": "1500",
           "body": "pickup",
-          "wikidata": "Q52063690"
+          "wikidata": "Q1211586"
         }
       ]
     },
@@ -2059,19 +2906,30 @@
         {
           "model": "300",
           "body": "sedan",
-          "wikidata": "Q390055"
+          "wikidata": "Q390055",
+          "from": 2004,
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Chrysler 300"
         },
         {
           "model": "PT Cruiser",
           "ar": "بي تي كروزر",
           "body": "hatch",
-          "wikidata": "Q1046867"
+          "wikidata": "Q1046867",
+          "from": 2000,
+          "to": 2010,
+          "years": "wikipedia",
+          "article": "Chrysler PT Cruiser"
         },
         {
           "model": "Town and Country",
           "ar": "تاون آند كاونتري",
           "body": "suv",
-          "wikidata": "Q5114686"
+          "wikidata": "Q21152719",
+          "to": 2016,
+          "years": "wikipedia",
+          "article": "Chrysler Town & Country (minivan)"
         }
       ]
     },
@@ -2082,18 +2940,29 @@
         {
           "model": "MKX",
           "body": "suv",
-          "wikidata": "Q1825796"
+          "wikidata": "Q1825796",
+          "from": 2006,
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "Lincoln MKX"
         },
         {
           "model": "MKZ",
           "body": "sedan",
-          "wikidata": "Q1753849"
+          "wikidata": "Q1753849",
+          "from": 2005,
+          "to": 2020,
+          "years": "wikipedia",
+          "article": "Lincoln MKZ"
         },
         {
           "model": "Navigator",
           "ar": "نافيغيتور",
           "body": "suv",
-          "wikidata": "Q1425644"
+          "wikidata": "Q1425644",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Lincoln Navigator"
         }
       ]
     },
@@ -2104,12 +2973,20 @@
         {
           "model": "H2",
           "body": "suv",
-          "wikidata": "Q618590"
+          "wikidata": "Q618590",
+          "from": 2002,
+          "to": 2009,
+          "years": "wikipedia",
+          "article": "Hummer H2"
         },
         {
           "model": "H3",
           "body": "suv",
-          "wikidata": "Q930417"
+          "wikidata": "Q930417",
+          "from": 2005,
+          "to": 2010,
+          "years": "wikipedia",
+          "article": "Hummer H3"
         }
       ]
     },
@@ -2120,22 +2997,34 @@
         {
           "model": "Model 3",
           "body": "sedan",
-          "wikidata": "Q7705507"
+          "wikidata": "Q7705507",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Tesla Model 3"
         },
         {
           "model": "Model S",
           "body": "sedan",
-          "wikidata": "Q1463050"
+          "wikidata": "Q1463050",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Tesla Model S"
         },
         {
           "model": "Model X",
           "body": "suv",
-          "wikidata": "Q1634161"
+          "wikidata": "Q1634161",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "Tesla Model X"
         },
         {
           "model": "Model Y",
           "body": "suv",
-          "wikidata": "Q42298250"
+          "wikidata": "Q42298250",
+          "from": 2020,
+          "years": "wikipedia",
+          "article": "Tesla Model Y"
         }
       ]
     },
@@ -2146,7 +3035,10 @@
         {
           "model": "IS",
           "body": "sedan",
-          "wikidata": "Q838833"
+          "wikidata": "Q838833",
+          "from": 1998,
+          "years": "wikipedia",
+          "article": "Lexus IS"
         },
         {
           "model": "ES",
@@ -2156,7 +3048,11 @@
         {
           "model": "GS",
           "body": "sedan",
-          "wikidata": "Q1045746"
+          "wikidata": "Q1045746",
+          "from": 1991,
+          "to": 2020,
+          "years": "wikipedia",
+          "article": "Lexus GS"
         },
         {
           "model": "LS",
@@ -2166,22 +3062,34 @@
         {
           "model": "NX",
           "body": "suv",
-          "wikidata": "Q16325434"
+          "wikidata": "Q16325434",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "Lexus NX"
         },
         {
           "model": "RX",
           "body": "suv",
-          "wikidata": "Q660273"
+          "wikidata": "Q660273",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Lexus RX"
         },
         {
           "model": "GX",
           "body": "suv",
-          "wikidata": "Q1458281"
+          "wikidata": "Q1458281",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Lexus GX"
         },
         {
           "model": "LX",
           "body": "suv",
           "wikidata": "Q1509972",
+          "from": 1995,
+          "years": "wikipedia",
+          "article": "Lexus LX",
           "seen": "market-2026"
         }
       ]
@@ -2193,48 +3101,80 @@
         {
           "model": "G",
           "body": "sedan",
-          "wikidata": "Q1516321"
+          "wikidata": "Q1516321",
+          "to": 2016,
+          "years": "wikipedia",
+          "article": "Infiniti G Line"
         },
         {
           "model": "Q50",
           "body": "sedan",
-          "wikidata": "Q4999061"
+          "wikidata": "Q4999061",
+          "from": 2013,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Infiniti Q50"
         },
         {
           "model": "M",
           "body": "sedan",
-          "wikidata": "Q1662408"
+          "wikidata": "Q1662408",
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "Infiniti M"
         },
         {
           "model": "FX",
           "body": "suv",
           "wikidata": "Q652619",
+          "from": 2002,
+          "to": 2013,
+          "years": "wikipedia",
+          "article": "Infiniti QX70",
           "seen": "listings-2026"
         },
         {
           "model": "EX",
           "body": "suv",
-          "wikidata": "Q28555360"
+          "wikidata": "Q28555360",
+          "from": 2007,
+          "to": 2013,
+          "years": "wikipedia",
+          "article": "Infiniti QX50"
         },
         {
           "model": "QX50",
           "body": "suv",
-          "wikidata": "Q1629714"
+          "wikidata": "Q1629714",
+          "from": 2013,
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Infiniti QX50"
         },
         {
           "model": "QX60",
           "body": "suv",
-          "wikidata": "Q2970694"
+          "wikidata": "Q2970694",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Infiniti QX60"
         },
         {
           "model": "QX70",
           "body": "suv",
-          "wikidata": "Q16040942"
+          "wikidata": "Q16040942",
+          "from": 2013,
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "Infiniti QX70"
         },
         {
           "model": "QX80",
           "body": "suv",
-          "wikidata": "Q19888560"
+          "wikidata": "Q19888560",
+          "from": 2004,
+          "years": "wikipedia",
+          "article": "Infiniti QX80"
         }
       ]
     },
@@ -2245,42 +3185,69 @@
         {
           "model": "2",
           "body": "hatch",
-          "wikidata": "Q746191"
+          "wikidata": "Q746191",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Mazda2"
         },
         {
           "model": "3",
           "body": "sedan",
-          "wikidata": "Q911466"
+          "wikidata": "Q911466",
+          "from": 2003,
+          "years": "wikipedia",
+          "article": "Mazda3"
         },
         {
           "model": "6",
           "body": "sedan",
-          "wikidata": "Q285958"
+          "wikidata": "Q285958",
+          "from": 2002,
+          "to": 2024,
+          "years": "wikipedia",
+          "article": "Mazda6"
         },
         {
           "model": "CX-3",
           "body": "suv",
-          "wikidata": "Q18702360"
+          "wikidata": "Q18702360",
+          "from": 2014,
+          "years": "wikipedia",
+          "article": "Mazda CX-3"
         },
         {
           "model": "CX-5",
           "body": "suv",
-          "wikidata": "Q1580031"
+          "wikidata": "Q1580031",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Mazda CX-5"
         },
         {
           "model": "CX-7",
           "body": "suv",
-          "wikidata": "Q1140384"
+          "wikidata": "Q1140384",
+          "from": 2006,
+          "to": 2012,
+          "years": "wikipedia",
+          "article": "Mazda CX-7"
         },
         {
           "model": "CX-9",
           "body": "suv",
-          "wikidata": "Q647131"
+          "wikidata": "Q647131",
+          "from": 2006,
+          "to": 2023,
+          "years": "wikipedia",
+          "article": "Mazda CX-9"
         },
         {
           "model": "BT-50",
           "body": "pickup",
-          "wikidata": "Q1473317"
+          "wikidata": "Q1473317",
+          "from": 2006,
+          "years": "wikipedia",
+          "article": "Mazda BT-50"
         }
       ]
     },
@@ -2292,36 +3259,55 @@
           "model": "Impreza",
           "ar": "إمبريزا",
           "body": "sedan",
-          "wikidata": "Q391342"
+          "wikidata": "Q391342",
+          "from": 1992,
+          "years": "wikipedia",
+          "article": "Subaru Impreza"
         },
         {
           "model": "Legacy",
           "ar": "ليغاسي",
           "body": "sedan",
-          "wikidata": "Q603323"
+          "wikidata": "Q603323",
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Subaru Legacy"
         },
         {
           "model": "XV",
           "body": "suv",
-          "wikidata": "Q2119417"
+          "wikidata": "Q2119417",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Subaru Crosstrek"
         },
         {
           "model": "Forester",
           "ar": "فورستر",
           "body": "suv",
-          "wikidata": "Q1324599"
+          "wikidata": "Q1324599",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Subaru Forester"
         },
         {
           "model": "Outback",
           "ar": "أوتباك",
           "body": "suv",
-          "wikidata": "Q1536958"
+          "wikidata": "Q1536958",
+          "from": 1994,
+          "years": "wikipedia",
+          "article": "Subaru Outback"
         },
         {
           "model": "Tribeca",
           "ar": "تريبيكا",
           "body": "suv",
-          "wikidata": "Q1421437"
+          "wikidata": "Q1421437",
+          "from": 2005,
+          "to": 2014,
+          "years": "wikipedia",
+          "article": "Subaru Tribeca"
         }
       ]
     },
@@ -2339,7 +3325,10 @@
           "model": "Celerio",
           "ar": "سيليريو",
           "body": "hatch",
-          "wikidata": "Q6151318"
+          "wikidata": "Q16725870",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Suzuki Celerio"
         },
         {
           "model": "Swift",
@@ -2351,25 +3340,35 @@
           "model": "Baleno",
           "ar": "بالينو",
           "body": "hatch",
-          "wikidata": "Q743470"
+          "wikidata": "Q21014532"
         },
         {
           "model": "Ciaz",
           "ar": "سياز",
           "body": "sedan",
-          "wikidata": "Q2299889"
+          "wikidata": "Q24906041",
+          "from": 2014,
+          "to": 2025,
+          "years": "wikipedia",
+          "article": "Suzuki Ciaz"
         },
         {
           "model": "Dzire",
           "ar": "ديزاير",
           "body": "sedan",
-          "wikidata": "Q30640335"
+          "wikidata": "Q30640335",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "Suzuki Dzire"
         },
         {
           "model": "Ertiga",
           "ar": "إرتيغا",
           "body": "suv",
-          "wikidata": "Q4050439"
+          "wikidata": "Q4050439",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Suzuki Ertiga"
         },
         {
           "model": "Jimny",
@@ -2398,7 +3397,10 @@
         {
           "model": "D-Max",
           "body": "pickup",
-          "wikidata": "Q1674944"
+          "wikidata": "Q1674944",
+          "from": 2002,
+          "years": "wikipedia",
+          "article": "Isuzu D-Max"
         }
       ]
     },
@@ -2410,19 +3412,28 @@
           "model": "Terios",
           "ar": "تيريوس",
           "body": "suv",
-          "wikidata": "Q1131572"
+          "wikidata": "Q1131572",
+          "from": 1997,
+          "years": "wikipedia",
+          "article": "Daihatsu Terios"
         },
         {
           "model": "Sirion",
           "ar": "سيريون",
           "body": "hatch",
-          "wikidata": "Q5209131"
+          "wikidata": "Q5209131",
+          "from": 1998,
+          "years": "wikipedia",
+          "article": "Daihatsu Sirion"
         },
         {
           "model": "Cuore",
           "ar": "كوري",
           "body": "hatch",
-          "wikidata": "Q56372173"
+          "wikidata": "Q56372173",
+          "to": 2018,
+          "years": "wikipedia",
+          "article": "Daihatsu Mira"
         }
       ]
     },
@@ -2434,7 +3445,10 @@
           "model": "Tivoli",
           "ar": "تيفولي",
           "body": "suv",
-          "wikidata": "Q18605863"
+          "wikidata": "Q18605863",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "KGM Tivoli"
         },
         {
           "model": "Korando",
@@ -2446,13 +3460,20 @@
           "model": "Rexton",
           "ar": "ركستون",
           "body": "suv",
-          "wikidata": "Q1141171"
+          "wikidata": "Q1141171",
+          "from": 2001,
+          "years": "wikipedia",
+          "article": "SsangYong Rexton"
         },
         {
           "model": "Actyon",
           "ar": "أكتيون",
           "body": "suv",
-          "wikidata": "Q116644"
+          "wikidata": "Q116644",
+          "from": 2005,
+          "to": 2018,
+          "years": "wikipedia",
+          "article": "SsangYong Actyon"
         }
       ]
     },
@@ -2464,19 +3485,31 @@
           "model": "Lanos",
           "ar": "لانوس",
           "body": "sedan",
-          "wikidata": "Q482548"
+          "wikidata": "Q482548",
+          "from": 1997,
+          "to": 2020,
+          "years": "wikipedia",
+          "article": "Daewoo Lanos"
         },
         {
           "model": "Matiz",
           "ar": "ماتيز",
           "body": "hatch",
-          "wikidata": "Q374643"
+          "wikidata": "Q374643",
+          "from": 1998,
+          "to": 2022,
+          "years": "wikipedia",
+          "article": "Daewoo Matiz"
         },
         {
           "model": "Nubira",
           "ar": "نوبيرا",
           "body": "sedan",
-          "wikidata": "Q482830"
+          "wikidata": "Q482830",
+          "from": 1997,
+          "to": 2009,
+          "years": "wikipedia",
+          "article": "Daewoo Nubira"
         }
       ]
     },
@@ -2487,37 +3520,59 @@
         {
           "model": "3",
           "body": "hatch",
-          "wikidata": "Q772854"
+          "wikidata": "Q772854",
+          "from": 2008,
+          "years": "wikipedia",
+          "article": "MG3 (automobile)"
         },
         {
           "model": "5",
           "body": "sedan",
-          "wikidata": "Q4043416"
+          "wikidata": "Q4043416",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "MG5 (automobile)"
         },
         {
           "model": "6",
           "body": "sedan",
-          "wikidata": "Q1253798"
+          "wikidata": "Q1253798",
+          "from": 2009,
+          "years": "wikipedia",
+          "article": "MG6 (automobile)"
         },
         {
           "model": "GT",
           "body": "sedan",
-          "wikidata": "Q25385612"
+          "wikidata": "Q25385612",
+          "from": 2014,
+          "to": 2019,
+          "years": "wikipedia",
+          "article": "MG GT"
         },
         {
           "model": "ZS",
           "body": "suv",
-          "wikidata": "Q1543944"
+          "wikidata": "Q30635583",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "MG ZS (crossover)"
         },
         {
           "model": "HS",
           "body": "suv",
-          "wikidata": "Q57738031"
+          "wikidata": "Q57738031",
+          "from": 2018,
+          "years": "wikipedia",
+          "article": "MG HS"
         },
         {
           "model": "RX5",
           "body": "suv",
-          "wikidata": "Q39079970"
+          "wikidata": "Q39079970",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Roewe RX5"
         }
       ]
     },
@@ -2528,37 +3583,55 @@
         {
           "model": "QQ",
           "body": "hatch",
-          "wikidata": "Q589368"
+          "wikidata": "Q589368",
+          "from": 2003,
+          "years": "wikipedia",
+          "article": "Chery QQ3"
         },
         {
           "model": "Arrizo 5",
           "ar": "أريزو 5",
           "body": "sedan",
-          "wikidata": "Q31837879"
+          "wikidata": "Q31837879",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Chery Arrizo 5"
         },
         {
           "model": "Tiggo 2",
           "ar": "تيغو 2",
           "body": "suv",
-          "wikidata": "Q51532980"
+          "wikidata": "Q51532980",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Chery Tiggo 3x"
         },
         {
           "model": "Tiggo 4",
           "ar": "تيغو 4",
           "body": "suv",
-          "wikidata": "Q43539709"
+          "wikidata": "Q43539709",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Chery Tiggo 5x"
         },
         {
           "model": "Tiggo 7",
           "ar": "تيغو 7",
           "body": "suv",
-          "wikidata": "Q44954423"
+          "wikidata": "Q44954423",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Chery Tiggo 7"
         },
         {
           "model": "Tiggo 8",
           "ar": "تيغو 8",
           "body": "suv",
-          "wikidata": "Q57737408"
+          "wikidata": "Q57737408",
+          "from": 2018,
+          "years": "wikipedia",
+          "article": "Chery Tiggo 8"
         }
       ]
     },
@@ -2570,25 +3643,37 @@
           "model": "Emgrand",
           "ar": "إمغراند",
           "body": "sedan",
-          "wikidata": "Q391251"
+          "wikidata": "Q123471583",
+          "from": 2009,
+          "years": "wikipedia",
+          "article": "Geely Emgrand"
         },
         {
           "model": "Coolray",
           "ar": "كولراي",
           "body": "suv",
-          "wikidata": "Q62556776"
+          "wikidata": "Q62556776",
+          "from": 2018,
+          "years": "wikipedia",
+          "article": "Geely Binyue"
         },
         {
           "model": "Azkarra",
           "ar": "أزكارا",
           "body": "suv",
-          "wikidata": "Q50135075"
+          "wikidata": "Q50135075",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Geely Boyue"
         },
         {
           "model": "Tugella",
           "ar": "توجيلا",
           "body": "suv",
-          "wikidata": "Q63930167"
+          "wikidata": "Q63930167",
+          "from": 2019,
+          "years": "wikipedia",
+          "article": "Geely Xingyue S"
         }
       ]
     },
@@ -2599,43 +3684,65 @@
         {
           "model": "F3",
           "body": "sedan",
-          "wikidata": "Q797218"
+          "wikidata": "Q797218",
+          "from": 2005,
+          "to": 2021,
+          "years": "wikipedia",
+          "article": "BYD F3"
         },
         {
           "model": "Dolphin",
           "ar": "دولفين",
           "body": "hatch",
-          "wikidata": "Q107400144"
+          "wikidata": "Q107400144",
+          "from": 2021,
+          "years": "wikipedia",
+          "article": "BYD Dolphin"
         },
         {
           "model": "Seal",
           "ar": "سيل",
           "body": "sedan",
-          "wikidata": "Q131521697"
+          "wikidata": "Q114414285",
+          "from": 2022,
+          "years": "wikipedia",
+          "article": "BYD Seal"
         },
         {
           "model": "Atto 3",
           "ar": "أتو 3",
           "body": "suv",
-          "wikidata": "Q108894190"
+          "wikidata": "Q108894190",
+          "from": 2022,
+          "years": "wikipedia",
+          "article": "BYD Atto 3"
         },
         {
           "model": "Han",
           "ar": "هان",
           "body": "sedan",
-          "wikidata": "Q98886444"
+          "wikidata": "Q98886444",
+          "from": 2020,
+          "years": "wikipedia",
+          "article": "BYD Han"
         },
         {
           "model": "Tang",
           "ar": "تانغ",
           "body": "suv",
-          "wikidata": "Q21233121"
+          "wikidata": "Q21233121",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "BYD Tang"
         },
         {
           "model": "Song",
           "ar": "سونغ",
           "body": "suv",
-          "wikidata": "Q44954478"
+          "wikidata": "Q44954478",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "BYD Song"
         }
       ]
     },
@@ -2646,18 +3753,28 @@
         {
           "model": "H2",
           "body": "suv",
-          "wikidata": "Q28225745"
+          "wikidata": "Q28225745",
+          "from": 2014,
+          "to": 2021,
+          "years": "wikipedia",
+          "article": "Haval H2"
         },
         {
           "model": "H6",
           "body": "suv",
-          "wikidata": "Q12064314"
+          "wikidata": "Q12064314",
+          "from": 2011,
+          "years": "wikipedia",
+          "article": "Haval H6"
         },
         {
           "model": "Jolion",
           "ar": "جوليون",
           "body": "suv",
-          "wikidata": "Q105759675"
+          "wikidata": "Q105759675",
+          "from": 2021,
+          "years": "wikipedia",
+          "article": "Haval Jolion"
         }
       ]
     },
@@ -2668,23 +3785,35 @@
         {
           "model": "CS35",
           "body": "suv",
-          "wikidata": "Q28150732"
+          "wikidata": "Q28150732",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Changan CS35"
         },
         {
           "model": "CS55",
           "body": "suv",
-          "wikidata": "Q55393406"
+          "wikidata": "Q55393406",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Changan CS55"
         },
         {
           "model": "CS75",
           "body": "suv",
-          "wikidata": "Q28225748"
+          "wikidata": "Q28225748",
+          "from": 2013,
+          "years": "wikipedia",
+          "article": "Changan CS75"
         },
         {
           "model": "Eado",
           "ar": "إيدو",
           "body": "sedan",
-          "wikidata": "Q27902767"
+          "wikidata": "Q27902767",
+          "from": 2012,
+          "years": "wikipedia",
+          "article": "Changan Eado"
         }
       ]
     },
@@ -2695,12 +3824,19 @@
         {
           "model": "J3",
           "body": "hatch",
-          "wikidata": "Q12072652"
+          "wikidata": "Q12072652",
+          "from": 2008,
+          "to": 2017,
+          "years": "wikipedia",
+          "article": "JAC Heyue Tongyue"
         },
         {
           "model": "S3",
           "body": "suv",
-          "wikidata": "Q25385448"
+          "wikidata": "Q25385448",
+          "from": 2013,
+          "years": "wikipedia",
+          "article": "JAC Refine S3"
         }
       ]
     },
@@ -2711,17 +3847,26 @@
         {
           "model": "GS3",
           "body": "suv",
-          "wikidata": "Q55393453"
+          "wikidata": "Q55393453",
+          "from": 2017,
+          "years": "wikipedia",
+          "article": "Trumpchi GS3"
         },
         {
           "model": "GS4",
           "body": "suv",
-          "wikidata": "Q55636254"
+          "wikidata": "Q55636254",
+          "from": 2015,
+          "years": "wikipedia",
+          "article": "Trumpchi GS4"
         },
         {
           "model": "GS8",
           "body": "suv",
-          "wikidata": "Q55394479"
+          "wikidata": "Q55394479",
+          "from": 2016,
+          "years": "wikipedia",
+          "article": "Trumpchi GS8"
         }
       ]
     },
@@ -2732,18 +3877,27 @@
         {
           "model": "X70",
           "body": "suv",
-          "wikidata": "Q60565490"
+          "wikidata": "Q60565490",
+          "from": 2018,
+          "years": "wikipedia",
+          "article": "Jetour X70"
         },
         {
           "model": "Dashing",
           "ar": "داشينغ",
           "body": "suv",
-          "wikidata": "Q115925803"
+          "wikidata": "Q115925803",
+          "from": 2022,
+          "years": "wikipedia",
+          "article": "Jetour Dashing"
         },
         {
           "model": "T2",
           "body": "suv",
-          "wikidata": "Q124331340"
+          "wikidata": "Q124331340",
+          "from": 2023,
+          "years": "wikipedia",
+          "article": "Jetour T2"
         }
       ]
     }

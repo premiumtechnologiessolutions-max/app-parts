@@ -98,7 +98,7 @@ async function openShop() {
       version: offer.version,
       variantId: corolla.id,
       fullName: 'زبون تجربة',
-      phone: '7' + String(Date.now()).slice(-7),
+      phone: '76' + String(Date.now()).slice(-6),
       governorate: 'bekaa',
       address: 'زحلة، عنوان تجربة',
     });

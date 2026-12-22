@@ -1,4 +1,4 @@
-FROM node:22-alpine AS packages
+FROM node:26-alpine AS packages
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
@@ -6,7 +6,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/domain/package.json packages/domain/
 RUN npm ci --omit=dev --ignore-scripts
 
-FROM node:22-alpine
+FROM node:26-alpine
 # What runs needs node alone. A package manager in a live image is only of use to an intruder.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000

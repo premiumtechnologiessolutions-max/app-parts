@@ -139,5 +139,8 @@ async function partsOfKind(kind, query) {
 }
 async function partsNamed(q, query) {
   const list = await forSale({ q }, query, partGroups);
-  return { title: t.parts, body: list ?? html`${empty(t.noneFor(q), t.noneBody)}${sectionTiles()}` };
+  return {
+    title: t.parts,
+    body: list ?? html`${empty(t.noneFor(q), t.noneBody, '', 'headlamp')}${sectionTiles()}`,
+  };
 }

@@ -6,6 +6,7 @@ import { partPhoto, carPhoto, icon } from './visuals.js';
 import { conditions, faces } from './vocabulary.js';
 import { kinds } from './domain/taxonomy.mjs';
 import { guide, guideSource } from './domain/guide.mjs';
+import { isMobile, spokenPhone } from './domain/phone.mjs';
 
 export const carLabel = c =>
   html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span>${c.engine ? html`، ${t.engineSize(c.engine)}` : ''}</small></span>`;
@@ -241,14 +242,28 @@ export function partGroups(items, condition) {
   );
 }
 
-/** Says what is missing and offers the way on. `art` is a part photograph. */
+/** Says what is missing and offers the way on. `art` is a kind of part, or a picture of its own. */
 export const empty = (title, body, action, art) =>
   html`<div class="empty">
-    ${art ? html`<img class="art" src="/img/parts/${art}.webp" width="480" height="480" alt="" />` : ''}
+    ${typeof art === 'string' ? html`<img class="art" src="/img/parts/${art}.webp" width="480" height="480" alt="" />` : art}
     <h2>${title}</h2>
     <p class="muted">${body}</p>
     ${action ?? ''}
   </div>`;
+
+/** A screen that could not be loaded: what happened, what to do, and one button. `data-retry` is handled in app.js.
+ * The picture is part of the app: a photograph could not be fetched just now either. */
+export function broken(error) {
+  if (error?.status === 404)
+    return empty(t.notFound, t.notFoundBody, html`<a class="btn" href="/">${t.goHome}</a>`, 'side_mirror');
+  const [title, body] = t.broken[error?.code] ?? t.broken.other;
+  return empty(
+    title,
+    body,
+    html`<button class="btn" data-retry type="button">${t.retry}</button>`,
+    html`<span class="mark">${icon(error?.code === 'OFFLINE' ? 'offline' : 'triangle')}</span>`,
+  );
+}
 
 /** Free delivery leaves nothing to agree to, so a confirmed order may already be settled. */
 export const currentStep = o => {
@@ -256,14 +271,15 @@ export const currentStep = o => {
   return step === 'confirmed' && o.agreed ? 'agreed' : step;
 };
 export const steps = ['placed', 'confirmed', 'shipped', 'delivered'];
-export function trip(order) {
+/** `from` is the step this screen showed a moment ago: the line runs on from there instead of jumping. */
+export function trip(order, from = steps.length) {
   const step = currentStep(order),
     at = Math.max(0, steps.indexOf(step === 'agreed' ? 'confirmed' : step));
   return html`<ol class="trip">
     ${steps.map(
       (s, i) =>
         html`<li
-          class="${i < at ? 'done' : ''} ${i === at && at === 3 ? 'end' : ''}"
+          class="${i < at ? 'done' : ''} ${i === at && at === 3 ? 'end' : ''} ${i > from && i <= at ? 'new' : ''}"
           ${i === at ? html`aria-current="step"` : ''}
         >
           <i>${icon('check')}</i>${t.step[s]}
@@ -275,9 +291,9 @@ export function trip(order) {
 /** Ways to reach someone. Only mobile numbers can be on WhatsApp. */
 export const reach = phone =>
   html`<div class="reach">
-    <a class="btn plain sm" href="tel:${phone}">${icon('phone')}<span class="ltr">${phone}</span></a
+    <a class="btn plain sm" href="tel:${phone}">${icon('phone')}<span class="ltr">${spokenPhone(phone)}</span></a
     >${
-      /^\+961(3|7|81)/.test(phone)
+      isMobile(phone)
         ? html`<a class="btn plain sm" href="https://wa.me/${phone.slice(1)}" target="_blank" rel="noopener"
             >${icon('chat')}${t.whatsapp}</a
           >`
@@ -285,14 +301,110 @@ export const reach = phone =>
     }
   </div>`;
 
+/** Whether a code proved the number. Not green: green is kept for reviewed evidence about a part. */
+export const proofTag = proved =>
+  proved === null
+    ? ''
+    : html`<span class="proof ${proved ? 'yes' : 'no'}"
+        >${icon(proved ? 'phone' : 'triangle')}${proved ? t.proof.yes : t.proof.no}</span
+      >`;
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+/** The button for one more code. It counts down to the moment it works. */
+export const againButton = seconds =>
+  html`<button class="textlink" type="button" data-send ${seconds > 0 ? html`disabled` : ''}>
+    ${seconds > 0 ? t.proof.againIn(clock(seconds)) : t.proof.again}
+  </button>`;
+/**
+ * Proving a phone number, one step at a time. Behaviour is in phone-proof.js. `second` is true when the screen
+ * already has a more important button, and `shown` is the code itself, which only the demo gives away.
+ */
+export function proofPanel(state, { phone, again = 0, shown, second = false }) {
+  const said = spokenPhone(phone),
+    main = `btn wide ${second ? 'plain' : ''}`,
+    change = html`<button class="textlink" type="button" data-change>${t.proof.change}</button>`;
+  const steps = {
+    ask: () =>
+      html`<p class="muted">${t.proof.why(said)}</p>
+        <button class="${main}" type="button" data-send>${t.proof.send}</button>
+        ${change}`,
+    landline: () =>
+      html`<p class="muted">${t.proof.landline(said)}</p>
+        ${change}`,
+    sent: () =>
+      html`${shown ? notice('', t.proof.test(shown)) : ''}
+        <form class="stack" data-code novalidate>
+          ${field('code', t.proof.code, html`<input class="input code" id="code" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="12" aria-describedby="code-h code-e" />`, t.proof.sentTo(said))}
+          <button class="${main}">${t.proof.check}</button>
+        </form>
+        <p class="small muted">${t.proof.noWorry}</p>
+        <div class="actions">${againButton(again)}${change}</div>`,
+    change: () =>
+      html`<form class="stack" data-number novalidate>
+        ${field('newPhone', t.phone, html`<input class="input" id="newPhone" name="newPhone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="24" aria-describedby="newPhone-h newPhone-e" value="${said}" />`, t.phoneHint)}
+        <button class="${main}">${t.proof.save}</button>
+        <button class="textlink" type="button" data-back>${t.back}</button>
+      </form>`,
+  };
+  return html`<section class="panel stack" data-proof>
+    <h2>${icon('phone')}${state === 'change' ? t.proof.changeTitle : t.proof.title}</h2>
+    ${steps[state]()}
+  </section>`;
+}
+
 const bone = kind => html`<span class="bone ${kind}"></span>`;
+const bones = (list, cls = '') => html`<div class="${cls}">${list.map(bone)}</div>`;
+const many = (n, make) => Array.from({ length: n }, make);
+const head = ['title', 'line'];
+const row = () =>
+  html`<div class="partrow">${bone('thumb')}${bones(['word', 'line', 'short'], 'stack')}</div>`;
+const chipBones = () =>
+  bones(
+    many(5, () => 'chip'),
+    'chips',
+  );
+// Each outline is built on the grids of the real screen, so nothing jumps when the page arrives.
 const shapes = {
-  home: ['title', 'line', 'block', 'photo'],
-  list: ['title', 'block', 'card', 'card', 'card', 'card'],
-  part: ['photo', 'title', 'line', 'block', 'block'],
-  form: ['title', 'block', 'block', 'block', 'block'],
+  home: () => [
+    bones([...head, 'bar'], 'stack'),
+    bone('photo'),
+    bones(
+      many(6, () => 'tile'),
+      'kinds sections',
+    ),
+  ],
+  tiles: () => [
+    bones(['title', 'bar'], 'stack'),
+    chipBones(),
+    bones(
+      many(9, () => 'tile'),
+      'kinds',
+    ),
+  ],
+  cards: () => [
+    bones(['title', 'bar'], 'stack'),
+    chipBones(),
+    bones(
+      many(4, () => 'card'),
+      'cards',
+    ),
+  ],
+  finds: () => [bones(['title', 'bar'], 'stack'), chipBones(), many(5, row)],
+  rows: () => [bones(['title'], 'stack'), many(5, row)],
+  part: () => [bone('photo'), bones([...head, 'line'], 'stack'), bones(['choice', 'choice'], 'segments')],
+  order: () => [bones(head, 'stack'), bone('bar'), bone('card'), bone('card')],
+  form: () => [bone('title'), many(4, () => bones(['short', 'bar'], 'stack'))],
+  wizard: () => [
+    bones([...head, 'bar'], 'stack'),
+    bones(
+      many(10, () => 'choice'),
+      'pickgrid',
+    ),
+  ],
+  cars: () => [bone('title'), bone('photo')],
 };
+const wide = ['home', 'tiles', 'cards', 'finds'];
+export const outlines = Object.keys(shapes);
 export const skeleton = shape =>
-  html`<div class="wrap narrow stack" role="status">
-    <span class="sr">${t.loading}</span>${shapes[shape].map(bone)}
+  html`<div class="wrap stack waiting ${wide.includes(shape) ? '' : 'narrow'}" role="status">
+    <span class="sr">${t.loading}</span>${shapes[shape]()}
   </div>`;

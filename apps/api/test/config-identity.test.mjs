@@ -24,6 +24,12 @@ test('notifications need all three settings, and test servers are refused in pro
   assert.equal(readConfig({ ...env, ...vapid }).push.vapid.privateKey, 'b');
   for (const k of Object.keys(vapid)) assert.throws(() => readConfig({ ...env, ...vapid, [k]: '' }), k);
   assert.throws(() => readConfig({ ...env, ...vapid, VAPID_SUBJECT: 'someone' }));
+  assert.equal(readConfig(env).phoneCodes, null);
+  const demo = { ...env, DEMO_DATA: '1', PHONE_CODES: 'test' };
+  assert.equal(readConfig(demo).phoneCodes, 'test');
+  // Codes shown on the screen prove nothing: never beside real customers.
+  for (const bad of [{ NODE_ENV: 'production' }, { DEMO_DATA: '' }, { PHONE_CODES: 'sms' }])
+    assert.throws(() => readConfig({ ...demo, ...bad }), /PHONE_CODES/);
   const fake = { ...env, ...vapid, PUSH_TEST_ORIGIN: 'http://127.0.0.1:4010/x' };
   assert.equal(readConfig(fake).push.testOrigin, 'http://127.0.0.1:4010');
   assert.throws(() => readConfig({ ...fake, NODE_ENV: 'production' }));

@@ -4,6 +4,7 @@ import { createCustomer } from './customer.mjs';
 import { createRoadsideRequest } from './roadside-request.mjs';
 import { createSupplierDesk } from './supplier-desk.mjs';
 import { createPushSubscriptions } from './push.mjs';
+import { createPhoneCodes } from './phone-codes.mjs';
 import { ServiceError } from './vehicle-service.mjs';
 
 const browse = { name: 'browse', perMinute: 600 },
@@ -11,11 +12,22 @@ const browse = { name: 'browse', perMinute: 600 },
   scarce = { name: 'scarce', perMinute: 10 },
   // Per address, and charged only for a new device or an order whose form is right.
   newDevice = { name: 'device', perMinute: 30 },
-  newOrder = { name: 'order', perMinute: 20 };
+  newOrder = { name: 'order', perMinute: 20 },
+  newCode = { name: 'code', perMinute: 20 };
 
-export function createAppRoutes({ client, sessions, authenticate, limit, demo = false, push = null }) {
+export function createAppRoutes({
+  client,
+  sessions,
+  authenticate,
+  limit,
+  demo = false,
+  push = null,
+  codes = null,
+  logger,
+}) {
   const shop = createShop(client),
-    me = createCustomer(client),
+    me = createCustomer(client, { codes: !!codes }),
+    phones = createPhoneCodes(client, { send: codes, logger }),
     desk = createSupplierDesk(client),
     devices = createPushSubscriptions(client, push ?? {}),
     requestRoadside = createRoadsideRequest(client);
@@ -120,6 +132,30 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
         limit: write,
         handle: ({ ctx, params, body }) => me.agree(ctx, params.id, body),
       },
+      {
+        method: 'PUT',
+        path: '/v1/me/orders/:id/phone',
+        limit: write,
+        handle: ({ ctx, params, body }) => phones.change(ctx, params.id, body),
+      },
+      // Absent until a company that delivers codes is connected, and then nothing asks for one.
+      ...(codes
+        ? [
+            {
+              method: 'POST',
+              path: '/v1/me/orders/:id/code',
+              limit: write,
+              handle: ({ ctx, params, body, guard }) =>
+                phones.ask(ctx, params.id, body, () => guard(newCode)),
+            },
+            {
+              method: 'POST',
+              path: '/v1/me/orders/:id/code/check',
+              limit: write,
+              handle: ({ ctx, params, body }) => phones.check(ctx, params.id, body),
+            },
+          ]
+        : []),
       ...(push
         ? [
             {

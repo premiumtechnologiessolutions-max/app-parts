@@ -41,10 +41,17 @@ export function readConfig(env) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
   const production = env.NODE_ENV === 'production',
     demo = env.DEMO_DATA === '1';
+  // Codes that prove a phone number. No SMS or WhatsApp company is connected yet, so the only choice is a stand-in
+  // that shows the code on the screen. That proves nothing, so it never runs beside real customers.
+  const phoneCodes = env.PHONE_CODES || null;
+  if (phoneCodes !== null && phoneCodes !== 'test') throw new Error('Invalid PHONE_CODES');
+  if (phoneCodes === 'test' && (production || !demo))
+    throw new Error('PHONE_CODES=test is for the demo only');
   return {
     databaseUrl,
     ...oidc,
     push,
+    phoneCodes,
     port,
     host: env.HOST ?? '127.0.0.1',
     production,

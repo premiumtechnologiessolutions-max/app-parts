@@ -1,11 +1,11 @@
 import { html } from './html.js';
 import { api } from './api.js';
 import { store } from './store.js';
-import { t, errorText } from './i18n.js';
+import { t } from './i18n.js';
 import { icon, logo } from './visuals.js';
-import { $ } from './ui.js';
+import { $, fail } from './ui.js';
 import { newKey, keepPage, restorePage } from './memory.js';
-import { empty, skeleton } from './components.js';
+import { empty, broken, skeleton } from './components.js';
 import { home } from './views/home.js';
 import { catalogue } from './views/catalogue.js';
 import { partPage } from './views/shop.js';
@@ -15,25 +15,28 @@ import { garage, addCar, carHistory } from './views/garage.js';
 import { roadside } from './views/roadside.js';
 import { pushSync } from './push.js';
 
+// The last word names the outline shown while the screen is on its way; see `outlines` in components.js.
+const catalogueShape = q => (q.has('kind') || q.has('q') ? 'cards' : q.has('zone') ? 'finds' : 'tiles');
+const wizardShape = q => (q.has('year') ? 'form' : 'wizard');
 const routes = [
   ['/', home, 'home', 'home'],
-  ['/parts', catalogue, 'parts', 'list'],
+  ['/parts', catalogue, 'parts', catalogueShape],
   ['/parts/:id', partPage, 'parts', 'part'],
   ['/order/:offer', checkout, 'parts', 'form'],
-  ['/orders', orders, 'orders', 'list'],
-  ['/orders/:id', orderPage, 'orders', 'part'],
-  ['/garage', garage, 'garage', 'list'],
-  ['/garage/add', addCar, 'garage', 'form'],
+  ['/orders', orders, 'orders', 'rows'],
+  ['/orders/:id', orderPage, 'orders', 'order'],
+  ['/garage', garage, 'garage', 'cars'],
+  ['/garage/add', addCar, 'garage', wizardShape],
   ['/garage/:id', carHistory, 'garage', 'form'],
   ['/roadside', roadside, '', 'form'],
   // Loaded only when asked for: customers never download these.
-  ['/supplier', async ctx => (await import('./views/supplier.js')).supplier(ctx), 'shop', 'list'],
+  ['/supplier', async ctx => (await import('./views/supplier.js')).supplier(ctx), 'shop', 'order'],
   ['/supplier/shop', async ctx => (await import('./views/supplier.js')).supplierShop(ctx), 'shop', 'form'],
   [
     '/supplier/parts',
     async ctx => (await import('./views/supplier-parts.js')).supplierParts(ctx),
     'shop',
-    'list',
+    'rows',
   ],
   [
     '/supplier/parts/add',
@@ -47,7 +50,7 @@ const routes = [
     'shop',
     'form',
   ],
-  ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'list'],
+  ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'tiles'],
 ].map(([p, view, tab, shape]) => ({
   view,
   shape,
@@ -66,6 +69,7 @@ const count = k => (k === 'shop' && store.waiting ? html`<b class="count">${stor
 let turn = 0,
   leave,
   here, // the history step on screen
+  shown = false, // true while a real screen, not an error, is up
   settled = false; // false while a page is still loading, when there is nothing worth keeping
 
 function chrome(tab) {
@@ -101,8 +105,11 @@ function arrive() {
 async function render({ keepScroll = false, restore = false } = {}) {
   const mine = ++turn;
   settled = false;
-  leave?.();
-  leave = null;
+  const depart = () => {
+    leave?.();
+    leave = null;
+  };
+  if (!keepScroll) depart(); // a page that is only being refreshed goes on working until its new self arrives
   const path = location.pathname,
     hit = routes.map(r => [r, r.re.exec(path)]).find(r => r[1]);
   chrome(hit?.[0].tab);
@@ -113,7 +120,10 @@ async function render({ keepScroll = false, restore = false } = {}) {
     // A refresh keeps what is on screen; a new screen shows its own outline instead of the old page.
     if (keepScroll) main.insertAdjacentHTML('beforeend', '<div class="wait"></div>');
     else {
-      main.innerHTML = skeleton(hit?.[0].shape ?? 'list').s;
+      const shape = hit?.[0].shape ?? 'rows';
+      main.innerHTML = skeleton(
+        typeof shape === 'string' ? shape : shape(new URLSearchParams(location.search)),
+      ).s;
       scrollTo(0, 0);
     }
   }, 180);
@@ -130,19 +140,28 @@ async function render({ keepScroll = false, restore = false } = {}) {
         })
       : {
           title: t.notFound,
-          body: html`<div class="wrap">${empty(t.notFound, t.notFoundBody, html`<a class="btn" href="/">${t.goHome}</a>`)}</div>`,
+          body: html`<div class="wrap">${empty(t.notFound, t.notFoundBody, html`<a class="btn" href="/">${t.goHome}</a>`, 'side_mirror')}</div>`,
         };
   } catch (e) {
     if (!e.code) console.error(e);
-    const missing = e.status === 404;
+    // A refresh that fails takes nothing away: the page stays, and says why it is not newer.
+    if (keepScroll && shown && e.status !== 404) {
+      if (mine !== turn) return;
+      $('.wait', main)?.remove();
+      settled = true;
+      return fail(e);
+    }
     page = {
-      title: missing ? t.notFound : 'App Parts',
-      body: html`<div class="wrap" role="alert">${empty(missing ? t.notFound : errorText(e), missing ? t.notFoundBody : '', missing ? html`<a class="btn" href="/">${t.goHome}</a>` : html`<button class="btn" data-retry type="button">${t.retry}</button>`)}</div>`,
+      title: e.status === 404 ? t.notFound : 'App Parts',
+      failed: true,
+      body: html`<div class="wrap" role="alert">${broken(e)}</div>`,
     };
   } finally {
     clearTimeout(slow);
   }
   if (mine !== turn) return; // a newer navigation won
+  depart();
+  shown = !page.failed;
   main.classList.toggle('enter', started && !keepScroll);
   main.innerHTML = page.body.s;
   title = page.title === 'App Parts' ? page.title : page.title + ' | App Parts';
@@ -234,6 +253,8 @@ addEventListener('popstate', () => {
   arrive();
   render({ restore: true });
 });
+// The connection is back: a page that could not open tries again by itself.
+addEventListener('online', () => settled && !shown && render());
 addEventListener('pagehide', keepHere);
 addEventListener('shop', () => {
   chrome(routes.find(r => r.re.test(location.pathname))?.tab);

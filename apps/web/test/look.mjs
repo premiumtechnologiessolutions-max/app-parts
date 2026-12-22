@@ -90,6 +90,9 @@ async function openShop() {
   const { suppliers } = await call('GET', '/v1/me');
   await call('PUT', `/v1/supplier/shops/${suppliers[0].id}`, { phone: '01 234 567' });
   const orders = [];
+  // One number is proved, one is waiting for its code, one is a landline and one was never asked about.
+  const last = String(Date.now()).slice(-6),
+    phones = ['76' + last, '78' + last, '01' + last, '79' + last];
   for (const steps of [[], ['confirm'], ['confirm', 'agree'], ['confirm', 'agree', 'ship']]) {
     const placed = await call('POST', '/v1/me/orders', {
       requestId: randomUUID(),
@@ -98,11 +101,15 @@ async function openShop() {
       version: offer.version,
       variantId: corolla.id,
       fullName: 'زبون تجربة',
-      phone: '76' + String(Date.now()).slice(-6),
+      phone: phones[orders.length],
       governorate: 'bekaa',
       address: 'زحلة، عنوان تجربة',
     });
     orders.push(placed.id);
+    if (orders.length <= 2) {
+      const { shown } = await call('POST', `/v1/me/orders/${placed.id}/code`, { lang: 'ar' });
+      if (orders.length === 1) await call('POST', `/v1/me/orders/${placed.id}/code/check`, { code: shown });
+    }
     for (const step of steps) {
       const { version } = await call('GET', `/v1/me/orders/${placed.id}`);
       if (step === 'agree') await call('POST', `/v1/me/orders/${placed.id}/agree`, { version });

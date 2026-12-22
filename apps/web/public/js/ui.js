@@ -9,7 +9,10 @@ export function toast(message, bad = false) {
   clearTimeout(timer);
   timer = setTimeout(
     () => {
-      live.textContent = '';
+      const box = live.firstElementChild;
+      box?.classList.add('gone');
+      // Without motion there is no animation to wait for.
+      Promise.allSettled(box?.getAnimations().map(a => a.finished) ?? []).then(() => box?.remove());
     },
     bad ? 7000 : 4000,
   );
@@ -29,17 +32,23 @@ export function confirmBox(question, yes, { stop = true, no = t.back } = {}) {
     d.showModal();
   });
 }
-// Runs an action once per press: the button stays locked until the server answers.
-export async function busy(button, label, work) {
+/** Runs an action once per press: the button shows that it is waiting and stays locked until the answer comes. */
+export async function busy(button, work, label) {
   if (button.disabled) return;
-  const before = button.textContent;
+  const before = button.innerHTML,
+    focused = document.activeElement === button;
   button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
   if (label) button.textContent = label;
   try {
     return await work();
   } finally {
     button.disabled = false;
-    button.textContent = before;
+    button.removeAttribute('aria-busy');
+    if (label) button.innerHTML = before;
+    // A locked button drops the keyboard; give it back unless the action moved on.
+    if (focused && button.isConnected && document.activeElement === document.body)
+      button.focus({ preventScroll: true });
   }
 }
 export const fail = e => toast(errorText(e), true);

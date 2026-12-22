@@ -12,7 +12,7 @@ Clear first. White space, one typeface, and real-looking photographs of the driv
 - `npm run test:look` opens the main screens at 320, 390 and 1280px in both languages and fails on: WCAG A/AA problems found by axe, text under 12.5px, targets under 44px, sideways scroll, stretched photographs, and car labels that touch or leave their frame on any car photograph.
 
 ## Colour
-White page, mist `#F2F4F7` behind photographs, ink `#14181F` for text. Red `#E0261B` is the brand and the next action: one filled red button per screen area. Green is verified fit only. Amber text is unconfirmed fit. A supplier's own word on fit is ink with a speech bubble, no tick and no green. Never signal with colour alone.
+White page, mist `#F2F4F7` behind photographs, ink `#14181F` for text. Red `#E0261B` is the brand and the next action: one filled red button per screen area. Green is verified fit only. Amber text is unconfirmed fit. A confirmed phone number is ink too, and one that is not is amber. A supplier's own word on fit is ink with a speech bubble, no tick and no green. Never signal with colour alone.
 
 ## Type
 Alexandria (OFL, self-hosted) for everything, 400 to 700. Seven sizes from 13 to 32px (48px on desktop); body is 16px. Latin digits in both languages.
@@ -36,6 +36,8 @@ A shop counter is busy, so every open order shows one filled button: the next st
 
 ## Rules
 - Works from 320px, both directions, by keyboard, 44px targets.
-- Motion only answers an action or fills a wait, and stops under reduced motion.
-- A wait longer than 180ms shows the outline of the page that is coming, never the old page.
+- Motion only answers an action or fills a wait, and stops under reduced motion. A pressed button carries a moving bar until the answer comes. When an order moves on while its page is open, the line runs to the new step.
+- A wait longer than 180ms shows the outline of the page that is coming, never the old page. Each route in `app.js` names its outline; `outlines` in `components.js` builds them on the grids of the real screens.
+- An error page says what happened and what to do, and opens by itself when the connection returns. A refresh that fails leaves the page as it was and says so.
+- An empty screen shows a picture, what is missing and the way on.
 - A new part kind needs an entry in `taxonomy.mjs` and a photo named after it. The tests enforce it.

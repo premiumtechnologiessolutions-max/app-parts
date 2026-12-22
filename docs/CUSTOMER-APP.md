@@ -11,6 +11,7 @@
 | Web Push for new orders, through `web-push` | Free, works with the app closed on Android and computers, no store listing. The library does the encryption and signing | Suppliers miss orders on iPhones that never add the app to the home screen: add WhatsApp or SMS |
 | The open page also asks the server every 15 seconds | Notifications can be refused, blocked or late. A shop with the page open must still hear of the order | Hundreds of shops are open at once: use a stream |
 | The customer agrees to the total before the part is sent | The delivery fee is known only after the supplier reads the address. Nobody should meet a new price at the door | Fees become fixed by area and are known at checkout |
+| The phone number is proved after the order, and never holds it up | A code that does not arrive must not cost a sale. The supplier sees whether the number is confirmed and decides | Too many orders come from numbers nobody answers |
 | Cash on delivery first | Works without a payment provider | A provider is signed; the capture and ledger code is already there |
 | One supplier offer per order | Stock settlement supports single-line orders | Baskets are needed: extend `settle_cod_reservation` first |
 
@@ -48,8 +49,16 @@ placed → confirmed (the supplier sets the delivery fee) → agreed (the custom
 
 A buyer or a phone number can hold at most five unconfirmed orders.
 
+## Proving a phone number
+Once an order is sent, its page offers to confirm the number: one code, once for each number on each device. The order is already with the supplier, who sees "number confirmed" or "number not confirmed" on it. A landline cannot receive a code and says so. Until the part is sent the customer can correct a mistyped number; the new one starts unconfirmed.
+
+- A code has six digits, lasts ten minutes and allows five tries. The newest one is the only one that works. Limits: one a minute and five a day for a number, eight a day for a device. It can only go to the number on one of the device's own open orders, so the site cannot be used to message strangers at will.
+- The database holds a digest of the code, for two days. Six digits can be guessed from a digest, so what protects a code is its short life. Neither the code nor the number is ever logged.
+- **No SMS or WhatsApp company is connected.** `PHONE_CODES=test`, which `npm run dev` sets, shows the code on the screen instead of sending it. It proves nothing, so the server refuses to start with it in production or without demo data. Without `PHONE_CODES` nobody is asked for a code and suppliers are told nothing about it.
+- To connect a company, write a function like `createTestCodes` in `apps/api/src/phone-codes.mjs`, accept its name in `config.mjs` and choose it in `bootstrap.mjs`. Its key belongs in the environment. The rest stays as it is.
+
 ## Limits
-Signed-in requests are counted per account, because Lebanese mobile networks put many customers behind one address. New devices (30 a minute), orders whose form is right (20), invites and roadside requests (10) are counted per address. A wrong form never uses up an order. The counts live in one process; use a shared limiter before running several.
+Signed-in requests are counted per account, because Lebanese mobile networks put many customers behind one address. New devices (30 a minute), orders whose form is right (20), phone codes (20), invites and roadside requests (10) are counted per address. A wrong form never uses up an order. The counts live in one process; use a shared limiter before running several.
 
 ## Prices
 A part card shows the lowest price for each condition, new first, and the part page opens on the same numbers. Totals always say that delivery is extra until a supplier has set the fee.
@@ -84,7 +93,7 @@ A lock screen is public, so a notice carries the part, quantity and total and ne
 - Someone who reviews the parts and fit claims suppliers add. There is no screen for it yet.
 - A supplier who loses a phone has to ask you: revoke its row in `customer_sessions`. There is no button for it yet.
 - A new part needs a part number and one of the kinds in `taxonomy.mjs`.
-- Phone numbers are checked for shape, not ownership.
+- A company that sends the phone codes. Until then numbers are checked for shape, not ownership.
 - Orders a supplier never answers hold stock until someone declines or cancels.
 - A privacy notice and a retention period for addresses and roadside locations.
 - Roadside requests are recorded, but no provider is connected. The screen says so; keep that text until it stops being true.

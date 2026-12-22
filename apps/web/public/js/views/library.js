@@ -2,7 +2,7 @@ import { html } from '../html.js';
 import { store } from '../store.js';
 import { t, errorText } from '../i18n.js';
 import { mountCarPicker } from '../car-picker.js';
-import { toast, confirmBox } from '../ui.js';
+import { toast, confirmBox, busy } from '../ui.js';
 import * as c from '../components.js';
 import * as s from '../supplier-components.js';
 
@@ -30,6 +30,7 @@ const part = (fit, offers) => ({
 });
 const section = (title, body) => html`<section class="section stack"><h2>${title}</h2>${body}</section>`;
 const order = step => ({ events: [{ step }] });
+const mobile = { phone: '+96170000000' };
 
 const desk = (step, more) => ({
   ...part(),
@@ -49,6 +50,7 @@ const desk = (step, more) => ({
   dueMinor: '2000',
   agreed: step === 'agreed',
   events: [{ step }],
+  phoneProved: null,
   ...more,
 });
 const makes = [{ ...car, models: [car] }];
@@ -153,14 +155,30 @@ export async function library() {
         l.progress,
         c.steps.map(s => c.trip(order(s))),
       )}
+      ${section(
+        l.proof,
+        html`<div class="lib-shapes">
+          ${[
+            c.proofPanel('ask', mobile),
+            c.proofPanel('sent', { ...mobile, again: 45, shown: '000000' }),
+            c.proofPanel('landline', { phone: '+9611000000' }),
+          ]}
+        </div>
+        ${c.proofTag(true)} ${c.proofTag(false)}`,
+      )}
       ${section(l.reach, c.reach('+96170000000'))}
       ${section(
         l.desk,
         html`${s.deskTabs('orders', 3)}
           <ul class="desklist">
             ${[
-              desk('placed', { car: null }),
-              desk('placed', { id: 'sample-bare', car: { ...car, engine: null }, partNumber: null }),
+              desk('placed', { car: null, phoneProved: false }),
+              desk('placed', {
+                id: 'sample-bare',
+                car: { ...car, engine: null },
+                partNumber: null,
+                phoneProved: true,
+              }),
               desk('confirmed', { deliveryMinor: '300', dueMinor: '2300' }),
               desk('agreed', { deliveryMinor: '0', dueMinor: '2000' }),
               desk('shipped', { deliveryMinor: '300', dueMinor: '2300' }),
@@ -189,13 +207,20 @@ export async function library() {
         s.codeCard('0A1B2C3D'),
       ])}
       ${section(l.empty, c.empty(t.noOrders, t.noOrdersBody, '', 'oil_filter'))}
-      ${section(l.loading, html`<div class="cards">${c.skeleton('list')}${c.skeleton('part')}</div>`)}
+      ${section(
+        l.broken,
+        html`<div class="lib-shapes">
+          ${[{ code: 'OFFLINE' }, { code: 'SLOW_DOWN' }, {}, { status: 404 }].map(c.broken)}
+        </div>`,
+      )}
+      ${section(l.loading, html`<div class="lib-shapes">${c.outlines.map(c.skeleton)}</div>`)}
       ${section(
         l.feedback,
         html`<div class="lib-row">
           <button class="btn plain" type="button" data-try="good">${l.good}</button
           ><button class="btn plain" type="button" data-try="bad">${l.bad}</button
-          ><button class="btn plain" type="button" data-try="ask">${l.ask}</button>
+          ><button class="btn plain" type="button" data-try="ask">${l.ask}</button
+          ><button class="btn" type="button" data-try="wait">${l.wait}</button>
         </div>`,
       )}
     </div>`,
@@ -215,6 +240,7 @@ export async function library() {
         good: () => toast(t.carSaved),
         bad: () => toast(errorText({ code: 'OFFLINE' }), true),
         ask: () => confirmBox(t.cancelSure, t.cancelOrder),
+        wait: e => busy(e.currentTarget, () => new Promise(r => setTimeout(r, 2500))),
       };
       root.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', act[b.dataset.try]));
     },

@@ -24,6 +24,7 @@ jobs:
     env:
       DATABASE_URL: postgres://app:ci-only-password@localhost:5432/app_parts
       DEMO_DATA: '1'
+      PHONE_CODES: test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

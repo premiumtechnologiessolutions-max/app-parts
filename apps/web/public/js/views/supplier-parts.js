@@ -178,7 +178,7 @@ export async function addPart(ctx) {
         if (!watch.ready()) return;
         const v = watch.values(),
           { kind, maker, number, description, unnumbered } = v;
-        busy($('.btn.wide', form), null, async () => {
+        busy($('.btn.wide', form), async () => {
           try {
             await api.publish({
               organizationId: v.shop ?? store.suppliers[0].id,
@@ -247,7 +247,7 @@ export async function editPart(ctx) {
         e.preventDefault();
         if (!watch.ready()) return;
         const v = watch.values();
-        busy($('.btn.wide', form), null, async () => {
+        busy($('.btn.wide', form), async () => {
           try {
             await api.saveOffer(o.id, {
               version: o.version,
@@ -268,7 +268,7 @@ export async function editPart(ctx) {
         if (!b) return;
         const to = b.dataset.status;
         if (to === 'withdrawn' && !(await confirmBox(t.desk.dropAsk, t.desk.drop))) return;
-        busy(b, null, async () => {
+        busy(b, async () => {
           try {
             await api.offerStatus(o.id, to, o.version);
             if (to === 'withdrawn') await ctx.go('/supplier/parts', { replace: true });

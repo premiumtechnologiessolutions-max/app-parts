@@ -3,6 +3,7 @@ import { createApplication } from './application.mjs';
 import { createAccountLookup } from './identity-repository.mjs';
 import { createRateLimiter } from './rate-limit.mjs';
 import { loadSite } from './static-site.mjs';
+import { createTestCodes } from './phone-codes.mjs';
 import { createPushSender, createPushWorker, runPush } from './push.mjs';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
@@ -51,6 +52,7 @@ const server = createApplication({
   secureCookies: config.production,
   demo: config.demo,
   push: config.push,
+  codes: config.phoneCodes === 'test' ? createTestCodes() : null,
 });
 server.requestTimeout = 10000;
 server.headersTimeout = 5000;

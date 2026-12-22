@@ -44,8 +44,9 @@ export function createSupplierDesk(client) {
       const r = await client.query(
         `SELECT count(*) FILTER (WHERE o.state='processing' AND c.confirmed_at IS NULL)::int AS count,
           max(c.placed_at) FILTER (WHERE o.state='processing' AND c.confirmed_at IS NULL) AS newest,
-          count(*)||'.'||coalesce(sum(o.version),0) AS stamp
+          count(*)||'.'||coalesce(sum(o.version),0)||'.'||count(v.phone) AS stamp
          FROM memberships m JOIN organizations s ON s.id=m.organization_id AND s.status='active' JOIN cod_orders c ON c.organization_id=s.id JOIN orders o ON o.id=c.order_id
+         LEFT JOIN proved_phones v ON v.account_id=o.buyer_id AND v.phone=c.phone
          WHERE m.account_id=$1 AND m.role='supplier' AND c.placed_at>now()-interval '60 days'`,
         [ctx.accountId],
       );

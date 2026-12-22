@@ -40,4 +40,5 @@ npm run push:keys  # prints new notification keys as environment variables; neve
 - A car, a year or a statement about a part needs a recorded source. `reviewedBy` in `guide.mjs` stays empty until a named mechanic has read it.
 - Seeded makers, prices and suppliers are fictional. Never present them as real.
 - Check screens at 320px, 390px and desktop, in both languages.
+- `PHONE_CODES=test` shows phone codes on the screen. It is for the demo only and never means a number was proved.
 - The repository is public: no secrets, customer data or supplier data.

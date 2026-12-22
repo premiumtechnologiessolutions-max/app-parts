@@ -12,6 +12,11 @@ import {
   fitBand,
   fixList,
   skeleton,
+  outlines,
+  proofPanel,
+  proofTag,
+  broken,
+  trip,
   priceLines,
   reach,
   currentStep,
@@ -161,10 +166,38 @@ test('the total names the delivery fee as missing, free or included', () => {
   assert.deepEqual(total('3200', '0'), ['$32', '$32']);
   assert.deepEqual([null, '0', '1050', '120000'].map(typedPrice), ['', '0', '10.50', '1200']);
 });
+test('proving a number says the order goes on, and never asks for a code on a landline', () => {
+  const at = (state, more) => String(proofPanel(state, { phone: '+96170123456', ...more }));
+  assert.match(at('ask'), /70 123 456.*data-send.*data-change/s);
+  assert.match(at('sent', { again: 45 }), /one-time-code.*data-send disabled.*0:45/s);
+  assert.doesNotMatch(at('sent', { again: 0 }), /data-send disabled/);
+  assert.match(at('sent', { shown: '123456' }), /123456/);
+  assert.doesNotMatch(at('landline', { phone: '+9611234567' }), /data-send/);
+  // One filled red button on a screen that already has a more important one.
+  assert.match(at('ask', { second: true }), /btn wide plain/);
+  assert.equal(String(proofTag(null)), '');
+  assert.doesNotMatch(String(proofTag(true)), /icon-check|verified/);
+});
+test('an error says what happened, and only a retry can fix what is not missing', () => {
+  assert.match(String(broken({ code: 'OFFLINE' })), /data-retry/);
+  assert.doesNotMatch(
+    String(broken({ code: 'OFFLINE' })),
+    /<img/,
+    'a photograph cannot load without a connection',
+  );
+  assert.match(String(broken(new TypeError('x'))), /data-retry/);
+  assert.doesNotMatch(String(broken({ code: 'NOT_FOUND', status: 404 })), /data-retry/);
+  for (const shape of outlines) assert.match(String(skeleton(shape)), /class="bone/);
+});
+test('the line of an order runs only over the steps that are news', () => {
+  const news = from => String(trip({ events: [{ step: 'shipped' }] }, from)).match(/\bnew\b/g)?.length ?? 0;
+  assert.deepEqual([undefined, 2, 1, 0].map(news), [0, 0, 1, 2]);
+});
 test('WhatsApp is offered only for mobile numbers', () => {
   assert.match(String(reach('+96170123456')), /wa\.me\/96170123456/);
   assert.match(String(reach('+9613123456')), /wa\.me/);
-  assert.doesNotMatch(String(reach('+9611234567')), /wa\.me/);
+  for (const landline of ['+9611234567', '+9617123456'])
+    assert.doesNotMatch(String(reach(landline)), /wa\.me/);
 });
 test('each open order offers its one next step, and nothing is shipped before the customer agrees', () => {
   const card = (step, agreed) => {
@@ -176,6 +209,7 @@ test('each open order offers its one next step, and nothing is shipped before th
       fullName: '<b>',
       governorate: 'bekaa',
       phone: '+96170123456',
+      phoneProved: null,
       totalMinor: '1000',
       deliveryMinor: step === 'placed' ? null : '0',
       dueMinor: '1000',

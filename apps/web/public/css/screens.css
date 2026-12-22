@@ -641,6 +641,9 @@ input.code {
   font-size: var(--text-xl);
   text-transform: uppercase;
 }
+.stack.tight > * + * {
+  margin-top: var(--space-2);
+}
 .finder.local .input {
   padding-inline-end: var(--space-4);
 }
@@ -665,4 +668,17 @@ input.code {
   height: 56px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-line);
+}
+/* Outlines and errors at the width of a phone, side by side */
+.lib-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  gap: var(--space-5);
+}
+.lib-shapes > .wrap {
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+  width: 100%;
 }

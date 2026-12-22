@@ -18,7 +18,7 @@ export function gate({ go }, note = '') {
   return {
     title: t.supplierTitle,
     body: html`<div class="wrap narrow stack">
-      ${note}${empty(t.supplierDenied, t.supplierDeniedBody)}
+      ${note}${empty(t.supplierDenied, t.supplierDeniedBody, '', 'battery')}
       <form class="panel stack" novalidate>
         <h2>${t.desk.codeTitle}</h2>
         ${field('code', t.desk.code, html`<input class="input code" id="code" name="code" dir="ltr" autocomplete="off" autocapitalize="characters" maxlength="12" aria-describedby="code-e" />`)}
@@ -29,7 +29,7 @@ export function gate({ go }, note = '') {
       const form = $('form', root);
       form.addEventListener('submit', e => {
         e.preventDefault();
-        busy($('.btn', form), null, async () => {
+        busy($('.btn', form), async () => {
           try {
             await api.redeemInvite(tidyCode(form.code.value));
             await refreshMe();
@@ -59,7 +59,7 @@ function mountPhone(root, done) {
   const form = $('[data-phone]', root);
   form?.addEventListener('submit', e => {
     e.preventDefault();
-    busy($('.btn', form), null, async () => {
+    busy($('.btn', form), async () => {
       try {
         await api.shopPhone(form.dataset.phone, form.shopPhone.value);
         await refreshMe();
@@ -78,7 +78,7 @@ function mountAlerts(root) {
     const on = e.target.closest('[data-alerts-on]'),
       b = on ?? e.target.closest('[data-alerts-off]');
     if (!b) return;
-    busy(b, null, async () => {
+    busy(b, async () => {
       try {
         const state = await (on ? pushOn() : pushOff());
         $('[data-alerts]', root).outerHTML = alertsBox(state).s;
@@ -131,7 +131,7 @@ export async function supplier(ctx) {
         return row && list.find(o => o.id === row.dataset.order);
       };
       const act = (button, work, said) =>
-        busy(button, null, async () => {
+        busy(button, async () => {
           try {
             await work();
             toast(said);
@@ -235,7 +235,7 @@ export async function supplierShop(ctx) {
       });
       const make = $('[data-devices] .btn', root);
       make.addEventListener('click', () =>
-        busy(make, null, async () => {
+        busy(make, async () => {
           try {
             $('[data-code]', root).innerHTML = codeCard((await api.newDevice(shop.id)).code).s;
           } catch (e) {

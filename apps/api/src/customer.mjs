@@ -3,6 +3,7 @@ import { ServiceError } from './vehicle-service.mjs';
 import { isUuid } from './shop.mjs';
 import { checkContact } from '../../../packages/domain/src/contact.mjs';
 import { checkDelivery } from '../../../packages/domain/src/offer.mjs';
+import { isMobile } from '../../../packages/domain/src/phone.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 
 const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
@@ -12,6 +13,8 @@ const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.
   l.quantity::int AS quantity,l.unit_minor::text AS "unitMinor",(l.quantity*l.unit_minor)::text AS "totalMinor",
   so.condition,p.id AS "partId",p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",m.name AS manufacturer,s.name AS supplier,
   c.full_name AS "fullName",c.phone,c.governorate,c.address,c.note,
+  EXISTS(SELECT 1 FROM proved_phones v WHERE v.account_id=o.buyer_id AND v.phone=c.phone) AS "phoneProved",
+  (SELECT greatest(0,ceil(60-extract(epoch FROM now()-k.created_at)))::int FROM open_phone_codes k WHERE k.account_id=o.buyer_id AND k.phone=c.phone ORDER BY k.created_at DESC LIMIT 1) AS "codeAgain",
   (SELECT jsonb_agg(jsonb_build_object('step',e.step,'at',e.created_at) ORDER BY e.version) FROM cod_order_events e WHERE e.order_id=o.id) AS events
  FROM cod_orders c JOIN orders o ON o.id=c.order_id JOIN order_lines l ON l.order_id=o.id
  JOIN inventory_reservations ir ON ir.id=l.reservation_id JOIN supplier_offers so ON so.id=ir.offer_id
@@ -33,7 +36,26 @@ function translate(e, map) {
   throw e;
 }
 
-export function createCustomer(client) {
+/** `codes` says whether this site can send codes. Without it nobody is asked for one, or told that one is missing. */
+export function createCustomer(client, { codes = false } = {}) {
+  // Where the buyer stands with their number: proved, a code to type in, a landline, or nothing asked yet.
+  const forBuyer = ({ phoneProved, codeAgain, ...o }) => ({
+    ...present(o),
+    proof: phoneProved
+      ? 'proved'
+      : !codes
+        ? null
+        : !isMobile(o.phone)
+          ? 'landline'
+          : codeAgain === null
+            ? 'ask'
+            : 'sent',
+    codeAgain,
+  });
+  const forSupplier = ({ codeAgain: _, ...o }) => ({
+    ...present(o),
+    phoneProved: o.phoneProved || (codes ? false : null),
+  });
   return {
     async garage(ctx) {
       const r = await client.query(
@@ -63,13 +85,13 @@ export function createCustomer(client) {
         orderSelect + ' WHERE o.buyer_id=$1 ORDER BY o.created_at DESC,o.id DESC LIMIT 50',
         [ctx.accountId],
       );
-      return r.rows.map(present);
+      return r.rows.map(forBuyer);
     },
     async order(ctx, id) {
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       const r = await client.query(orderSelect + ' WHERE o.id=$1 AND o.buyer_id=$2', [id, ctx.accountId]);
       if (!r.rows[0]) throw new ServiceError('NOT_FOUND', 404);
-      return present(r.rows[0]);
+      return forBuyer(r.rows[0]);
     },
     /** `admit` runs once the form is right and before anything is written; it may refuse. */
     async placeOrder(ctx, input, admit = () => {}) {
@@ -184,7 +206,7 @@ export function createCustomer(client) {
           " JOIN memberships me ON me.organization_id=c.organization_id AND me.account_id=$1 AND me.role='supplier' WHERE s.status='active' ORDER BY (o.state IN ('processing','shipped')) DESC,o.created_at DESC,o.id DESC LIMIT 100",
         [ctx.accountId],
       );
-      return r.rows.map(present);
+      return r.rows.map(forSupplier);
     },
     async confirmOrder(ctx, id, input) {
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);

@@ -70,30 +70,34 @@ export async function checkout({ params, query, go }) {
           v = watch.values();
         problem.innerHTML = '';
         if (!watch.ready()) return;
-        await busy(button, t.placing, async () => {
-          try {
-            const { id } = await api.placeOrder({
-              requestId: draft.requestId(o.id, n),
-              offerId: o.id,
-              quantity: n,
-              version: o.version,
-              ...(car && { variantId: car.variantId }),
-              ...v,
-            });
-            const { fullName, phone, governorate, address } = v;
-            store.contact = { fullName, phone, governorate, address };
-            draft.clear();
-            await go('/orders/' + id, { replace: true });
-          } catch (err) {
-            if (err.fields) return watch.mark(err.fields);
-            if (err.status === 409) draft.newRequest();
-            const stale = ['OFFER_CHANGED', 'OFFER_UNAVAILABLE'].includes(err.code);
-            problem.innerHTML = notice(
-              'bad',
-              html`${err.code === 'OFFLINE' ? t.noAnswer : errorText(err)}${stale ? html` <a href="/parts/${p.id}">${t.seeOffers}</a>` : ''}${err.code === 'TOO_MANY_OPEN_ORDERS' ? html` <a href="/orders">${t.orders}</a>` : ''}`,
-            ).s;
-          }
-        });
+        await busy(
+          button,
+          async () => {
+            try {
+              const { id } = await api.placeOrder({
+                requestId: draft.requestId(o.id, n),
+                offerId: o.id,
+                quantity: n,
+                version: o.version,
+                ...(car && { variantId: car.variantId }),
+                ...v,
+              });
+              const { fullName, phone, governorate, address } = v;
+              store.contact = { fullName, phone, governorate, address };
+              draft.clear();
+              await go('/orders/' + id, { replace: true });
+            } catch (err) {
+              if (err.fields) return watch.mark(err.fields);
+              if (err.status === 409) draft.newRequest();
+              const stale = ['OFFER_CHANGED', 'OFFER_UNAVAILABLE'].includes(err.code);
+              problem.innerHTML = notice(
+                'bad',
+                html`${err.code === 'OFFLINE' ? t.noAnswer : errorText(err)}${stale ? html` <a href="/parts/${p.id}">${t.seeOffers}</a>` : ''}${err.code === 'TOO_MANY_OPEN_ORDERS' ? html` <a href="/orders">${t.orders}</a>` : ''}`,
+              ).s;
+            }
+          },
+          t.placing,
+        );
       });
     },
   };

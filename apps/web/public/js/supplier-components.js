@@ -3,7 +3,7 @@ import { html } from './html.js';
 import { t, pick, describe, money, when, carName } from './i18n.js';
 import { partPhoto, icon } from './visuals.js';
 import { kinds, zones, kindsInZone } from './domain/taxonomy.mjs';
-import { currentStep, field, priceLines, reach, notice, partNo } from './components.js';
+import { currentStep, field, priceLines, reach, notice, partNo, proofTag } from './components.js';
 
 /** Money as someone would type it, for a field that already has an answer. */
 export const typedPrice = minor => (minor == null ? '' : money(minor).replace(/[^\d.]/g, ''));
@@ -87,7 +87,8 @@ export const deskOrder = o => {
       >
     </p>
     <p class="who"><strong>${o.fullName}</strong><br />${t.gov[o.governorate]}، ${o.address}</p>
-    ${o.note ? html`<p class="small">«${o.note}»</p>` : ''} ${reach(o.phone)}
+    ${o.note ? html`<p class="small">«${o.note}»</p>` : ''}
+    <div class="stack tight">${proofTag(o.phoneProved)}${reach(o.phone)}</div>
     ${step === 'placed' ? html`<p class="sumline"><span>${t.partPrice}</span><span class="price">${money(o.totalMinor)}</span></p>` : priceLines(o.totalMinor, o.deliveryMinor, t.desk.sum)}
     ${actions[step](o)}
     <button class="textlink" type="button" data-step="declined">${t.do.declined}</button>

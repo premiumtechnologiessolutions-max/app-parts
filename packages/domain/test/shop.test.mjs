@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeLebanesePhone as phone } from '../src/phone.mjs';
+import { normalizeLebanesePhone as phone, isMobile, spokenPhone, readCode } from '../src/phone.mjs';
 import { checkContact } from '../src/contact.mjs';
 import { kinds, zones, symptoms, matchKinds, kindsInZone, normalizeTerm } from '../src/taxonomy.mjs';
 import { guide, guideSource } from '../src/guide.mjs';
@@ -18,6 +18,23 @@ test('Lebanese phones normalise to E.164', () => {
 test('foreign, short and noisy phones are rejected', () => {
   for (const x of ['', '12345', '+33612345678', '70 123 45', 'call me 70123456', null, '7'.repeat(40)])
     assert.equal(phone(x), null);
+});
+test('only a mobile can receive a code, and a number is shown the way people say it', () => {
+  for (const [input, mobile, said] of [
+    ['3123456', true, '03 123 456'],
+    ['81123456', true, '81 123 456'],
+    ['01345678', false, '01 345 678'],
+    ['07123456', false, '07 123 456'], // the south, one digit short of a 71 mobile
+  ]) {
+    assert.equal(isMobile(phone(input)), mobile, input);
+    assert.equal(spokenPhone(phone(input)), said);
+    assert.equal(phone(said), phone(input), 'what is shown can be typed back');
+  }
+});
+test('a code is six digits, typed or pasted in either script', () => {
+  for (const x of ['012345', '012 345', ' 012-345 ', '٠١٢٣٤٥']) assert.equal(readCode(x), '012345');
+  for (const x of ['', '12345', '1234567', '12345a', 123456, null, ' '.repeat(30)])
+    assert.equal(readCode(x), null);
 });
 test('every kind and symptom maps to a zone and every zone is stocked', () => {
   for (const k of Object.values(kinds)) assert.ok(zones.includes(k.zone));

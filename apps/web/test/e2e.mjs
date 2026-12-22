@@ -192,6 +192,27 @@ try {
   const mine = await buyer.evaluate(async () => (await (await fetch('/v1/me/orders')).json()).data);
   assert.equal(mine.length, 1);
   await snap(buyer, 'order-placed');
+  // The number: wrong once, corrected, proved with a code. The order was already sent before any of it.
+  const right = '71' + phone.slice(2);
+  await buyer.locator('[data-change]').click();
+  await buyer.locator('#newPhone').fill('12');
+  await buyer.locator('[data-number] .btn').click();
+  await buyer.locator('#newPhone-e:not([hidden])').waitFor();
+  await buyer.locator('#newPhone').fill(right);
+  await buyer.locator('[data-number] .btn').click();
+  await buyer.locator('#newPhone').waitFor({ state: 'detached' });
+  const codeShown = async () => (await buyer.locator('[data-proof] .notice').textContent()).match(/\d{6}/)[0];
+  await buyer.locator('[data-proof] [data-send]').click();
+  await buyer.locator('#code').waitFor();
+  assert.equal(await buyer.evaluate(() => document.activeElement.id), 'code');
+  assert.ok(await buyer.locator('[data-proof] [data-send]').isDisabled(), 'a second code at once');
+  const real = await codeShown();
+  await buyer.locator('#code').fill(real === '000000' ? '111111' : '000000');
+  await buyer.locator('#code-e:not([hidden])').waitFor();
+  await snap(buyer, 'phone-code');
+  await buyer.reload(); // the driver went to read the message, and the browser forgot the page
+  await buyer.locator('#code').waitFor();
+  const id = buyer.url().split('/').at(-1);
   const invite = execFileSync(process.execPath, ['scripts/invite-supplier.mjs', supplier, base], {
     encoding: 'utf8',
   }).trim();
@@ -202,11 +223,18 @@ try {
     auth: phoneOf.auth,
   });
   const cents = s => Math.round(Number(s.replace(/[^\d.]/g, '')) * 100);
-  const id = buyer.url().split('/').at(-1),
-    row = o => seller.locator(`[data-order="${o}"]`);
+  const row = o => seller.locator(`[data-order="${o}"]`);
   await seller.goto(invite);
   await row(id).waitFor();
   assert.match(await row(id).locator('.forcar').textContent(), /كورولا.*2016.*1\.6/s); // which car it is for
+  // The supplier sees at once that the number is not proved, and hears it when it is.
+  assert.equal(await row(id).locator('.reach a').first().getAttribute('href'), 'tel:+961' + right);
+  await row(id).locator('.proof.no').waitFor();
+  await buyer.locator('#code').fill(real.slice(0, 3) + ' ' + real.slice(3)); // the last digit sends it
+  await buyer.locator('.proof.yes').waitFor();
+  assert.equal(await buyer.locator('[data-proof]').count(), 0);
+  await seller.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await row(id).locator('.proof.yes').waitFor();
   // No confirmation without a number the customer can call.
   const shopPhone = seller.locator('#shopPhone');
   if (await shopPhone.count()) {
@@ -314,7 +342,7 @@ try {
   await buyer.locator('.fitband.claimed').waitFor();
   await buyer.locator('form .btn.wide').click();
   await buyer.locator('#fullName').fill('كريم حداد');
-  await buyer.locator('#phone').fill(phone);
+  await buyer.locator('#phone').fill(right);
   await buyer.locator('#governorate').selectOption('bekaa');
   await buyer.locator('#address').fill('زحلة، حوش الأمرا');
   // The supplier's page is open meanwhile: the order appears by itself and a half-typed fee survives.
@@ -323,6 +351,7 @@ try {
   await buyer.locator('form .btn.wide').click();
   await buyer.locator('.trip').waitFor();
   const second = buyer.url().split('/').at(-1);
+  assert.equal(await buyer.locator('[data-proof]').count(), 0, 'a proved number was asked about again');
   await seller.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await row(second).waitFor();
   assert.match(await seller.title(), /^\(\d+\) /);
@@ -403,6 +432,16 @@ try {
   await seller.locator('[data-status=withdrawn]').click();
   await seller.locator('dialog [value=yes]').click();
   await seller.locator('.desktabs').waitFor();
+
+  // The signal drops: a new page says so and opens by itself when it is back, and a page already open stays.
+  await buyer.goto(base + '/garage');
+  await buyer.locator('.carcard').waitFor();
+  await buyer.context().setOffline(true);
+  await buyer.locator('.tabs a[href="/orders"]').click();
+  await buyer.locator('[role=alert] [data-retry]').waitFor();
+  await snap(buyer, 'offline');
+  await buyer.context().setOffline(false);
+  await buyer.locator('.rows .partrow').first().waitFor();
 
   // A second device joins with a code, once.
   await seller.goto(base + '/supplier/shop');

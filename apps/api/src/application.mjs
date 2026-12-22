@@ -32,6 +32,7 @@ export function createApplication({
   secureCookies = false,
   demo = false,
   push = null,
+  codes = null,
 }) {
   if (
     typeof client?.query !== 'function' ||
@@ -55,6 +56,8 @@ export function createApplication({
     limit,
     demo,
     push,
+    codes,
+    logger,
   });
   const vehicles = createVehicleService(createVehicleRepository(client));
   const vehicleRoute = createVehicleRoute({ authenticate, vehicles });

@@ -61,23 +61,27 @@ export async function roadside({ reload }) {
         e.preventDefault();
         if (send.disabled) return;
         err.hidden = true;
-        busy(send, t.placing, async () => {
-          try {
-            await api.askRoadside({
-              requestKey,
-              category: form.category.value,
-              description: form.description.value.trim(),
-              ...spot,
-              locationConsent: true,
-              ...(store.car && { vehicleId: store.car.id }),
-            });
-            requestKey = crypto.randomUUID();
-            toast(t.roadsideSent);
-            reload();
-          } catch (x) {
-            say(errorText(x));
-          }
-        });
+        busy(
+          send,
+          async () => {
+            try {
+              await api.askRoadside({
+                requestKey,
+                category: form.category.value,
+                description: form.description.value.trim(),
+                ...spot,
+                locationConsent: true,
+                ...(store.car && { vehicleId: store.car.id }),
+              });
+              requestKey = crypto.randomUUID();
+              toast(t.roadsideSent);
+              reload();
+            } catch (x) {
+              say(errorText(x));
+            }
+          },
+          t.placing,
+        );
       });
       root.querySelectorAll('[data-cancel]').forEach(b =>
         b.addEventListener('click', async () => {

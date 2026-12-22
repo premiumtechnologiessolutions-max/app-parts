@@ -334,7 +334,7 @@ export async function library() {
         html`<ul class="rows partlist">
           ${m.placeLine({ ...place, state: 'suggested', wrongNumber: 0, closed: 0 })}${m.placeLine({ ...place, state: 'listed', wrongNumber: 2, closed: 1, checkedAt: '2026-01-02T10:00:00Z' })}
         </ul>`,
-        c.helpRows(),
+        [c.helpRows(), c.installCard('ready'), c.installCard('iphone')],
       ])}
       ${section(l.lights, [lightCards(), lightsNote()])}
       ${section(l.empty, c.empty(t.noOrders, t.noOrdersBody, '', 'oil_filter'))}

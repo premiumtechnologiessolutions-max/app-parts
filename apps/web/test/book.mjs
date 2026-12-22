@@ -148,6 +148,7 @@ try {
   await driver.locator('.due.soon', { hasText: 'غيار زيت' }).waitFor();
   await snap(driver, 'book');
   await driver.goto(base + '/');
+  await driver.locator('.due.soon').nth(1).waitFor(); // drawn, and only then counted
   assert.equal(await driver.locator('.due.soon').count(), 2);
   assert.match(await driver.locator('.kms').first().textContent(), /88,800/);
 

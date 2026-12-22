@@ -46,6 +46,13 @@ export const store = {
   set car(id) {
     write('car', id);
   },
+  /** The driver was asked to put the app on the home screen, and answered. */
+  get installAsked() {
+    return read('install', '') === 'asked';
+  },
+  set installAsked(yes) {
+    write('install', yes ? 'asked' : null);
+  },
   /** Where services are looked for, as the driver last chose. */
   get governorate() {
     return read('governorate', '');

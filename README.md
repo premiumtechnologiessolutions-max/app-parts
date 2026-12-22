@@ -25,6 +25,7 @@ Seeded makers, part numbers, prices and suppliers are fictional.
 ## Test
 ```sh
 npm run test:all   # units and HTTP boundary
+npm run test:load  # how many drivers one local server can take
 npm run test:race  # many buyers at once on one offer (needs PostgreSQL)
 npm run test:admin # an admin confirms parts and looks after orders and shops
 npm run test:e2e   # customer orders, supplier delivers (needs a running, seeded app)
@@ -32,7 +33,7 @@ npm run test:e2e   # customer orders, supplier delivers (needs a running, seeded
 
 ## Repository map
 - `apps/web` — the customer app and supplier screen, see `docs/CUSTOMER-APP.md`.
-- `apps/api` — Node.js API foundation, internal service boundaries and adapters.
+- `apps/api` — the server: the API, the app's files and what a shared link says. See `docs/ARCHITECTURE.md`.
 - `packages/domain` — business invariants and domain tests.
 - `database/migrations` — incremental PostgreSQL schema and transactions.
 - `database/tests` — rollback-only synthetic integration fixtures.
@@ -40,14 +41,14 @@ npm run test:e2e   # customer orders, supplier delivers (needs a running, seeded
 - `packages/assets` — original visual candidates, model source, versioned GLB,
   rendered previews and integrity manifest.
 - `prototypes` — the earlier static prototype, superseded by `apps/web`.
-- `docs` — engineering, product operations and release contracts.
+- `packages/later`, `docs/later` — payments, the roadside engine and older proposals. Tested, not running.
+- `docs` — what runs today: the product, its design, its architecture and its server.
 
 ## Status
 The customer journey runs end to end with demo data: add a car, find a part, order
 cash on delivery, supplier confirms and delivers. It is not live: `docs/CUSTOMER-APP.md`
 lists what must be true before real customers use it.
 
-GitHub Actions runs domain, API, PostgreSQL and visual checks. See
-`docs/ENGINEERING.md` and `docs/DESIGN-PRODUCTION-CONTRACT.md` for quality
-requirements. All visual candidates are illustrative and require review; no
-affiliation with vehicle manufacturers is implied.
+GitHub Actions runs every test on every pull request and installs, updates and restores a whole
+server, on Intel and ARM. All pictures are illustrative; no affiliation with vehicle
+manufacturers is implied.

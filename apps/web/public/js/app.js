@@ -16,6 +16,7 @@ import { garage, addCar } from './views/garage.js';
 import { roadside } from './views/roadside.js';
 import { pushSync } from './push.js';
 import { watchErrors } from './oops.js';
+import { countLate } from './install.js';
 
 // The fourth word names the outline shown while the screen is on its way; see `outlines` in components.js. The fifth,
 // `alone`, marks a screen that opens without the server: it is needed most where there is no signal.
@@ -31,6 +32,13 @@ const routes = [
   ['/garage', garage, 'garage', 'cars'],
   ['/garage/add', addCar, 'garage', wizardShape],
   ['/garage/:id', async ctx => (await import('./views/book.js')).book(ctx), 'garage', 'form'],
+  // A long press on the app's picture opens the book of the car in use, whichever that is.
+  [
+    '/book',
+    ctx => (store.car ? ctx.go('/garage/' + store.car.id, { replace: true }) : addCar(ctx)),
+    'garage',
+    'form',
+  ],
   ['/car/:token', async ctx => (await import('./views/car-history.js')).carHistory(ctx), '', 'rows'],
   ['/services', async ctx => (await import('./views/services.js')).servicesPage(ctx), 'services', 'rows'],
   [
@@ -321,6 +329,7 @@ const booted = () =>
     })
     .then(() => {
       pushSync().catch(() => {}); // a lost subscription is repaired quietly, or asked for again in the shop
+      countLate().catch(() => {});
       if (store.suppliers.length) import('./supplier-watch.js').then(w => w.startWatch());
     })
     .catch(e => {

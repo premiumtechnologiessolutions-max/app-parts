@@ -85,6 +85,10 @@ ask https://localhost/health/ready >/dev/null
 step 'Update, then an update that does not start'
 SKIP_PULL=1 "$here/update.sh"
 [ "$(ask https://localhost/health/version | jq -r .commit)" = "$(git -C "$here/.." rev-parse HEAD)" ]
+# A link sent in a chat names the site's own address, and its picture is there.
+picture="$(ask "https://localhost/parts?kind=battery" | grep -o 'og:image" content="[^"]*' | cut -d'"' -f3)"
+[ "$picture" = https://localhost/img/share/battery.jpg ]
+[ "$(ask -o /dev/null -w '%{content_type}' "$picture")" = image/jpeg ]
 fails dc exec -T app npm --version
 echo 'throw new Error("broken on purpose");' >>"$here/../apps/api/src/bootstrap.mjs"
 fails env SKIP_PULL=1 "$here/update.sh"

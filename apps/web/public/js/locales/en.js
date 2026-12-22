@@ -298,6 +298,20 @@ export const en = {
     services: ['Who can help?', 'Mechanic, tow truck, electrician, car wash…'],
     lights: ['A light on the dashboard?', 'What it means, and whether to stop'],
   },
+  install: {
+    title: 'Put the app on your home screen',
+    why: 'One tap opens it, and the emergency numbers and dashboard lights stay with you without a signal.',
+    add: 'Add it',
+    later: 'Not now',
+    done: 'It is on your home screen',
+    iphone: [
+      'Tap the share button in Safari.',
+      'Choose “Add to Home Screen”.',
+      'Open it from there. If the garage is empty, get a code from “Garage” in Safari and type it there.',
+    ],
+  },
+  sendPart: 'Send this part',
+  linkCopied: 'Link copied',
   move: {
     title: 'Open the garage on another phone',
     why: 'Your cars and their books show on both. Do it now: if this phone is lost, the other still has them.',

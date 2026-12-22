@@ -70,6 +70,29 @@
   padding: 6px 16px;
   font-size: var(--text-sm);
 }
+/* A name with one small thing to do beside it. */
+.named {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.iconbtn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-mist);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.iconbtn .icon {
+  width: 22px;
+  height: 22px;
+}
 .textlink {
   background: none;
   border: 0;

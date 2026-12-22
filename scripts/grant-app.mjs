@@ -15,6 +15,7 @@ export const rights = {
   admins: change,
   car_reminders: all,
   car_shares: all,
+  checkout_requests: add,
   cod_order_events: add,
   cod_orders: change,
   customer_sessions: change,

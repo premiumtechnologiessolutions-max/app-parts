@@ -82,9 +82,11 @@ const fakeSubscription = ({ endpoint, p256dh, auth }) => {
 /** The same site through a network that can stop delivering the page itself. */
 const weak = await (async () => {
   let stalled = false,
+    silent = false,
     owed = 0;
   const server = createServer((req, res) => {
     if (stalled && req.url === '/') return void owed++; // never answered
+    if (silent) return res.destroy();
     const to = request(base + req.url, { method: req.method, headers: req.headers }, from => {
       res.writeHead(from.statusCode, from.headers);
       from.pipe(res);
@@ -96,6 +98,7 @@ const weak = await (async () => {
   return {
     address: `http://127.0.0.1:${server.address().port}/`,
     stall: () => (stalled = true),
+    silence: on => (silent = on),
     owed: () => owed,
     close: () => (server.closeAllConnections(), server.close()),
   };
@@ -514,6 +517,12 @@ try {
   await again.locator('[role=alert] [data-retry]').waitFor(); // our own page, not the browser's
   await again.context().setOffline(false);
   await again.locator('.spots').waitFor();
+  // The same without the phone ever noticing: it was online all along and only the answers were missing.
+  weak.silence(true);
+  await again.locator('.tabs a[href="/parts"]').click();
+  await again.locator('[role=alert] [data-retry]').waitFor();
+  weak.silence(false);
+  await again.locator('.kinds').first().waitFor();
   weak.stall();
   await again.goto(weak.address, { waitUntil: 'commit' });
   await again.locator('.spots').waitFor(); // while the network still owes us the page

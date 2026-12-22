@@ -129,6 +129,25 @@ export async function refreshMe() {
   Object.assign(store, await api.me());
 }
 
+/**
+ * A page that could not open promises to open by itself. The phone's own "online" is not enough for that: with a weak
+ * signal it never went offline. So ask quietly, less and less often, and draw the page once somebody answers.
+ */
+let probe;
+function awaitSignal(wait = 3000) {
+  clearTimeout(probe);
+  probe = setTimeout(async () => {
+    const mine = turn;
+    const back =
+      !document.hidden &&
+      (await fetch('/health/live', { signal: AbortSignal.timeout(8000) }).then(
+        r => r.ok,
+        () => false,
+      ));
+    if (shown || mine !== turn) return;
+    back ? render() : awaitSignal(Math.min(wait * 1.5, 15000));
+  }, wait);
+}
 const keepHere = () => settled && keepPage(here, $('#main'));
 function arrive() {
   here = history.state?.key ?? newKey();
@@ -139,6 +158,7 @@ function arrive() {
 async function render({ keepScroll = false, restore = false } = {}) {
   const mine = ++turn;
   settled = false;
+  clearTimeout(probe);
   const depart = () => {
     leave?.();
     leave = null;
@@ -188,6 +208,7 @@ async function render({ keepScroll = false, restore = false } = {}) {
     page = {
       title: e.status === 404 ? t.notFound : brand,
       failed: true,
+      offline: e.code === 'OFFLINE',
       body: html`<div class="wrap" role="alert">${broken(e)}</div>`,
     };
   } finally {
@@ -196,6 +217,7 @@ async function render({ keepScroll = false, restore = false } = {}) {
   if (mine !== turn) return; // a newer navigation won
   depart();
   shown = !page.failed;
+  if (page.offline) awaitSignal();
   main.classList.toggle('enter', started && !keepScroll);
   main.innerHTML = page.body.s;
   title = page.title === brand ? brand : `${page.title} | ${brandIn}`;

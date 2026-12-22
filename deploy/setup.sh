@@ -47,9 +47,14 @@ fi
 
 mkdir -p "backups/961-$MODE"
 say 'Starting'
-{ dc up -d --build --remove-orphans && healthy; } || {
+up() { dc up -d --build --remove-orphans; }
+# Once more after a moment: a port that something else has just let go of can take a few seconds to be free.
+{ { up || { sleep 10 && up; }; } && healthy; } || {
   dc ps -a
   dc logs --tail 40
+  taken=$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v docker || true)
+  [ -z "$taken" ] || stop "Another program on this server holds port 80 or 443, often apache2 or nginx. Stop it and run this again:
+$taken"
   stop 'The site did not answer. The lines above say why.'
 }
 site=$(setting SITE)

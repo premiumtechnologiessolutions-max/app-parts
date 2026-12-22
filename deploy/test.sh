@@ -11,8 +11,16 @@ ask() { curl -ksSf --retry 15 --retry-all-errors --retry-delay 2 "$@"; }
 step() { printf '\n== %s\n' "$*"; }
 fails() { if "$@" >/tmp/out 2>&1; then cat /tmp/out; echo "should have failed: $*"; exit 1; fi; }
 
-step 'A live site from nothing'
 fails "$here/setup.sh" live
+
+step 'Something else already answers on this server'
+sudo python3 -m http.server 443 --bind 0.0.0.0 >/dev/null 2>&1 &
+sleep 2
+fails "$here/setup.sh" live localhost
+grep -q 'Another program on this server holds port 80 or 443' /tmp/out
+sudo pkill -f 'http.server 443'
+
+step 'A live site, once the port is free'
 "$here/setup.sh" live localhost
 [ "$(ask -o /dev/null -w '%{http_version}' https://localhost/)" = 2 ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308 ]
@@ -36,7 +44,7 @@ entry=$(me -d '{"topic":"oil","on":"2026-01-02","km":80000,"cost":"45","everyKm"
 me -X PUT -d '{"km":81000}' "$book/odometer" >/dev/null
 me -X PUT -d '{"topic":"insurance","dueOn":"2032-01-02","cost":"300"}' "$book/reminders" >/dev/null
 me "$book" | jq -e '.data | (.reminders | length == 2) and (.entries | length == 2) and .odometer.km == 81000' >/dev/null
-me "$book/reminders.ics" | grep -q 'BEGIN:VEVENT'
+me "$book/reminders.ics" | grep 'BEGIN:VEVENT' >/dev/null
 token=$(me -X POST "$book/share" | jq -r .data.token)
 ask "https://localhost/v1/shop/history/$token" | jq -e '.data.entries | length == 1' >/dev/null
 me -X DELETE "$book/share" >/dev/null

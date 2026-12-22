@@ -1,0 +1,104 @@
+import { html } from '../html.js';
+import { store } from '../store.js';
+import { api } from '../api.js';
+import { draft } from '../memory.js';
+import { checkContact } from '../domain/contact.mjs';
+import { t, errorText } from '../i18n.js';
+import { $, busy } from '../ui.js';
+import { watchForm } from '../form.js';
+import { orderBrief, priceLines, field, fitAdvice, notice, empty } from '../components.js';
+
+const names = {
+  fullName: 'name',
+  phone: 'phone',
+  governorate: 'governorate',
+  address: 'address',
+  note: 'note',
+};
+
+export async function checkout({ params, query, go }) {
+  const car = store.car,
+    p = await api.part(query.get('part') ?? '', car?.variantId),
+    o = p.offers.find(x => x.id === params.offer);
+  if (!o)
+    return {
+      title: t.checkout,
+      body: html`<div class="wrap">
+        ${empty(
+          t.offerGone,
+          t.offerGoneBody,
+          html`<a class="btn" href="/parts/${p.id}">${t.seeOffers}</a>`,
+          p.kind,
+        )}
+      </div>`,
+    };
+  const n = Math.min(Math.max(1, Math.trunc(Number(query.get('n'))) || 1), o.available, 20),
+    saved = { ...store.contact, ...draft.contact },
+    total = BigInt(o.unitMinor) * BigInt(n);
+  const told = (name, hint) => `${hint ? `${name}-h ` : ''}${name}-e`;
+  return {
+    title: t.checkout,
+    body: html`<div class="wrap checkout">
+      <h1>${t.checkout}</h1>
+      <aside>${orderBrief({ ...p, fit: o.fit }, o, n)}</aside>
+      <form class="stack" novalidate>
+        <div data-fix></div>
+        ${fitAdvice(car, o.fit)}
+        ${field('fullName', t.name, html`<input class="input" id="fullName" name="fullName" autocomplete="name" maxlength="80" aria-describedby="${told('fullName')}" value="${saved.fullName}">`)}
+        ${field('phone', t.phone, html`<input class="input" id="phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="24" aria-describedby="${told('phone', true)}" value="${saved.phone}">`, t.phoneHint)}
+        ${field('governorate', t.governorate, html`<select class="input" id="governorate" name="governorate" aria-describedby="${told('governorate')}"><option value="">${t.choose}</option>${Object.entries(t.gov).map(([k, v]) => html`<option value="${k}" ${saved.governorate === k ? html`selected` : ''}>${v}</option>`)}</select>`)}
+        ${field('address', t.address, html`<textarea class="input" id="address" name="address" maxlength="300" autocomplete="street-address" aria-describedby="${told('address', true)}">${saved.address}</textarea>`, t.addressHint)}
+        ${field('note', t.note, html`<input class="input" id="note" name="note" maxlength="500" aria-describedby="${told('note')}" value="${saved.note}">`)}
+        ${priceLines(total)}
+        <div data-problem role="alert"></div>
+        <button class="btn wide">${t.place}</button>
+        <p class="small muted">${t.shareNote}</p>
+      </form>
+    </div>`,
+    mount(root) {
+      const form = $('form', root),
+        button = $('.btn.wide', form);
+      const watch = watchForm(form, {
+        labels: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, t[v]])),
+        check: checkContact,
+        onInput: v => (draft.contact = v),
+      });
+
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const problem = $('[data-problem]', form),
+          v = watch.values();
+        problem.innerHTML = '';
+        if (!watch.ready()) return;
+        await busy(
+          button,
+          async () => {
+            try {
+              const { id } = await api.placeOrder({
+                requestId: draft.requestId(o.id, n),
+                offerId: o.id,
+                quantity: n,
+                version: o.version,
+                ...(car && { variantId: car.variantId }),
+                ...v,
+              });
+              const { fullName, phone, governorate, address } = v;
+              store.contact = { fullName, phone, governorate, address };
+              draft.clear();
+              await go('/orders/' + id, { replace: true });
+            } catch (err) {
+              if (err.fields) return watch.mark(err.fields);
+              if (err.status === 409) draft.newRequest();
+              const stale = ['OFFER_CHANGED', 'OFFER_UNAVAILABLE'].includes(err.code);
+              problem.innerHTML = notice(
+                'bad',
+                html`${err.code === 'OFFLINE' ? t.noAnswer : errorText(err)}${stale ? html` <a href="/parts/${p.id}">${t.seeOffers}</a>` : ''}${err.code === 'TOO_MANY_OPEN_ORDERS' ? html` <a href="/orders">${t.orders}</a>` : ''}`,
+              ).s;
+            }
+          },
+          t.placing,
+        );
+      });
+    },
+  };
+}

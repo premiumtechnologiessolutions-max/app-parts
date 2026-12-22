@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>961 Auto Parts</title>
+    <meta
+      name="description"
+      content="قطع سيارات بلبنان: اختار سيارتك، كبّس عالقطعة، واطلب والدفع كاش عند الاستلام."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <link
+      rel="preload"
+      href="/fonts/alexandria-arabic-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <!-- The first question the app asks. It travels with the page instead of after it. -->
+    <link rel="preload" href="/v1/shop/config" as="fetch" crossorigin />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/screens.css" />
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main"></a>
+    <!-- Shown until the app runs. The logo is the one in visuals.js; a test compares them. -->
+    <!-- prettier-ignore -->
+    <header class="top"><a class="home-link" href="/"><span class="logo" role="img" aria-label="961 Auto Parts"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10"/><path fill-rule="evenodd" d="M18 7.500l9.100 5.250v10.500L18 28.500l-9.100-5.250v-10.500zM18 13.600a4.400 4.400 0 1 0 0 8.800 4.400 4.400 0 0 0 0-8.800z"/></svg><b aria-hidden="true">961 Auto Parts</b></span></a></header>
+    <div class="demo" hidden></div>
+    <main id="main" tabindex="-1">
+      <div class="wrap stack waiting">
+        <span class="bone title"></span><span class="bone line"></span><span class="bone bar"></span>
+      </div>
+    </main>
+    <nav class="tabs"></nav>
+    <div class="live" aria-live="polite"></div>
+    <noscript>961 Auto Parts needs JavaScript. فعّل JavaScript ليشتغل التطبيق.</noscript>
+  </body>
+</html>

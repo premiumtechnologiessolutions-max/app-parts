@@ -1,0 +1,361 @@
+import { brand, brandIn } from './brand.js';
+import { html } from './html.js';
+import { api } from './api.js';
+import { store } from './store.js';
+import { t } from './i18n.js';
+import { icon, logo } from './visuals.js';
+import { $, fail } from './ui.js';
+import { newKey, keepPage, restorePage } from './memory.js';
+import { empty, broken, skeleton } from './components.js';
+import { home } from './views/home.js';
+import { catalogue } from './views/catalogue.js';
+import { partPage } from './views/shop.js';
+import { checkout } from './views/checkout.js';
+import { orders, orderPage } from './views/orders.js';
+import { garage, addCar } from './views/garage.js';
+import { roadside } from './views/roadside.js';
+import { pushSync } from './push.js';
+
+// The fourth word names the outline shown while the screen is on its way; see `outlines` in components.js. The fifth,
+// `alone`, marks a screen that opens without the server: it is needed most where there is no signal.
+const catalogueShape = q => (q.has('kind') || q.has('q') ? 'cards' : q.has('zone') ? 'finds' : 'tiles');
+const wizardShape = q => (q.has('year') ? 'form' : 'wizard');
+const routes = [
+  ['/', home, 'home', 'home'],
+  ['/parts', catalogue, 'parts', catalogueShape],
+  ['/parts/:id', partPage, 'parts', 'part'],
+  ['/order/:offer', checkout, 'parts', 'form'],
+  ['/orders', orders, 'orders', 'rows'],
+  ['/orders/:id', orderPage, 'orders', 'order'],
+  ['/garage', garage, 'garage', 'cars'],
+  ['/garage/add', addCar, 'garage', wizardShape],
+  ['/garage/:id', async ctx => (await import('./views/book.js')).book(ctx), 'garage', 'form'],
+  ['/car/:token', async ctx => (await import('./views/car-history.js')).carHistory(ctx), '', 'rows'],
+  ['/services', async ctx => (await import('./views/services.js')).servicesPage(ctx), 'services', 'rows'],
+  [
+    '/services/suggest',
+    async ctx => (await import('./views/services.js')).suggestPage(ctx),
+    'services',
+    'form',
+  ],
+  ['/lights', async ctx => (await import('./views/lights.js')).lightsPage(ctx), 'services', 'rows', 'alone'],
+  ['/roadside', roadside, '', 'form', 'alone'],
+  // Loaded only when asked for: customers never download these.
+  ['/supplier', async ctx => (await import('./views/supplier.js')).supplier(ctx), 'shop', 'order'],
+  ['/supplier/shop', async ctx => (await import('./views/supplier.js')).supplierShop(ctx), 'shop', 'form'],
+  [
+    '/supplier/parts',
+    async ctx => (await import('./views/supplier-parts.js')).supplierParts(ctx),
+    'shop',
+    'rows',
+  ],
+  [
+    '/supplier/parts/add',
+    async ctx => (await import('./views/supplier-parts.js')).addPart(ctx),
+    'shop',
+    'form',
+  ],
+  [
+    '/supplier/parts/:id',
+    async ctx => (await import('./views/supplier-parts.js')).editPart(ctx),
+    'shop',
+    'form',
+  ],
+  ['/admin', async ctx => (await import('./views/admin.js')).admin(ctx), 'admin', 'rows'],
+  ['/admin/orders', async ctx => (await import('./views/admin.js')).adminOrders(ctx), 'admin', 'order'],
+  ['/admin/searches', async ctx => (await import('./views/admin.js')).adminSearches(ctx), 'admin', 'rows'],
+  ['/admin/log', async ctx => (await import('./views/admin.js')).adminLog(ctx), 'admin', 'rows'],
+  ['/admin/parts', async ctx => (await import('./views/admin-parts.js')).adminParts(ctx), 'admin', 'finds'],
+  [
+    '/admin/parts/:id',
+    async ctx => (await import('./views/admin-parts.js')).adminPartPage(ctx),
+    'admin',
+    'form',
+  ],
+  [
+    '/admin/suppliers',
+    async ctx => (await import('./views/admin-suppliers.js')).adminSuppliers(ctx),
+    'admin',
+    'rows',
+  ],
+  [
+    '/admin/suppliers/add',
+    async ctx => (await import('./views/admin-suppliers.js')).addSupplier(ctx),
+    'admin',
+    'form',
+  ],
+  [
+    '/admin/suppliers/:id',
+    async ctx => (await import('./views/admin-suppliers.js')).supplierPage(ctx),
+    'admin',
+    'form',
+  ],
+  ['/admin/places', async ctx => (await import('./views/admin-places.js')).adminPlaces(ctx), 'admin', 'rows'],
+  [
+    '/admin/places/add',
+    async ctx => (await import('./views/admin-places.js')).adminPlace({ ...ctx, params: {} }),
+    'admin',
+    'form',
+  ],
+  [
+    '/admin/places/:id',
+    async ctx => (await import('./views/admin-places.js')).adminPlace(ctx),
+    'admin',
+    'form',
+  ],
+  ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'tiles'],
+].map(([p, view, tab, shape, alone]) => ({
+  view,
+  alone: !!alone,
+  shape,
+  tab,
+  re: new RegExp('^' + p.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '/?$'),
+}));
+const tabs = [
+  ['home', '/'],
+  ['parts', '/parts'],
+  ['services', '/services'],
+  ['orders', '/orders'],
+  ['garage', '/garage'],
+];
+/** A device that belongs to a shop, or to an admin, always has the way back to it. The shop's says how many wait. */
+const myTabs = () => [
+  // Six is what fits a phone. A shop's or an admin's device finds the services on its home screen.
+  ...(store.suppliers.length && store.admin ? tabs.filter(([k]) => k !== 'services') : tabs),
+  ...(store.suppliers.length ? [['shop', '/supplier']] : []),
+  ...(store.admin ? [['admin', '/admin']] : []),
+];
+const count = k => (k === 'shop' && store.waiting ? html`<b class="count">${store.waiting}</b>` : '');
+let turn = 0,
+  leave,
+  here, // the history step on screen
+  shown = false, // true while a real screen, not an error, is up
+  settled = false; // false while a page is still loading, when there is nothing worth keeping
+
+function chrome(tab) {
+  const en = store.lang === 'en';
+  Object.assign(document.documentElement, { lang: store.lang, dir: en ? 'ltr' : 'rtl' });
+  $('.skip').textContent = t.skip;
+  const links = withIcon =>
+    myTabs().map(
+      ([k, href]) =>
+        html`<a href="${href}" ${k === tab ? html`aria-current="page"` : ''}>${withIcon ? icon(k) : ''}${t[k]}${count(k)}</a>`,
+    );
+  $('.top').innerHTML =
+    html`<a class="home-link" href="/">${logo}</a><nav>${links(false)}</nav><button class="lang" type="button" lang="${en ? 'ar' : 'en'}">${t.language}</button><a class="stuck" href="/roadside">${icon('triangle')}${t.roadside}</a>`.s;
+  $('.tabs').innerHTML = links(true).join('');
+  $('.tabs').className = 'tabs ' + ({ 5: 'five', 6: 'six' }[myTabs().length] ?? '');
+  // Added to a home screen from here, the app opens on the shop instead of the garage.
+  $('link[rel=manifest]').href = tab === 'shop' ? '/shop.webmanifest' : '/app.webmanifest';
+  const demo = $('.demo');
+  demo.hidden = !store.demo;
+  demo.textContent = t.demo;
+}
+export async function refreshMe() {
+  Object.assign(store, await api.me());
+}
+
+/**
+ * A page that could not open promises to open by itself. The phone's own "online" is not enough for that: with a weak
+ * signal it never went offline. So ask quietly, less and less often, and draw the page once somebody answers.
+ */
+let probe;
+function awaitSignal(wait = 3000) {
+  clearTimeout(probe);
+  probe = setTimeout(async () => {
+    const mine = turn;
+    const back =
+      !document.hidden &&
+      (await fetch('/health/live', { signal: AbortSignal.timeout(8000) }).then(
+        r => r.ok,
+        () => false,
+      ));
+    if (shown || mine !== turn) return;
+    back ? render() : awaitSignal(Math.min(wait * 1.5, 15000));
+  }, wait);
+}
+const keepHere = () => settled && keepPage(here, $('#main'));
+function arrive() {
+  here = history.state?.key ?? newKey();
+  history.replaceState({ ...history.state, key: here }, '');
+}
+
+/** `keepScroll` refreshes the page in place; `restore` also returns to what was typed and seen there before. */
+async function render({ keepScroll = false, restore = false } = {}) {
+  const mine = ++turn;
+  settled = false;
+  clearTimeout(probe);
+  const depart = () => {
+    leave?.();
+    leave = null;
+  };
+  if (!keepScroll) depart(); // a page that is only being refreshed goes on working until its new self arrives
+  const path = location.pathname,
+    hit = routes.map(r => [r, r.re.exec(path)]).find(r => r[1]);
+  chrome(hit?.[0].tab);
+  const main = $('#main');
+  let page;
+  const slow = setTimeout(() => {
+    if (mine !== turn) return;
+    // A refresh keeps what is on screen; a new screen shows its own outline instead of the old page.
+    if (keepScroll) main.insertAdjacentHTML('beforeend', '<div class="wait"></div>');
+    else {
+      const shape = hit?.[0].shape ?? 'rows';
+      main.innerHTML = skeleton(
+        typeof shape === 'string' ? shape : shape(new URLSearchParams(location.search)),
+      ).s;
+      scrollTo(0, 0);
+    }
+  }, 180);
+  try {
+    await booted().catch(e => {
+      if (!hit?.[0].alone) throw e;
+    });
+    chrome(hit?.[0].tab);
+    page = hit
+      ? await hit[0].view({
+          params: { ...hit[1].groups },
+          query: new URLSearchParams(location.search),
+          go,
+          reload: () => render({ keepScroll: true }),
+          refresh,
+        })
+      : {
+          title: t.notFound,
+          body: html`<div class="wrap">${empty(t.notFound, t.notFoundBody, html`<a class="btn" href="/">${t.goHome}</a>`, 'side_mirror')}</div>`,
+        };
+  } catch (e) {
+    if (!e.code) console.error(e);
+    // A refresh that fails takes nothing away: the page stays, and says why it is not newer.
+    if (keepScroll && shown && e.status !== 404) {
+      if (mine !== turn) return;
+      $('.wait', main)?.remove();
+      settled = true;
+      return fail(e);
+    }
+    page = {
+      title: e.status === 404 ? t.notFound : brand,
+      failed: true,
+      offline: e.code === 'OFFLINE',
+      body: html`<div class="wrap" role="alert">${broken(e)}</div>`,
+    };
+  } finally {
+    clearTimeout(slow);
+  }
+  if (mine !== turn) return; // a newer navigation won
+  depart();
+  shown = !page.failed;
+  if (page.offline) awaitSignal();
+  main.classList.toggle('enter', started && !keepScroll);
+  main.innerHTML = page.body.s;
+  title = page.title === brand ? brand : `${page.title} | ${brandIn}`;
+  nameTab();
+  leave = page.mount?.(main) ?? null;
+  const y = restore ? restorePage(here, main) : 0;
+  settled = true;
+  if (!keepScroll) {
+    scrollTo(0, y);
+    if (started) main.focus({ preventScroll: true });
+  }
+  started = true;
+  idle(warm);
+}
+/** What a driver needs when something breaks is fetched before it does: afterwards there may be no signal. */
+const warm = () =>
+  Promise.all([import('./views/lights.js'), import('./service-components.js')]).catch(() => {});
+const idle = work => (window.requestIdleCallback ?? setTimeout)(work);
+/** Brings the page up to date without losing what is half typed on it. */
+async function refresh() {
+  if (!settled) return;
+  const at = document.activeElement?.id;
+  keepHere();
+  await render({ keepScroll: true, restore: true });
+  if (at) document.getElementById(at)?.focus({ preventScroll: true });
+}
+let title = brand;
+const nameTab = () => {
+  document.title = (store.waiting ? `(${store.waiting}) ` : '') + title;
+};
+let started = false,
+  boot;
+const booted = () =>
+  (boot ??= api
+    .config()
+    .then(c => {
+      Object.assign(store, { demo: c.demo, pushKey: c.pushKey }, c.me);
+    })
+    .then(() => {
+      pushSync().catch(() => {}); // a lost subscription is repaired quietly, or asked for again in the shop
+      if (store.suppliers.length) import('./supplier-watch.js').then(w => w.startWatch());
+    })
+    .catch(e => {
+      boot = null;
+      throw e;
+    }));
+export function go(to, { replace = false } = {}) {
+  $('.live').textContent = '';
+  if (!replace) keepHere();
+  here = newKey();
+  history[replace ? 'replaceState' : 'pushState'](
+    { key: here, inApp: !replace || history.state?.inApp },
+    '',
+    to,
+  );
+  return render();
+}
+
+document.addEventListener('click', e => {
+  if (e.target.closest('.lang')) {
+    keepHere();
+    store.lang = store.lang === 'en' ? 'ar' : 'en';
+    render({ keepScroll: true, restore: true });
+    return;
+  }
+  const jump = e.target.closest('[data-focus]');
+  if (jump) {
+    document.getElementById(jump.dataset.focus)?.focus();
+    return;
+  }
+  if (e.target.closest('[data-retry]')) {
+    render();
+    return;
+  }
+  const a = e.target.closest('a[href]');
+  const href = a?.getAttribute('href');
+  if (
+    !href?.startsWith('/') ||
+    e.defaultPrevented ||
+    e.button ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.shiftKey ||
+    e.altKey ||
+    a.target
+  )
+    return;
+  e.preventDefault();
+  go(href);
+});
+addEventListener('popstate', () => {
+  $('.live').textContent = '';
+  keepHere(); // the old page is still on screen here
+  arrive();
+  render({ restore: true });
+});
+// The connection is back: a page that could not open tries again by itself.
+addEventListener('online', () => settled && !shown && render());
+addEventListener('pagehide', keepHere);
+addEventListener('shop', () => {
+  chrome(routes.find(r => r.re.test(location.pathname))?.tab);
+  nameTab();
+});
+// A tapped notification: sw.js asks the page that is already open to go there.
+navigator.serviceWorker?.addEventListener('message', e => {
+  const to = e.data?.go;
+  if (typeof to !== 'string' || !/^\/(?!\/)/.test(to)) return;
+  to === location.pathname ? refresh() : go(to);
+});
+history.scrollRestoration = 'manual';
+arrive();
+render({ restore: true });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

@@ -1,0 +1,8 @@
+node_modules
+.git
+docs
+prototypes
+packages/assets
+.env*
+**/.env*
+deploy

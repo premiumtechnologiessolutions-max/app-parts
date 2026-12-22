@@ -1,0 +1,135 @@
+import { html } from '../html.js';
+import { store } from '../store.js';
+import { api } from '../api.js';
+import { t, pick, money, when } from '../i18n.js';
+import { spokenPhone } from '../domain/phone.mjs';
+import { partPhoto, icon } from '../visuals.js';
+import { $, confirmBox, toast, fail, busy } from '../ui.js';
+import {
+  trip,
+  empty,
+  steps,
+  currentStep,
+  priceLines,
+  reach,
+  partNo,
+  proofPanel,
+  proofTag,
+} from '../components.js';
+import { mountPhoneProof } from '../phone-proof.js';
+import { pushState, pushOn } from '../push.js';
+export async function orders() {
+  const list = await api.orders();
+  return {
+    title: t.orders,
+    body: html`<div class="wrap narrow"><h1>${t.orders}</h1><br>${list.length ? html`<ul class="rows">${list.map(o => html`<li><a class="partrow" href="/orders/${o.id}">${partPhoto(o.kind)}<div><h3>${pick(o.name)}</h3><p class="small muted">${when(o.createdAt)}${t.comma}${o.supplier}</p><div class="foot"><strong>${t.step[currentStep(o)]}</strong><span class="price">${money(o.dueMinor)}</span></div></div></a></li>`)}</ul>` : empty(t.noOrders, t.noOrdersBody, html`<a class="btn" href="/parts">${t.findPart}</a>`, 'oil_filter')}</div>`,
+  };
+}
+/** The step each order was on when it was last on screen, so that news is seen to happen. */
+const seen = new Map();
+/** The car in the garage that an order was for, or the chosen one when the order names none. */
+const carOf = o =>
+  o.car
+    ? store.garage.find(c => c.make === o.car.make && c.model === o.car.model && c.year === o.car.year)
+    : store.car;
+export async function orderPage({ params, go, reload, refresh }) {
+  const o = await api.order(params.id),
+    step = currentStep(o),
+    dead = o.state === 'cancelled',
+    open = ['processing', 'shipped'].includes(o.state),
+    asked = step === 'confirmed', // the supplier has named the total and the driver has not answered
+    alerts = open ? await pushState() : '',
+    at = steps.indexOf(step === 'agreed' ? 'confirmed' : step),
+    from = seen.get(o.id),
+    asks = o.state === 'processing' && o.proof && o.proof !== 'proved';
+  seen.set(o.id, at);
+  return {
+    title: t.orderDetails,
+    body: html`<div class="wrap narrow stack"><h1>${t.step[step]}</h1><p class="muted">${t.stepNote[step]}</p>
+  ${dead ? '' : trip(o, from)}
+  ${
+    asked
+      ? html`<section class="panel stack"><h2>${t.agreeTitle}</h2>${priceLines(o.totalMinor, o.deliveryMinor)}
+    <button class="btn wide" type="button" data-agree>${t.agree(money(o.dueMinor))}</button>
+    <button class="textlink" type="button" data-cancel>${t.refuse}</button></section>`
+      : ''
+  }
+  ${asks ? proofPanel(o.proof, { phone: o.phone, again: o.codeAgain ?? 0, second: asked }) : ''}
+  ${o.supplierPhone && open ? html`<section><h2>${t.callSupplier}</h2>${reach(o.supplierPhone)}</section>` : ''}
+  <div class="receipt stack"><div class="brief">${partPhoto(o.kind)}<div><h2>${pick(o.name)}</h2><span class="small muted">${partNo(o)}</span></div></div>
+   <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${o.quantity}</dd>${dead ? '' : html`<dt>${t.pay}</dt><dd><span class="price">${money(o.dueMinor)}</span> ${o.deliveryMinor === null ? t.plusDelivery : t.withDelivery}</dd>`}<dt>${t.deliverTo}</dt><dd>${o.fullName}<br>${t.gov[o.governorate]}${t.comma}${o.address}<br><span class="ltr">${spokenPhone(o.phone)}</span>${o.proof === 'proved' ? html`<br>${proofTag(true)}` : ''}</dd></dl></div>
+  <ol class="log rows">${o.events.map(e => html`<li><strong>${t.step[e.step]}</strong><time class="muted small" datetime="${e.at}">${when(e.at)} <span class="ltr">${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></time></li>`)}</ol>
+  ${step === 'delivered' && carOf(o) ? html`<button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>` : ''}
+  ${alerts === 'off' ? html`<button class="btn plain" type="button" data-tell>${icon('bell')}${t.tellMe}</button>` : ''}
+  ${step === 'placed' ? html`<button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button>` : ''}${dead ? html`<a class="btn" href="/parts/${o.partId}">${t.pickOffer}</a>` : ''}</div>`,
+    mount(root) {
+      const book = $('[data-book]', root);
+      book?.addEventListener('click', () =>
+        busy(book, async () => {
+          const [{ startWriting }, { topicOfKind }] = await Promise.all([
+            import('./book.js'),
+            import('../domain/car-book.mjs'),
+          ]);
+          startWriting(carOf(o).id, {
+            topic: topicOfKind(o.kind),
+            label: pick(o.name),
+            cost: Number(o.dueMinor),
+            note: [pick(o.name), o.manufacturer, o.partNumber].filter(Boolean).join(' '),
+          });
+          await go('/garage/' + carOf(o).id);
+        }),
+      );
+      const b = $('[data-cancel]', root);
+      b?.addEventListener('click', async () => {
+        if (!(await confirmBox(t.cancelSure, t.cancelOrder))) return;
+        await busy(b, async () => {
+          try {
+            await api.cancelOrder(o.id);
+            toast(t.cancelled);
+          } catch (e) {
+            fail(e);
+          }
+        });
+        reload();
+      });
+      const agree = $('[data-agree]', root);
+      agree?.addEventListener('click', async () => {
+        await busy(agree, async () => {
+          try {
+            await api.agree(o.id, o.version);
+            toast(t.agreed);
+          } catch (e) {
+            fail(e);
+          }
+        });
+        reload();
+      });
+      const tell = $('[data-tell]', root);
+      tell?.addEventListener('click', () =>
+        busy(tell, async () => {
+          try {
+            if ((await pushOn()) === 'on') {
+              tell.remove();
+              toast(t.tellMeOn);
+            } else toast(t.desk.alertsIs.denied, true);
+          } catch (e) {
+            fail(e);
+          }
+        }),
+      );
+      const stopProof = asks && mountPhoneProof(root, o, { second: asked, reload });
+      if (!open) return;
+      // Follow the order while the screen is open and visible.
+      const poll = setInterval(async () => {
+        // Someone typing a code or a number is not interrupted; the next look is soon enough.
+        if (document.hidden || document.querySelector('dialog, [data-proof] :focus')) return;
+        const next = await api.order(o.id).catch(() => null);
+        if (next && next.version !== o.version) refresh();
+      }, 15000);
+      return () => {
+        clearInterval(poll);
+        if (stopProof) stopProof();
+      };
+    },
+  };
+}

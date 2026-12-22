@@ -1,0 +1,15 @@
+# Local demo: docker compose up --build, then http://localhost:3000
+# Not a production file: demo data, a throwaway password and plain HTTP.
+services:
+  db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: app, POSTGRES_PASSWORD: local-only, POSTGRES_DB: app_parts}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck: {test: [CMD-SHELL, pg_isready -U app -d app_parts], interval: 3s, retries: 20}
+  app:
+    build: .
+    environment: {DATABASE_URL: "postgres://app:local-only@db/app_parts", NODE_ENV: development, DEMO_DATA: "1"}
+    command: sh -c "node scripts/migrate.mjs && node scripts/seed-demo.mjs && exec node apps/api/src/bootstrap.mjs"
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: {db: {condition: service_healthy}}
+volumes: {data: {}}

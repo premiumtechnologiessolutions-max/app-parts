@@ -1,10 +1,37 @@
-# App Parts
+# 961 Auto Parts
 
 Lebanon-first automotive commerce and service platform under development.
 The goal is a consistent customer journey from vehicle identification and part
 fitment through offer comparison, checkout, maintenance and roadside assistance.
 
+## Run it
+With Docker:
+```sh
+docker compose up --build
+```
+Or with Node.js 22+ and PostgreSQL 16:
+```sh
+npm ci
+export DATABASE_URL=postgres://user:password@127.0.0.1/app_parts
+npm run migrate && npm run seed:demo && npm run dev
+```
+Open <http://localhost:3000>. Try the supplier side with
+`npm run invite -- "مورّد تجريبي، الدورة"` and open the printed link in another browser.
+
+For the admin's side, run `npm run invite:admin -- "Your name"` and open its link in a third browser.
+
+Seeded makers, part numbers, prices and suppliers are fictional.
+
+## Test
+```sh
+npm run test:all   # units and HTTP boundary
+npm run test:race  # many buyers at once on one offer (needs PostgreSQL)
+npm run test:admin # an admin confirms parts and looks after orders and shops
+npm run test:e2e   # customer orders, supplier delivers (needs a running, seeded app)
+```
+
 ## Repository map
+- `apps/web` — the customer app and supplier screen, see `docs/CUSTOMER-APP.md`.
 - `apps/api` — Node.js API foundation, internal service boundaries and adapters.
 - `packages/domain` — business invariants and domain tests.
 - `database/migrations` — incremental PostgreSQL schema and transactions.
@@ -12,21 +39,13 @@ fitment through offer comparison, checkout, maintenance and roadside assistance.
 - `packages/design-tokens` — semantic design foundation.
 - `packages/assets` — original visual candidates, model source, versioned GLB,
   rendered previews and integrity manifest.
-- `prototypes` — customer UX prototype using the project assets.
+- `prototypes` — the earlier static prototype, superseded by `apps/web`.
 - `docs` — engineering, product operations and release contracts.
 
-## Review locally
-With Node.js 22+ from the repository root:
-```sh
-node --test packages/domain/test/*.test.mjs apps/api/test/*.test.mjs packages/assets/test/*.test.mjs prototypes/test/copy.test.mjs
-python3 -m http.server 8080 --bind 127.0.0.1
-```
-Open `http://127.0.0.1:8080/prototypes/customer-mobile.html`. The interface is a bilingual English/Arabic RTL
-interactive prototype; it does not send requests, verify fitment, create real
-orders, access geolocation or charge money. Review the Lebanon-focused visual
-asset gallery at `http://127.0.0.1:8080/prototypes/visual-library.html`.
-Configure production services,
-authorization, integration, deployment and security gates before any release.
+## Status
+The customer journey runs end to end with demo data: add a car, find a part, order
+cash on delivery, supplier confirms and delivers. It is not live: `docs/CUSTOMER-APP.md`
+lists what must be true before real customers use it.
 
 GitHub Actions runs domain, API, PostgreSQL and visual checks. See
 `docs/ENGINEERING.md` and `docs/DESIGN-PRODUCTION-CONTRACT.md` for quality

@@ -36,7 +36,10 @@ try {
   await snap(buyer, 'home-new');
   await buyer.locator('.bay .btn').click();
   for (const x of ['تويوتا', 'كورولا', '2016'])
-    await buyer.getByRole('button', { name: x, exact: true }).click();
+    await buyer.getByRole('link', { name: x, exact: true }).click();
+  await buyer.locator('#nick').waitFor();
+  await buyer.goBack(); // one answer back, not out of the wizard
+  await buyer.getByRole('link', { name: '2016', exact: true }).click();
   await buyer.locator('form .btn').click();
   await buyer.locator('.bay .mycar').waitFor();
   await snap(buyer, 'home-car');
@@ -44,26 +47,80 @@ try {
   await buyer.keyboard.press('Enter');
   await buyer.locator('.partcard').first().waitFor();
   await snap(buyer, 'parts');
-  await buyer
+  // The number tapped on the list is the number on the part page.
+  const card = buyer
     .locator('.partcard')
     .filter({ has: buyer.locator('.fit.verified') })
-    .filter({ has: buyer.locator('.price') })
-    .first()
-    .click();
-  await buyer.locator('.offer').first().waitFor();
+    .filter({ has: buyer.locator('.prices div + div') })
+    .first();
+  const listed = await card.locator('.price').allTextContents();
+  await card.scrollIntoViewIfNeeded();
+  const seen = await buyer.evaluate(() => scrollY);
+  await card.click();
+  await buyer.locator('.offer:visible').first().waitFor();
+  assert.deepEqual(await buyer.locator('.segment .price').allTextContents(), listed);
+  assert.equal(await buyer.locator('[data-total]').textContent(), listed[0]);
+  await buyer.goBack();
+  await card.waitFor();
+  assert.ok(Math.abs((await buyer.evaluate(() => scrollY)) - seen) < 3, 'the list lost its place');
+  await buyer.goForward();
+  await buyer.locator('.segment').nth(1).click();
+  const price = (await buyer.locator('.offer:has(:checked) .price').textContent()).trim();
+  assert.equal(price, listed[1]);
+  await buyer.locator('.lang').click();
+  await buyer.locator('html[lang=en]').waitFor();
+  assert.equal((await buyer.locator('.offer:has(:checked) .price').textContent()).trim(), price);
+  await buyer.locator('.lang').click();
+  await buyer.locator('html[lang=ar]').waitFor();
   const supplier = (await buyer.locator('.offer:has(:checked) strong').textContent()).trim();
   await snap(buyer, 'part');
+
+  // Every problem at once, and nothing typed is lost to a language change, back or a reload.
   await buyer.locator('form .btn.wide').click();
   await buyer.locator('#fullName').fill('كريم حداد');
   await buyer.locator('#phone').fill('12');
   await buyer.locator('form .btn.wide').click();
-  await buyer.locator('#phone-e:not([hidden])').waitFor();
+  await buyer.locator('.fixlist').waitFor();
+  assert.equal(await buyer.locator('.fixlist button').count(), 3);
+  assert.equal(await buyer.locator('.error:not([hidden])').count(), 3);
+  assert.equal(await buyer.evaluate(() => document.activeElement.id), 'phone');
   await snap(buyer, 'checkout-error');
-  await buyer.locator('#phone').fill('70' + String(Date.now()).slice(-6));
+  const phone = '70' + String(Date.now()).slice(-6);
+  await buyer.locator('#phone').fill(phone);
+  assert.equal(await buyer.locator('.fixlist button').count(), 2);
   await buyer.locator('#governorate').selectOption('bekaa');
   await buyer.locator('#address').fill('زحلة، حوش الأمرا');
+  assert.equal(await buyer.locator('.fixlist').count(), 0);
+  const form = () =>
+    buyer.evaluate(() => Object.fromEntries(new FormData(document.querySelector('main form'))));
+  const typed = await form();
+  await buyer.locator('.lang').click();
+  await buyer.locator('html[lang=en]').waitFor();
+  assert.deepEqual(await form(), typed);
+  await buyer.locator('.lang').click();
+  await buyer.locator('html[lang=ar]').waitFor();
+  await buyer.goBack();
+  await buyer.locator('.offer:visible').first().waitFor();
+  await buyer.goForward();
+  await buyer.locator('#address').waitFor();
+  assert.deepEqual(await form(), typed);
+  await buyer.reload();
+  await buyer.locator('#address').waitFor();
+  assert.deepEqual(await form(), typed);
+
+  // The answer is lost after the order is stored: pressing again must not create a second one.
+  const lose = async route => {
+    await route.fetch();
+    await route.abort();
+  };
+  await buyer.route('**/v1/me/orders', lose, { times: 1 });
+  await buyer.locator('form .btn.wide').click();
+  await buyer.locator('[data-problem] .notice').waitFor();
   await buyer.locator('form .btn.wide').click();
   await buyer.locator('.trip').waitFor();
+  assert.equal((await buyer.locator('h1').textContent()).trim(), 'انبعت الطلب');
+  const mine = await buyer.evaluate(async () => (await (await fetch('/v1/me/orders')).json()).data);
+  assert.equal(mine.length, 1);
   await snap(buyer, 'order-placed');
   const invite = execFileSync(process.execPath, ['scripts/invite-supplier.mjs', supplier, base], {
     encoding: 'utf8',

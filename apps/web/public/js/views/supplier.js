@@ -15,7 +15,7 @@ export async function supplier({ reload }) {
   const token = new URLSearchParams(location.hash.slice(1)).get('invite');
   let notice = '';
   if (token) {
-    history.replaceState(null, '', location.pathname); // keep the one-time token out of history
+    history.replaceState(history.state, '', location.pathname); // keep the one-time token out of history
     try {
       await api.redeemInvite(token);
       await refreshMe();

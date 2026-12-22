@@ -4,9 +4,11 @@ import { store } from './store.js';
 import { t, errorText } from './i18n.js';
 import { icon, logo } from './visuals.js';
 import { $ } from './ui.js';
+import { newKey, keepPage, restorePage } from './memory.js';
 import { empty, skeleton } from './components.js';
 import { home } from './views/home.js';
-import { partsList, partPage, checkout } from './views/shop.js';
+import { partsList, partPage } from './views/shop.js';
+import { checkout } from './views/checkout.js';
 import { orders, orderPage } from './views/orders.js';
 import { garage, addCar, carHistory } from './views/garage.js';
 import { roadside } from './views/roadside.js';
@@ -39,7 +41,9 @@ const tabs = [
   ['garage', '/garage'],
 ];
 let turn = 0,
-  leave;
+  leave,
+  here, // the history step on screen
+  settled = false; // false while a page is still loading, when there is nothing worth keeping
 
 function chrome(tab) {
   const en = store.lang === 'en';
@@ -61,8 +65,16 @@ export async function refreshMe() {
   Object.assign(store, await api.me());
 }
 
-async function render({ keepScroll = false } = {}) {
+const keepHere = () => settled && keepPage(here, $('#main'));
+function arrive() {
+  here = history.state?.key ?? newKey();
+  history.replaceState({ ...history.state, key: here }, '');
+}
+
+/** `keepScroll` refreshes the page in place; `restore` also returns to what was typed and seen there before. */
+async function render({ keepScroll = false, restore = false } = {}) {
   const mine = ++turn;
+  settled = false;
   leave?.();
   leave = null;
   const path = location.pathname,
@@ -108,8 +120,10 @@ async function render({ keepScroll = false } = {}) {
   main.innerHTML = page.body.s;
   document.title = page.title === 'App Parts' ? page.title : page.title + ' | App Parts';
   leave = page.mount?.(main) ?? null;
+  const y = restore ? restorePage(here, main) : 0;
+  settled = true;
   if (!keepScroll) {
-    scrollTo(0, 0);
+    scrollTo(0, y);
     if (started) main.focus({ preventScroll: true });
   }
   started = true;
@@ -129,14 +143,21 @@ const booted = () =>
     }));
 export function go(to, { replace = false } = {}) {
   $('.live').textContent = '';
-  history[replace ? 'replaceState' : 'pushState'](null, '', to);
+  if (!replace) keepHere();
+  here = newKey();
+  history[replace ? 'replaceState' : 'pushState'](
+    { key: here, inApp: !replace || history.state?.inApp },
+    '',
+    to,
+  );
   return render();
 }
 
 document.addEventListener('click', e => {
   if (e.target.closest('.lang')) {
+    keepHere();
     store.lang = store.lang === 'en' ? 'ar' : 'en';
-    render({ keepScroll: true });
+    render({ keepScroll: true, restore: true });
     return;
   }
   const jump = e.target.closest('[data-focus]');
@@ -163,6 +184,14 @@ document.addEventListener('click', e => {
   e.preventDefault();
   go(href);
 });
-addEventListener('popstate', () => render());
-render();
+addEventListener('popstate', () => {
+  $('.live').textContent = '';
+  keepHere(); // the old page is still on screen here
+  arrive();
+  render({ restore: true });
+});
+addEventListener('pagehide', keepHere);
+history.scrollRestoration = 'manual';
+arrive();
+render({ restore: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

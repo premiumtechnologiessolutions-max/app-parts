@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { photos } from '../public/js/photos.js';
 import { generations } from '../public/js/visuals.js';
 import * as domain from '../../../packages/domain/src/taxonomy.mjs';
-import { governorates } from '../../api/src/customer.mjs';
+import { governorates } from '../../../packages/domain/src/contact.mjs';
 const shape = o =>
   Object.entries(o)
     .map(([k, v]) =>

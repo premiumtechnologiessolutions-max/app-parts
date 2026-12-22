@@ -3,6 +3,7 @@
 import { html } from './html.js';
 import { t, pick, describe, money, carName } from './i18n.js';
 import { partPhoto, carPhoto, icon } from './visuals.js';
+import { conditions, faces } from './vocabulary.js';
 
 export const carLabel = c =>
   html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span></small></span>`;
@@ -17,7 +18,7 @@ export const notice = (kind, body) => html`<p class="notice ${kind}">${body}</p>
 export const field = (name, label, control, hint) =>
   html`<div class="field">
     <label for="${name}">${label}</label>
-    ${hint ? html`<small id="${name}-h">${hint}</small>` : ''}${control}
+    ${hint ? html`<small id="${name}-h">${hint}</small>` : ''}<span class="control">${control}${icon('check')}</span>
     <p class="error" id="${name}-e" hidden></p>
   </div>`;
 
@@ -60,32 +61,104 @@ export const stage = kind =>
     <img src="/img/parts/${kind}.webp" width="480" height="480" alt="" fetchpriority="high" />
   </div>`;
 
+/** New and used each show their own lowest price, so the number on the list is the number on the part page. */
+const priceTags = prices =>
+  html`<dl class="prices">
+    ${conditions
+      .filter(c => prices[c])
+      .map(
+        c =>
+          html`<div>
+            <dt>${t.fromCondition[c]}</dt>
+            <dd class="price">${money(prices[c])}</dd>
+          </div>`,
+      )}
+  </dl>`;
+
+/** New or used, as large choices. With one condition there is nothing to choose, so it only says which. */
+export const conditionPicker = (list, chosen) =>
+  list.length < 2
+    ? html`<p class="only"><strong>${t.condition[list[0].condition]}</strong></p>`
+    : html`<fieldset>
+        <legend><h2>${t.pickCondition}</h2></legend>
+        <div class="segments">
+          ${list.map(
+            x =>
+              html`<label class="segment"
+                ><input type="radio" name="condition" value="${x.condition}" ${x.condition === chosen ? html`checked` : ''} /><span
+                  >${t.condition[x.condition]}</span
+                ><span class="price">${money(x.fromMinor)}</span
+                ><small>${t.offersN(x.offers)}</small></label
+              >`,
+          )}
+        </div>
+      </fieldset>`;
+
+const chip = (href, on, body) =>
+  html`<a href="${href}" ${on ? html`aria-current="true"` : ''}>${on ? icon('check') : ''}${body}</a>`;
+/** Tapping a filter that is on turns it off. `here` builds the link for a changed choice. */
+export const filters = ({ car, fit, condition, here }) =>
+  html`<nav class="chips filters" aria-label="${t.filter}">
+    ${car ? chip(here({ fit: fit ? '' : 'verified' }), fit, t.fitsMine) : ''}${conditions
+      .filter(c => c !== 'remanufactured' || condition === c)
+      .map(c => chip(here({ condition: condition === c ? '' : c }), condition === c, t.condition[c]))}
+  </nav>`;
+
+export const sectionTiles = () =>
+  html`<div class="tiles">
+    ${Object.entries(faces).map(
+      ([zone, kind]) =>
+        html`<a href="/parts?zone=${zone}"
+          >${t.zone[zone]}<img src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy"
+        /></a>`,
+    )}
+  </div>`;
+
+/** What is being ordered, from whom, and for how much. */
+export const orderBrief = (part, offer, quantity) =>
+  html`<div class="receipt brief">
+    ${partPhoto(part.kind)}
+    <div>
+      <h2>${pick(part.name)}</h2>
+      <p class="small muted">${t.condition[offer.condition]}، ${t.pieces(quantity)}<br />${offer.supplier}</p>
+      ${fitTag(part.fit)}
+    </div>
+    <span class="price">${money(BigInt(offer.unitMinor) * BigInt(quantity))}</span>
+  </div>`;
+
+/** The delivery fee is the supplier's to set, so it is named as missing rather than left out of the total. */
+export const priceLines = totalMinor =>
+  html`<dl class="lines">
+    <div>
+      <dt>${t.partPrice}</dt>
+      <dd><span class="price">${money(totalMinor)}</span></dd>
+    </div>
+    <div>
+      <dt>${t.delivery}</dt>
+      <dd class="muted">${t.deliveryBySupplier}</dd>
+    </div>
+    <div class="sum">
+      <dt>${t.pay}</dt>
+      <dd><span class="price">${money(totalMinor)}</span> ${t.plusDelivery}</dd>
+    </div>
+  </dl>`;
+
 /** Maker and number lead, because every part of one kind shares a name and a photograph. */
-export const partCard = p =>
+export const partCard = (p, condition) =>
   html`<li>
-    <a class="partcard" href="/parts/${p.id}"
+    <a class="partcard" href="/parts/${p.id}${condition ? '?condition=' + condition : ''}"
       >${partPhoto(p.kind)}
       <div>
         <h3>${p.manufacturer}</h3>
         <p class="small muted">${describe(p.description)}<br /><span class="ltr">${p.partNumber}</span></p>
         ${fitTag(p.fit)}
-        <div class="foot">
-          ${
-            p.offers
-              ? html`<span class="small muted">${t.offersN(p.offers)}</span
-                ><span
-                  ><span class="small muted">${p.offers > 1 ? t.from : ''}</span>
-                  <span class="price">${money(p.fromMinor)}</span></span
-                >`
-              : html`<span class="small muted">${t.noOffers}</span>`
-          }
-        </div>
+        ${p.offers ? priceTags(p.prices) : html`<p class="small muted">${t.noOffers}</p>`}
       </div></a
     >
   </li>`;
 
 /** Parts under a heading per kind, in the order the server ranked them. */
-export function partGroups(items) {
+export function partGroups(items, condition) {
   const groups = new Map();
   for (const p of items) groups.set(p.kind, [...(groups.get(p.kind) ?? []), p]);
   return [...groups.values()].map(
@@ -93,7 +166,7 @@ export function partGroups(items) {
       html`<section class="group">
         <div class="head"><h2>${pick(list[0].name)}</h2></div>
         <ul class="cards">
-          ${list.map(partCard)}
+          ${list.map(p => partCard(p, condition))}
         </ul>
       </section>`,
   );

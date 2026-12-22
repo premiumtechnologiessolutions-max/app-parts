@@ -1,5 +1,6 @@
 // Checks the look of every screen by rule, not by eye: contrast, names and roles (axe), text of at least
-// 12.5px, 44px targets, no sideways scroll, no stretched photographs and no colliding labels. Needs the seeded demo app at BASE_URL.
+// 12.5px, 44px targets, no sideways scroll, no stretched photographs, no colliding
+// labels and nothing sticking out of its card. Needs the seeded demo app at BASE_URL.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -10,14 +11,21 @@ const shots = process.env.SCREENSHOT_DIR;
 if (shots) mkdirSync(shots, { recursive: true });
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const [first] = (await (await fetch(`${base}/v1/shop/parts?zone=brakes`)).json()).data.items;
+const [offer] = (await (await fetch(`${base}/v1/shop/parts/${first.id}`)).json()).data.offers;
+const [corolla] = (await (await fetch(`${base}/v1/shop/vehicles`)).json()).data
+  .find(m => m.make === 'Toyota')
+  .models.find(m => m.model === 'Corolla').variants;
 const screens = [
   '/',
   '/parts',
   `/parts/${first.id}`,
   '/parts?q=zzzz',
+  '/parts?zone=brakes&condition=new',
+  `/order/${offer.id}?part=${first.id}`,
   '/orders',
   '/garage',
   '/garage/add',
+  '/garage/add?make=Toyota&model=Corolla',
   '/roadside',
   '/supplier',
   '/library',
@@ -55,20 +63,33 @@ const labelClashes = async () => {
   return out;
 };
 
-async function check(lang, width) {
+async function check(lang, width, hasCar = true) {
   const context = await browser.newContext({
     viewport: { width, height: 844 },
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
   });
   await context.addInitScript(l => localStorage.setItem('ap.lang', l), lang);
+  if (hasCar) {
+    const headers = { 'X-App-Parts': '1' };
+    await context.request.post(`${base}/v1/session`, { headers });
+    const added = await context.request.post(`${base}/v1/vehicles`, {
+      headers,
+      data: { variantId: corolla.id },
+    });
+    assert.equal(added.status(), 201);
+  }
   const page = await context.newPage();
   for (const path of screens) {
-    const at = `${path.replace(first.id, ':id')} ${lang} ${width}`;
+    const at = `${path.replace(first.id, ':id').replace(offer.id, ':offer')} ${lang} ${width}${hasCar ? '' : ' without a car'}`;
     // CI refuses to store files with characters such as "?" in their names.
-    const name = path.replace(first.id, 'part').replace(/\W+/g, '-').replace(/^-/, '') || 'home';
+    const name =
+      path.replace(offer.id, 'offer').replace(first.id, 'part').replace(/\W+/g, '-').replace(/^-/, '') ||
+      'home';
     await page.goto(base + path);
     await page.locator('main h1, main .empty h2').first().waitFor();
+    // A form is judged at its busiest: every field wrong at once.
+    if (path.startsWith('/order/')) await page.locator('form .btn.wide').click();
     await page.evaluate(axe);
     const found = await page.evaluate(async () => {
       const out = [];
@@ -91,13 +112,21 @@ async function check(lang, width) {
         const stretch = r.width / r.height / (i.naturalWidth / i.naturalHeight);
         if (Math.abs(stretch - 1) > 0.03) out.push(`stretched image: ${i.className || i.src}`);
       }
+      for (const box of document.querySelectorAll('.mycar, .brief, .partcard, .fitband, .segment, .btn')) {
+        const b = box.getBoundingClientRect();
+        for (const e of box.children) {
+          const r = e.getBoundingClientRect();
+          if (seen(e) && r.width && (r.left < b.left - 1 || r.right > b.right + 1))
+            out.push(`${e.className || e.tagName} sticks out of ${box.className}`);
+        }
+      }
       const result = await globalThis.axe.run(document, {
         runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
       });
       for (const v of result.violations) out.push(`${v.id}: ${v.nodes.map(n => n.target).join(' ')}`);
       return [...new Set(out)];
     });
-    if (shots && width !== 320)
+    if (shots && hasCar && width !== 320)
       await page.screenshot({
         path: `${shots}/${name}-${lang}-${width}.png`,
         fullPage: true,
@@ -109,7 +138,11 @@ async function check(lang, width) {
   await context.close();
 }
 try {
-  await Promise.all(['ar', 'en'].flatMap(lang => [320, 390, 1280].map(width => check(lang, width))));
+  await Promise.all([
+    ...['ar', 'en'].flatMap(lang => [320, 390, 1280].map(width => check(lang, width))),
+    check('en', 320, false),
+    check('ar', 390, false),
+  ]);
   assert.deepEqual(problems, []);
   console.log(`${screens.length} screens pass at 3 widths in 2 languages`);
 } finally {

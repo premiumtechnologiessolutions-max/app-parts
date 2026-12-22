@@ -6,6 +6,7 @@ export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const isUuid = v => typeof v === 'string' && uuid.test(v);
 const CURRENCY = 'USD';
 const PAGE = 60;
+export const conditions = ['new', 'remanufactured', 'used'];
 const fitRank = { verified: 0, unknown: 1, incompatible: 2 };
 
 function filters(query, allowed) {
@@ -54,8 +55,10 @@ export function createShop(client) {
       return [...makes.values()].map(m => ({ ...m, models: [...m.models.values()] }));
     },
     async parts(query) {
-      const f = filters(query, ['zone', 'q', 'variant']);
+      const f = filters(query, ['zone', 'q', 'variant', 'condition', 'fit']);
       if (f.zone && !zones.includes(f.zone)) throw new ServiceError('INVALID_FILTER', 400);
+      if (f.condition && !conditions.includes(f.condition)) throw new ServiceError('INVALID_FILTER', 400);
+      if (f.fit && (f.fit !== 'verified' || !f.variant)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.q && f.q.length > 80) throw new ServiceError('INVALID_FILTER', 400);
       let wanted = f.zone ? kindsInZone(f.zone) : Object.keys(kinds);
       const matched = f.q ? matchKinds(f.q) : null;
@@ -64,16 +67,18 @@ export function createShop(client) {
       if (matched?.length) wanted = wanted.filter(k => matched.includes(k));
       const r = await client.query(
         `SELECT p.id,p.kind,p.part_number AS "partNumber",p.description,m.name AS manufacturer,
-     count(o.id)::int AS offers,min(o.unit_minor)::text AS "fromMinor"
+     count(o.id)::int AS offers,min(o.unit_minor)::text AS "fromMinor",
+     jsonb_strip_nulls(jsonb_build_object(${conditions.map(c => `'${c}',(min(o.unit_minor) FILTER (WHERE o.condition='${c}'))::text`).join()})) AS prices
     FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
-    LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor FROM supplier_offers o JOIN inventory i ON i.offer_id=o.id JOIN organizations s ON s.id=o.organization_id
-      WHERE o.status='active' AND s.status='active' AND i.on_hand>i.reserved AND o.currency=$3) o ON o.part_id=p.id
+    LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition FROM supplier_offers o JOIN inventory i ON i.offer_id=o.id JOIN organizations s ON s.id=o.organization_id
+      WHERE o.status='active' AND s.status='active' AND i.on_hand>i.reserved AND o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
     WHERE p.kind=ANY($1::text[]) AND ($2::text IS NULL OR strpos(lower(p.part_number),lower($2))>0 OR strpos(lower(m.name),lower($2))>0 OR strpos(lower(p.description),lower($2))>0)
      AND ($4::uuid IS NULL OR NOT EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.active AND x.reviewed AND x.status='incompatible'))
-    GROUP BY p.id,m.name
+     AND (NOT $6::boolean OR EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.active AND x.reviewed AND x.status='verified'))
+    GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
     ORDER BY ($4::uuid IS NOT NULL AND EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.active AND x.reviewed AND x.status='verified')) DESC,count(o.id)>0 DESC,min(o.unit_minor),p.id
     LIMIT ${PAGE + 1}`,
-        [wanted, text, CURRENCY, f.variant ?? null],
+        [wanted, text, CURRENCY, f.variant ?? null, f.condition ?? null, !!f.fit],
       );
       const rows = r.rows.slice(0, PAGE);
       const fit = await fitment(
@@ -84,11 +89,14 @@ export function createShop(client) {
         ...present(x),
         offers: x.offers,
         fromMinor: x.fromMinor,
+        prices: x.prices ?? {},
         currency: CURRENCY,
         fit: fit(x.id),
       }));
       return {
-        items: items.sort((a, b) => (fitRank[a.fit] ?? 0) - (fitRank[b.fit] ?? 0)),
+        items: items
+          .filter(x => !f.fit || x.fit === f.fit) // conflicting evidence resolves to unknown
+          .sort((a, b) => (fitRank[a.fit] ?? 0) - (fitRank[b.fit] ?? 0)),
         truncated: r.rows.length > PAGE,
       };
     },

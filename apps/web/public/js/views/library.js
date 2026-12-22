@@ -23,7 +23,7 @@ const part = (fit, offers) => ({
   partNumber: 'DEMO-000',
   fit,
   offers,
-  fromMinor: '1000',
+  prices: { new: '2000', used: '1000' },
 });
 const section = (title, body) => html`<section class="section stack"><h2>${title}</h2>${body}</section>`;
 const order = step => ({ events: [{ step }] });
@@ -64,7 +64,7 @@ export async function library() {
       ${section(
         l.fields,
         html`<div class="two">
-            ${c.field('lib-ok', t.name, input('lib-ok'))}${c.field(
+            ${c.field('lib-ok', t.name, html`<input class="input" id="lib-ok" value="${t.name}" />`)}${c.field(
               'lib-bad',
               l.wrong,
               input('lib-bad', html`aria-invalid="true" aria-describedby="lib-bad-e"`),
@@ -90,6 +90,20 @@ export async function library() {
         </div>`,
       )}
       ${section(l.cards, c.partGroups([part('verified', 2), part('unknown', 1), part(null, 0)]))}
+      ${section(l.filters, [
+        c.filters({ car, fit: 'verified', condition: '', here: () => '/library' }),
+        c.conditionPicker(
+          [
+            { condition: 'new', fromMinor: '2000', offers: 1 },
+            { condition: 'used', fromMinor: '1000', offers: 2 },
+          ],
+          'new',
+        ),
+      ])}
+      ${section(l.summary, [
+        c.orderBrief(part('verified', 1), { supplier: 'Demo', condition: 'new', unitMinor: '2000' }, 2),
+        c.priceLines('4000'),
+      ])}
       ${section(
         l.progress,
         c.steps.map(s => c.trip(order(s))),
@@ -112,6 +126,7 @@ export async function library() {
       root.querySelectorAll('[data-size]').forEach(li => {
         li.style.fontSize = `var(--text-${li.dataset.size})`;
       });
+      root.querySelector('#lib-ok').closest('.field').classList.add('good');
       const wrong = root.querySelector('#lib-bad-e');
       wrong.textContent = t.err.INVALID_ADDRESS;
       wrong.hidden = false;

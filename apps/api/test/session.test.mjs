@@ -56,4 +56,9 @@ test('rate limiter refills over time and ignores forged forwarding hops', () => 
   assert.equal(limit(from('8.8.8.8'), rule), true);
   t = 30000;
   assert.equal(limit(from('9.9.9.9'), rule), true);
+  // Two people behind one address do not share a count when they are known.
+  assert.deepEqual(
+    ['a', 'a', 'a', 'b'].map(who => limit(from('7.7.7.7'), rule, who)),
+    [true, true, false, true],
+  );
 });

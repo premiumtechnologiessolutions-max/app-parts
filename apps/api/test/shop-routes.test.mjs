@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { createApplication } from '../src/application.mjs';
 import { loadSite } from '../src/static-site.mjs';
 import { newToken } from '../src/session.mjs';
+import { createRateLimiter } from '../src/rate-limit.mjs';
 const account = '00000000-0000-4000-8000-000000000001',
   offer = '00000000-0000-4000-8000-000000000002';
-async function start(t, query = async () => ({ rows: [] })) {
+async function start(t, query = async () => ({ rows: [] }), limit) {
   const client = {
     query: async (sql, args) =>
       sql.includes('customer_sessions') ? { rows: [{ id: account, status: 'active' }] } : query(sql, args),
@@ -16,6 +17,7 @@ async function start(t, query = async () => ({ rows: [] })) {
     verifyToken: async () => null,
     findAccount: async () => null,
     logger: { error() {} },
+    limit,
     site: await loadSite(fileURLToPath(new URL('../../web/public', import.meta.url))),
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -60,6 +62,51 @@ test('order input is checked field by field and prices are never accepted', asyn
     });
     assert.equal((await r.json()).error.code, code);
   }
+});
+test('every wrong field is named in one answer', async t => {
+  const call = await start(t, () => assert.fail('queried'));
+  const body = JSON.stringify({ ...order, fullName: '', phone: '12', governorate: '', address: '' });
+  const r = await call('/v1/me/orders', { method: 'POST', headers, body });
+  assert.equal(r.status, 422);
+  const { code, fields } = (await r.json()).error;
+  assert.deepEqual(
+    [code, fields],
+    [
+      'INVALID_NAME',
+      {
+        fullName: 'INVALID_NAME',
+        phone: 'INVALID_PHONE',
+        governorate: 'INVALID_GOVERNORATE',
+        address: 'INVALID_ADDRESS',
+      },
+    ],
+  );
+});
+test('fixing the form a dozen times still lets the order through, and sessions already open are free', async t => {
+  const call = await start(t, async () => ({ rows: [{ id: offer }] }), createRateLimiter());
+  const send = body => call('/v1/me/orders', { method: 'POST', headers, body: JSON.stringify(body) });
+  for (let i = 0; i < 12; i++) {
+    assert.equal((await call('/v1/session', { method: 'POST', headers })).status, 201);
+    assert.equal((await send({ ...order, phone: '12' })).status, 422);
+  }
+  assert.equal((await send(order)).status, 201);
+});
+test('finished orders and new devices are still counted per address', async t => {
+  const call = await start(t, async () => ({ rows: [{ id: offer }] }), createRateLimiter());
+  const last = async (n, send) => {
+    for (let i = 0; i < n; i++) assert.equal((await send()).status, 201);
+    const r = await send();
+    assert.equal(r.status, 429);
+    assert.equal(r.headers.get('retry-after'), '60');
+  };
+  await last(20, () => call('/v1/me/orders', { method: 'POST', headers, body: JSON.stringify(order) }));
+  const anonymous = { 'X-App-Parts': '1' };
+  await last(30, () => call('/v1/session', { method: 'POST', headers: anonymous }));
+});
+test('part filters are checked before the database is asked', async t => {
+  const call = await start(t, () => assert.fail('queried'));
+  for (const q of ['condition=broken', 'fit=verified', 'fit=unknown&variant=' + offer, 'sort=price'])
+    assert.equal((await call('/v1/shop/parts?' + q)).status, 400, q);
 });
 test('a valid order reaches the database normalised and scoped to the session', async t => {
   let args;

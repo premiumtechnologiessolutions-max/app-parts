@@ -5,8 +5,15 @@ import { readJson } from './json-body.mjs';
  * Small route table. Each entry is {method, path, auth, status, handle}.
  * `:name` segments become params. Handlers return the `data` payload, or
  * {headers, data} through `withHeaders` when a response header is needed.
+ *
+ * `limit` counts per account on signed-in routes and per address elsewhere: Lebanese mobile networks put
+ * many customers behind one address, so one person must not use up another's turn. `limitBy: 'address'`
+ * keeps the stricter count, and `guard` lets a handler charge a limit only once the input is worth it.
  */
 export const withHeaders = (headers, data) => ({ [Symbol.for('headers')]: headers, data });
+
+const flood = { name: 'flood', perMinute: 1200 };
+const extra = { 413: { Connection: 'close' }, 429: { 'Retry-After': '60' } };
 
 export function createRoutes({ authenticate, limit = () => true, routes }) {
   const table = routes.map(r => ({
@@ -17,14 +24,23 @@ export function createRoutes({ authenticate, limit = () => true, routes }) {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const hits = table.map(r => [r, r.pattern.exec(url.pathname)]).filter(h => h[1]);
     if (!hits.length) return null;
-    const fail = (status, code, headers) => ({ status, headers, body: { error: { code } } });
+    const fail = (status, code, headers, fields) => ({
+      status,
+      headers,
+      body: { error: { code, ...(fields && { fields }) } },
+    });
     const hit = hits.find(h => h[0].method === req.method);
     if (!hit) return fail(405, 'METHOD_NOT_ALLOWED', { Allow: hits.map(h => h[0].method).join(', ') });
     const [route, match] = hit;
     try {
-      if (route.limit && !limit(req, route.limit)) return fail(429, 'SLOW_DOWN', { 'Retry-After': '60' });
+      const guard = (rule, who) => {
+        if (!limit(req, rule, who)) throw new ServiceError('SLOW_DOWN', 429);
+      };
+      const byAccount = route.auth !== false && route.limitBy !== 'address';
+      guard(byAccount || !route.limit ? flood : route.limit);
       const ctx = route.auth === false ? null : await authenticate(req);
       if (route.auth !== false && !ctx) throw new ServiceError('UNAUTHENTICATED', 401);
+      if (byAccount && route.limit) guard(route.limit, ctx.accountId);
       const body =
         ['POST', 'PUT', 'PATCH'].includes(req.method) && route.body !== false
           ? await readJson(req)
@@ -35,12 +51,12 @@ export function createRoutes({ authenticate, limit = () => true, routes }) {
         params: { ...match.groups },
         query: url.searchParams,
         body,
+        guard,
       });
       const headers = out?.[Symbol.for('headers')];
       return { status: route.status ?? 200, headers, body: { data: headers ? out.data : out } };
     } catch (e) {
-      if (e instanceof ServiceError)
-        return fail(e.status, e.code, e.status === 413 ? { Connection: 'close' } : undefined);
+      if (e instanceof ServiceError) return fail(e.status, e.code, extra[e.status], e.fields);
       throw e;
     }
   };

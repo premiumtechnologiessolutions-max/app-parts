@@ -1,20 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { ServiceError } from './vehicle-service.mjs';
 import { isUuid } from './shop.mjs';
-import { normalizeLebanesePhone } from '../../../packages/domain/src/phone.mjs';
+import { checkContact } from '../../../packages/domain/src/contact.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 
-export const governorates = Object.freeze([
-  'beirut',
-  'mount_lebanon',
-  'keserwan_jbeil',
-  'north',
-  'akkar',
-  'bekaa',
-  'baalbek_hermel',
-  'south',
-  'nabatieh',
-]);
 const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
   l.quantity::int AS quantity,l.unit_minor::text AS "unitMinor",(l.quantity*l.unit_minor)::text AS "totalMinor",
   so.condition,p.id AS "partId",p.kind,p.part_number AS "partNumber",m.name AS manufacturer,s.name AS supplier,
@@ -34,9 +23,6 @@ const only = (input, keys) =>
   typeof input === 'object' &&
   !Array.isArray(input) &&
   Object.keys(input).every(k => keys.includes(k));
-const text = (v, min, max) =>
-  typeof v === 'string' && v.trim().length >= min && v.trim().length <= max ? v.trim() : null;
-
 function translate(e, map) {
   if (map[e.code]) throw new ServiceError(...map[e.code]);
   throw e;
@@ -80,7 +66,8 @@ export function createCustomer(client) {
       if (!r.rows[0]) throw new ServiceError('NOT_FOUND', 404);
       return present(r.rows[0]);
     },
-    async placeOrder(ctx, input) {
+    /** `admit` runs once the form is right and before anything is written; it may refuse. */
+    async placeOrder(ctx, input, admit = () => {}) {
       if (
         !only(input, [
           'requestId',
@@ -103,15 +90,10 @@ export function createCustomer(client) {
         input.version > 2147483647
       )
         throw new ServiceError('INVALID_ORDER', 400);
-      const fullName = text(input.fullName, 2, 80),
-        phone = normalizeLebanesePhone(input.phone),
-        address = text(input.address, 5, 300);
-      if (!fullName) throw new ServiceError('INVALID_NAME', 422);
-      if (!phone) throw new ServiceError('INVALID_PHONE', 422);
-      if (!governorates.includes(input.governorate)) throw new ServiceError('INVALID_GOVERNORATE', 422);
-      if (!address) throw new ServiceError('INVALID_ADDRESS', 422);
-      const note = input.note == null || input.note === '' ? null : text(input.note, 1, 500);
-      if (input.note && !note) throw new ServiceError('INVALID_NOTE', 422);
+      const { value, errors } = checkContact(input);
+      const [first] = Object.values(errors);
+      if (first) throw new ServiceError(first, 422, errors);
+      admit();
       try {
         const r = await client.query(
           'SELECT place_cod_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS id',
@@ -124,11 +106,11 @@ export function createCustomer(client) {
             randomUUID(),
             randomUUID(),
             randomUUID(),
-            fullName,
-            phone,
-            input.governorate,
-            address,
-            note,
+            value.fullName,
+            value.phone,
+            value.governorate,
+            value.address,
+            value.note,
           ],
         );
         return { id: r.rows[0].id };

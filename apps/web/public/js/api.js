@@ -1,8 +1,9 @@
 export class ApiError extends Error {
-  constructor(code, status) {
+  constructor(code, status, fields) {
     super(code);
     this.code = code;
     this.status = status;
+    this.fields = fields;
   }
 }
 async function call(method, path, body) {
@@ -21,7 +22,7 @@ async function call(method, path, body) {
     throw new ApiError('OFFLINE', 0);
   }
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(json?.error?.code ?? 'UNKNOWN', res.status);
+  if (!res.ok) throw new ApiError(json?.error?.code ?? 'UNKNOWN', res.status, json?.error?.fields);
   return json?.data;
 }
 const query = o => {
@@ -37,6 +38,21 @@ const mine = (path, none) =>
         throw e;
       })
     : Promise.resolve(none);
+// A session starts with the first thing worth remembering. If this one has ended, start another and ask again.
+async function owned(path, body) {
+  const start = async () => {
+    await call('POST', '/v1/session');
+    known = true;
+  };
+  if (!known) await start();
+  try {
+    return await call('POST', path, body);
+  } catch (e) {
+    if (e.status !== 401) throw e;
+    await start();
+    return call('POST', path, body);
+  }
+}
 export const api = {
   async config() {
     const c = await call('GET', '/v1/shop/config');
@@ -51,35 +67,18 @@ export const api = {
   parts: f => call('GET', '/v1/shop/parts' + query(f)),
   part: (id, variant) => call('GET', `/v1/shop/parts/${id}` + query({ variant })),
   me: () => mine('/v1/me', { garage: [], suppliers: [] }),
-  // A session exists only once there is something to remember.
-  async session() {
-    await call('POST', '/v1/session');
-    known = true;
-  },
-  async addCar(variantId, nickname) {
-    await this.session();
-    return call('POST', '/v1/vehicles', { variantId, ...(nickname && { nickname }) });
-  },
+  addCar: (variantId, nickname) => owned('/v1/vehicles', { variantId, ...(nickname && { nickname }) }),
   removeCar: id => call('DELETE', `/v1/me/vehicles/${id}`),
   history: id => call('GET', `/v1/vehicles/${id}/maintenance`),
   addHistory: (id, r) => call('POST', `/v1/vehicles/${id}/maintenance`, r),
   orders: () => mine('/v1/me/orders', []),
   order: id => call('GET', `/v1/me/orders/${id}`),
-  async placeOrder(o) {
-    await this.session();
-    return call('POST', '/v1/me/orders', o);
-  },
+  placeOrder: o => owned('/v1/me/orders', o),
   cancelOrder: id => call('POST', `/v1/me/orders/${id}/cancel`),
   roadside: () => mine('/v1/me/roadside', []),
-  async askRoadside(r) {
-    await this.session();
-    return call('POST', '/v1/me/roadside', r);
-  },
+  askRoadside: r => owned('/v1/me/roadside', r),
   cancelRoadside: id => call('POST', `/v1/me/roadside/${id}/cancel`),
-  async redeemInvite(token) {
-    await this.session();
-    return call('POST', '/v1/supplier/invites/redeem', { token });
-  },
+  redeemInvite: token => owned('/v1/supplier/invites/redeem', { token }),
   supplierOrders: () => call('GET', '/v1/supplier/orders'),
   advance: (id, step, version) => call('POST', `/v1/supplier/orders/${id}/advance`, { step, version }),
 };

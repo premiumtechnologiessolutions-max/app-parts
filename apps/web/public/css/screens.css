@@ -211,6 +211,9 @@
   font-size: var(--text-md);
   padding: 12px 14px;
   text-align: center;
+  text-decoration: none;
+  display: grid;
+  align-content: center;
 }
 .pick .car {
   margin-bottom: 8px;
@@ -385,8 +388,6 @@
   }
   .top nav a[aria-current] {
     background: var(--color-mist);
-  }
-  h1 {
   }
   h2 {
     font-size: var(--text-xl);

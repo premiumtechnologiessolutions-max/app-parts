@@ -20,7 +20,7 @@ export async function orderPage({ params, reload }) {
     body: html`<div class="wrap narrow stack"><h1>${t.step[step]}</h1><p class="muted">${t.stepNote[step]}</p>
   ${dead ? '' : trip(o)}
   <div class="receipt stack"><div class="brief">${partPhoto(o.kind)}<div><h2>${pick(o.name)}</h2><span class="ltr small muted">${o.partNumber}</span></div></div>
-   <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${o.quantity}</dd><dt>${t.total}</dt><dd class="price">${money(o.totalMinor)}</dd><dt>${t.deliverTo}</dt><dd>${o.fullName}<br>${t.gov[o.governorate]}، ${o.address}<br><span class="ltr">${o.phone}</span></dd></dl></div>
+   <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${o.quantity}</dd><dt>${t.pay}</dt><dd><span class="price">${money(o.totalMinor)}</span> ${t.plusDelivery}</dd><dt>${t.deliverTo}</dt><dd>${o.fullName}<br>${t.gov[o.governorate]}، ${o.address}<br><span class="ltr">${o.phone}</span></dd></dl></div>
   <ol class="log rows">${o.events.map(e => html`<li><strong>${t.step[e.step]}</strong><time class="muted small" datetime="${e.at}">${when(e.at)} <span class="ltr">${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></time></li>`)}</ol>
   ${o.state === 'processing' && !o.confirmed ? html`<button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button>` : ''}${dead ? html`<a class="btn" href="/parts/${o.partId}">${t.pickOffer}</a>` : ''}</div>`,
     mount(root) {

@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { readTokens, renderTokens, target } from '../../../scripts/build-tokens.mjs';
-import { partGroups, fitBand, fixList, skeleton } from '../public/js/components.js';
+import { shared } from '../../../scripts/share-domain.mjs';
+import { carAnswers } from '../public/js/car-answers.js';
+import { partCard, partGroups, fitBand, fixList, skeleton } from '../public/js/components.js';
 
 const css = new URL('../public/css/', import.meta.url);
 const sheets = readdirSync(css)
@@ -11,6 +13,48 @@ const sheets = readdirSync(css)
 
 test('tokens.css is generated from tokens.json', () =>
   assert.equal(readFileSync(target, 'utf8'), renderTokens(readTokens())));
+
+test('the browser uses the same form rules as the server', () => {
+  for (const [from, to] of shared)
+    assert.equal(readFileSync(to, 'utf8'), readFileSync(from, 'utf8'), `${to.pathname}: run npm run share`);
+});
+test('the car wizard skips questions with one answer and survives a bad address', () => {
+  const makes = [
+    {
+      make: 'A',
+      models: [{ model: 'X', variants: [{ year: 2016, engine: '1.6' }] }],
+    },
+    {
+      make: 'B',
+      models: [
+        {
+          model: 'Y',
+          variants: [
+            { year: 2010, engine: '1.4' },
+            { year: 2010, engine: '1.6' },
+            { year: 2012, engine: '1.6' },
+          ],
+        },
+      ],
+    },
+  ];
+  const at = q => carAnswers(makes, new URLSearchParams(q));
+  assert.equal(at('').make, undefined);
+  assert.equal(at('make=A').variant.engine, '1.6');
+  assert.equal(at('make=B').model.model, 'Y');
+  assert.equal(at('make=B').year, undefined);
+  assert.equal(at('make=B&model=Y&year=2012').variant.engine, '1.6');
+  assert.equal(at('make=B&model=Y&year=2010').variant, undefined);
+  assert.equal(at('make=B&model=Y&year=2010&engine=1.4').variant.engine, '1.4');
+  assert.equal(at('make=Nope&year=1').make, undefined);
+});
+test('a card shows the lowest price of each condition, new first', () => {
+  const card = String(
+    partCard({ ...part('a', 'x'), offers: 3, prices: { used: '1300', new: '2950' } }, 'used'),
+  );
+  assert.deepEqual(card.match(/\$[\d.]+/g), ['$29.50', '$13']);
+  assert.match(card, /href="\/parts\/a\?condition=used"/);
+});
 
 test('stylesheets take colour, type, radius, gaps and timing from the tokens', () => {
   const raw = {

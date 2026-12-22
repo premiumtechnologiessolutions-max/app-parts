@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { refreshMe } from '../app.js';
 import { t, when } from '../i18n.js';
+import { carAnswers } from '../car-answers.js';
 import { carPhoto, icon } from '../visuals.js';
 import { $, confirmBox, toast, fail, busy } from '../ui.js';
 import { carLabel, empty } from '../components.js';
@@ -43,86 +44,82 @@ export async function garage({ reload }) {
     },
   };
 }
-export async function addCar({ go }) {
-  const makes = await api.vehicles();
+export async function addCar({ query, go }) {
+  const makes = await api.vehicles(),
+    ar = store.lang === 'ar';
+  const { make, model, years, year, engines, variant } = carAnswers(makes, query);
+  // Each answer is a step in the browser's history, so back undoes one answer.
+  const step = answer => '/garage/add?' + new URLSearchParams({ ...Object.fromEntries(query), ...answer });
+  const undo = () => {
+    const asked = [...query.keys()].slice(0, -1);
+    return '/garage/add?' + new URLSearchParams(asked.map(k => [k, query.get(k)]));
+  };
+  const photo = (m, v) => ({ make: make.make, model: m.model, ...v });
+  const [title, picks] = !make
+    ? [t.make, makes.map(m => [{ make: m.make }, ar ? m.makeAr : m.make])]
+    : !model
+      ? [
+          t.model,
+          make.models.map(m => [
+            { make: make.make, model: m.model },
+            ar ? m.modelAr : m.model,
+            photo(m, m.variants[0]),
+          ]),
+        ]
+      : !year
+        ? [
+            t.year,
+            years.map(y => [
+              { year: y },
+              y,
+              photo(
+                model,
+                model.variants.find(v => v.year === y),
+              ),
+            ]),
+          ]
+        : !variant
+          ? [t.engine, engines.map(v => [{ engine: v.engine }, `${v.engine} ${t.litre}`])]
+          : [t.nick, null];
+  const crumbs = [make && (ar ? make.makeAr : make.make), model && (ar ? model.modelAr : model.model), year];
   return {
     title: t.addCar,
-    body: html`<div class="wrap narrow"><div data-wizard></div></div>`,
-    mount(root) {
-      const box = $('[data-wizard]', root),
-        ar = store.lang === 'ar';
-      let make, model, year, variant;
-      const uniq = a => [...new Set(a)];
-      function draw(focus = true) {
-        const crumbs = [
-          make && (ar ? make.makeAr : make.make),
-          model && (ar ? model.modelAr : model.model),
-          year,
-        ].filter(Boolean);
-        const years = model ? uniq(model.variants.map(v => v.year)) : [],
-          engines = year ? model.variants.filter(v => v.year === year) : [];
-        const [title, list] = !make
-          ? [t.make, makes.map((m, i) => [i, ar ? m.makeAr : m.make])]
-          : !model
-            ? [
-                t.model,
-                make.models.map((m, i) => [
-                  i,
-                  ar ? m.modelAr : m.model,
-                  { make: make.make, model: m.model, ...m.variants[0] },
-                ]),
-              ]
-            : !year
-              ? [
-                  t.year,
-                  years.map(y => [
-                    y,
-                    y,
-                    { make: make.make, model: model.model, ...model.variants.find(v => v.year === y) },
-                  ]),
-                ]
-              : !variant
-                ? [t.engine, engines.map((v, i) => [i, `${v.engine} ${t.litre}`])]
-                : [t.nick, null];
-        box.innerHTML =
-          html`<h1 tabindex="-1">${title}</h1>${crumbs.length ? html`<p class="muted">${crumbs.join(' ')}</p>` : html`<p class="muted">${t.addCarHint}</p>`}
-    ${
-      list
-        ? html`<div class="pickgrid">${list.map(([v, l, photo]) => html`<button class="pick" type="button" data-v="${v}">${photo ? carPhoto(photo) : ''}${l}</button>`)}</div>`
-        : html`<form class="stack">${carPhoto({ make: make.make, model: model.model, ...variant })}<div class="field"><label for="nick">${t.nick}</label><small>${t.nickHint}</small><input class="input" id="nick" name="nick" maxlength="80"></div><button class="btn wide">${t.saveCar}</button></form>`
-    }
-    ${make ? html`<button class="textlink" type="button" data-back>${t.back}</button>` : html`<p class="small muted section">${t.notListed} <a href="/parts">${t.allParts}</a></p>`}`.s;
-        if (focus) $('h1', box).focus();
+    body: html`<div class="wrap narrow">
+      <h1>${title}</h1>
+      <p class="muted">${make ? crumbs.filter(Boolean).join(' ') : t.addCarHint}</p>
+      ${
+        picks
+          ? html`<div class="pickgrid">
+            ${picks.map(
+              ([answer, text, car]) =>
+                html`<a class="pick" href="${step(answer)}">${car ? carPhoto(car) : ''}${text}</a>`,
+            )}
+          </div>`
+          : html`<form class="stack">
+            ${carPhoto(photo(model, variant))}
+            <div class="field">
+              <label for="nick">${t.nick}</label><small>${t.nickHint}</small
+              ><input class="input" id="nick" name="nick" maxlength="80" />
+            </div>
+            <button class="btn wide">${t.saveCar}</button>
+          </form>`
       }
-      box.addEventListener('click', e => {
-        const b = e.target.closest('[data-v]');
-        if (b) {
-          const v = b.dataset.v;
-          if (!make) make = makes[v];
-          else if (!model) model = make.models[v];
-          else if (!year) year = Number(v);
-          else variant = model.variants.filter(x => x.year === year)[v];
-          // Never ask a question that has only one answer.
-          if (make && !model && make.models.length === 1) model = make.models[0];
-          if (model && !year) {
-            const ys = uniq(model.variants.map(x => x.year));
-            if (ys.length === 1) year = ys[0];
-          }
-          if (year && !variant) {
-            const vs = model.variants.filter(x => x.year === year);
-            if (vs.length === 1) variant = vs[0];
-          }
-          draw();
-        }
-        if (e.target.closest('[data-back]')) {
-          make = model = year = variant = undefined;
-          draw();
-        }
+      ${
+        query.size
+          ? html`<a class="textlink" href="${undo()}" data-undo>${t.back}</a>`
+          : html`<p class="small muted section">${t.notListed} <a href="/parts">${t.allParts}</a></p>`
+      }
+    </div>`,
+    mount(root) {
+      $('[data-undo]', root)?.addEventListener('click', e => {
+        if (!history.state?.inApp) return; // opened from a link: there is no earlier step to go back to
+        e.preventDefault();
+        history.back();
       });
-      box.addEventListener('submit', async e => {
+      $('form', root)?.addEventListener('submit', e => {
         e.preventDefault();
         const nick = e.target.nick.value.trim();
-        await busy($('.btn', e.target), null, async () => {
+        busy($('.btn', e.target), null, async () => {
           try {
             const c = await api.addCar(variant.id, nick);
             await refreshMe();
@@ -134,7 +131,6 @@ export async function addCar({ go }) {
           }
         });
       });
-      draw(false);
     },
   };
 }

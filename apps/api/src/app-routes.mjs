@@ -4,9 +4,12 @@ import { createCustomer } from './customer.mjs';
 import { createRoadsideRequest } from './roadside-request.mjs';
 import { ServiceError } from './vehicle-service.mjs';
 
-const browse = { name: 'browse', perMinute: 240 },
+const browse = { name: 'browse', perMinute: 600 },
   write = { name: 'write', perMinute: 30 },
-  scarce = { name: 'scarce', perMinute: 10 };
+  scarce = { name: 'scarce', perMinute: 10 },
+  // Per address, and charged only for a new device or an order whose form is right.
+  newDevice = { name: 'device', perMinute: 30 },
+  newOrder = { name: 'order', perMinute: 20 };
 
 export function createAppRoutes({ client, sessions, authenticate, limit, demo = false }) {
   const shop = createShop(client),
@@ -44,11 +47,12 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
         path: '/v1/session',
         auth: false,
         body: false,
-        limit: scarce,
+        limit: browse,
         status: 201,
-        handle: async ({ req }) => {
+        handle: async ({ req, guard }) => {
           if (req.headers['x-app-parts'] !== '1') throw new ServiceError('CROSS_SITE_REQUEST', 403);
           if (await sessions.resolve(req.headers.cookie)) return { started: false };
+          guard(newDevice);
           return withHeaders(await sessions.start(), { started: true });
         },
       },
@@ -71,9 +75,9 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
       {
         method: 'POST',
         path: '/v1/me/orders',
-        limit: scarce,
+        limit: write,
         status: 201,
-        handle: ({ ctx, body }) => me.placeOrder(ctx, body),
+        handle: ({ ctx, body, guard }) => me.placeOrder(ctx, body, () => guard(newOrder)),
       },
       {
         method: 'GET',
@@ -93,6 +97,7 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
         method: 'POST',
         path: '/v1/me/roadside',
         limit: scarce,
+        limitBy: 'address',
         status: 201,
         handle: async ({ ctx, body }) => {
           try {
@@ -115,6 +120,7 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
         method: 'POST',
         path: '/v1/supplier/invites/redeem',
         limit: scarce,
+        limitBy: 'address',
         handle: ({ ctx, body }) => sessions.redeemInvite(ctx, body?.token),
       },
       {

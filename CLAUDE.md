@@ -28,6 +28,7 @@ npm run test:look  # same needs; accessibility and layout rules on every main sc
 - Never edit an applied migration; the runner checks checksums. Add a new one.
 - Every string exists in Arabic (Lebanese dialect, default) and English. Tests enforce it.
 - Change colours, sizes and spacing in `packages/design-tokens/tokens.json`, then run `npm run tokens`. Stylesheets hold no raw values.
+- `apps/web/public/js/domain` is a copy of rules from `packages/domain`. Edit the original, then run `npm run share`.
 - Reusable markup goes in `js/components.js` and is shown, in every state, at `/library`.
 - The CSP forbids inline styles and scripts. Set dynamic positions through the CSSOM.
 - Build markup with the `html` template so values are escaped.

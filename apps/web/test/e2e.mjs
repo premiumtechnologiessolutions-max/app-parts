@@ -483,10 +483,12 @@ try {
   await box.press('ArrowDown');
   assert.equal(await box.getAttribute('aria-activedescendant'), 'suggest-0');
   await box.press('Enter');
-  await buyer.waitForURL('**/parts?kind=battery');
+  await buyer.locator('.guide').waitFor(); // the address changes first, then the page
+  assert.match(buyer.url(), /\/parts\?kind=battery$/);
   await box.fill('فرا');
   await buyer.locator('.suggest [data-to="/parts?zone=brakes"]').click();
-  await buyer.waitForURL('**/parts?zone=brakes');
+  await buyer.locator('.partlist').waitFor();
+  assert.match(buyer.url(), /\/parts\?zone=brakes$/);
   await box.fill('zzzz');
   assert.ok(await buyer.locator('.suggest').isHidden());
   await box.fill('fren');

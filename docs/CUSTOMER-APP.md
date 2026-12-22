@@ -61,8 +61,9 @@ Once an order is sent, its page offers to confirm the number: one code, once for
 - A code Meta refuses at once is logged as `PHONE_CODE_NOT_SENT` with Meta's error number in `reason`.
 
 ### Turning WhatsApp on
-1. In Meta Business, create the business and a WhatsApp Business account, add the number that will send the codes, and add a way to pay.
-2. Create a system user with access to both, and a token for it with `whatsapp_business_messaging` and `whatsapp_business_management`. The token is a secret: it lives in the server's environment and nowhere else.
+0. To try it first, create an app with the WhatsApp use case at developers.facebook.com. Meta gives it a test number and a key that lasts less than a day. Steps 3 to 5 work the same with those, if Meta allows this message on a test account.
+1. In WhatsApp Manager, add the number that will send the codes, verify it, and add a way to pay. A number that is already on WhatsApp has to be deleted there first, which loses its chats, so use a new one. Then register it once: `POST /<number id>/register` with `messaging_product: whatsapp` and a six-digit `pin` of your choice, which must be kept. Verifying it in WhatsApp Manager does not register it.
+2. In Business Settings, create a system user with access to the app and the WhatsApp account, and a token for it with `whatsapp_business_messaging` and `whatsapp_business_management`. The token is a secret: it lives in the server's environment and nowhere else.
 3. With `WHATSAPP_TOKEN` and `WHATSAPP_ACCOUNT_ID` set, run `npm run whatsapp:template`. It creates the message in Arabic and English; Meta writes the words. Wait until both are approved.
 4. Start the server with `PHONE_CODES=whatsapp`, `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` (Meta's id for the number, not the number). `WHATSAPP_TEMPLATE` is needed only for a template with another name.
 5. Prove a real number before opening to customers. A new business may write to 250 people a day until Meta raises the limit.

@@ -22,7 +22,7 @@ export function createApi({
       res.end(JSON.stringify(body));
     };
     try {
-      if (site?.(req, res)) return;
+      if (await site?.(req, res)) return;
       if (ready && req.url === '/health/ready' && req.method === 'GET') {
         try {
           await ready();

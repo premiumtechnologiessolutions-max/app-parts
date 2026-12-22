@@ -9,14 +9,14 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--color-red);
-  color: var(--color-white);
+  color: var(--color-on-fill);
   font-weight: var(--weight-strong);
   font-size: var(--text-md);
   text-decoration: none;
   text-align: center;
 }
 .btn:hover {
-  background: var(--color-red-deep);
+  background: var(--color-red-press);
 }
 .btn:active {
   transform: scale(0.985);
@@ -45,8 +45,8 @@
   position: relative;
   overflow: hidden;
   cursor: progress;
-  background: var(--color-red-deep);
-  color: var(--color-white);
+  background: var(--color-red-press);
+  color: var(--color-on-fill);
 }
 .btn.plain[aria-busy] {
   background: var(--color-line);
@@ -161,6 +161,12 @@ select.input {
   background-position: right 18px center;
   padding-inline-end: 44px;
 }
+/* Pictures inside a stylesheet cannot ask for a token, so their line is written twice. */
+@media (prefers-color-scheme: dark) {
+  select.input {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23eef1f5' stroke-width='1.800' stroke-linecap='round'%3E%3Cpath d='M1.500 1.500L6 6l4.500-4.500'/%3E%3C/svg%3E");
+  }
+}
 [dir='rtl'] select.input {
   background-position: left 18px center;
 }
@@ -207,7 +213,7 @@ select.input {
   overflow-y: auto;
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--color-raise);
   box-shadow: var(--shadow-float);
 }
 .suggest li {
@@ -258,7 +264,7 @@ select.input {
 .shot {
   display: grid;
   place-items: center;
-  background: var(--color-mist);
+  background: var(--color-photo);
   border-radius: var(--radius-sm);
   flex: none;
   aspect-ratio: 1;
@@ -509,7 +515,7 @@ select.input {
   padding: 18px;
 }
 .receipt .shot {
-  background: var(--color-white);
+  background: var(--color-photo-raised);
   width: 84px;
 }
 .brief {
@@ -559,7 +565,7 @@ select.input {
   margin: 0 auto 9px;
   background: var(--color-white);
   border: 3px solid var(--color-line);
-  color: var(--color-white);
+  color: var(--color-on-fill);
 }
 .trip i .icon {
   width: 17px;
@@ -645,7 +651,7 @@ select.input {
   box-shadow: var(--shadow-float);
 }
 .toast.bad {
-  background: var(--color-red-deep);
+  background: var(--color-red-press);
 }
 dialog {
   border: 0;
@@ -678,8 +684,8 @@ dialog p {
   border-radius: var(--radius-lg);
   background: radial-gradient(
     70% 62% at 50% 42%,
-    var(--color-white),
-    var(--color-mist) 60%,
+    var(--color-photo-raised),
+    var(--color-photo) 60%,
     var(--color-mist-deep)
   );
 }
@@ -720,7 +726,7 @@ dialog p {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-full);
-  background: var(--color-white);
+  background: var(--color-raise);
 }
 .fitband .icon {
   width: 18px;
@@ -728,14 +734,14 @@ dialog p {
   stroke-width: 2.8;
 }
 .fitband.verified {
-  background: var(--color-ok);
-  color: var(--color-white);
+  background: var(--color-fit);
+  color: var(--color-on-fill);
 }
 .fitband.verified i {
   color: var(--color-ok);
 }
 .fitband.claimed {
-  background: var(--color-white);
+  background: var(--color-raise);
   color: var(--color-ink);
 }
 .fitband.claimed i {
@@ -746,12 +752,12 @@ dialog p {
   color: var(--color-red-deep);
 }
 .fitband.none {
-  background: var(--color-white);
+  background: var(--color-raise);
   color: var(--color-ink);
 }
 .fitband.none i {
   background: var(--color-red);
-  color: var(--color-white);
+  color: var(--color-on-fill);
 }
 
 /* Part cards */
@@ -774,7 +780,7 @@ dialog p {
   align-self: stretch;
   aspect-ratio: auto;
   min-height: 118px;
-  background: radial-gradient(circle at 50% 42%, var(--color-white), var(--color-mist-deep));
+  background: radial-gradient(circle at 50% 42%, var(--color-photo-raised), var(--color-photo));
 }
 .partcard .shot img {
   width: 92px;
@@ -1171,4 +1177,28 @@ section > .reach {
   50% {
     background: var(--color-mist-deep);
   }
+}
+
+/* One screen turning into the next. The bars stay where they are, the old page steps back, the new one arrives, and a
+   photograph that was tapped grows into its place. Phones that cannot do this just show the new page. */
+.top {
+  view-transition-name: top;
+}
+.tabs {
+  view-transition-name: tabs;
+}
+::view-transition-group(*) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(root) {
+  animation: leave var(--duration-fast) var(--ease-out) both;
+}
+::view-transition-new(root) {
+  animation: rise var(--duration-base) var(--ease-out) both;
+}
+::view-transition-old(photo),
+::view-transition-new(photo) {
+  height: 100%;
+  object-fit: contain;
 }

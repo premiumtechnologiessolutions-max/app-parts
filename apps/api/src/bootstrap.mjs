@@ -27,6 +27,7 @@ const server = createApplication({
   demo: config.demo,
   push: config.push,
   codes: codes[config.phoneCodes]?.() ?? null,
+  siteUrl: config.siteUrl,
   version: { release: site.release, commit: config.commit, since: new Date().toISOString() },
 });
 server.requestTimeout = 10000;

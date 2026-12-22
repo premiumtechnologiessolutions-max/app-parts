@@ -199,9 +199,11 @@ async function render({ keepScroll = false, restore = false } = {}) {
     hit = routes.map(r => [r, r.re.exec(path)]).find(r => r[1]);
   chrome(hit?.[0].tab);
   const main = $('#main');
-  let page;
+  let page,
+    waited = false; // the outline is up, and the page itself should not be kept waiting for a show
   const slow = setTimeout(() => {
     if (mine !== turn) return;
+    waited = true;
     // A refresh keeps what is on screen; a new screen shows its own outline instead of the old page.
     if (keepScroll) main.insertAdjacentHTML('beforeend', '<div class="wait"></div>');
     else {
@@ -254,19 +256,44 @@ async function render({ keepScroll = false, restore = false } = {}) {
   depart();
   shown = !page.failed;
   if (page.offline) awaitSignal();
-  main.classList.toggle('enter', started && !keepScroll);
-  main.innerHTML = page.body.s;
-  title = page.title === brand ? brand : `${page.title} | ${brandIn}`;
-  nameTab();
-  leave = page.mount?.(main) ?? null;
-  const y = restore ? restorePage(here, main) : 0;
-  settled = true;
-  if (!keepScroll) {
-    scrollTo(0, y);
-    if (started) main.focus({ preventScroll: true });
+  // One screen turns into the next where the phone can do that; everywhere else the new one just arrives.
+  const turnsInto = started && !keepScroll && !waited && canTurn();
+  if (!turnsInto) return paint();
+  const change = document.startViewTransition(() => {
+    paint();
+    if (tapped) named(main.querySelector('.stage img, .bookhead .car'));
+  });
+  change.ready.catch(() => {}); // the phone may skip the show; the page is there all the same
+  change.finished.catch(() => {}).finally(() => named(null));
+  return change.updateCallbackDone;
+
+  function paint() {
+    if (mine !== turn) return;
+    main.classList.toggle('enter', started && !keepScroll && !turnsInto);
+    main.innerHTML = page.body.s;
+    title = page.title === brand ? brand : `${page.title} | ${brandIn}`;
+    nameTab();
+    leave = page.mount?.(main) ?? null;
+    const y = restore ? restorePage(here, main) : 0;
+    settled = true;
+    if (!keepScroll) {
+      scrollTo(0, y);
+      if (started) main.focus({ preventScroll: true });
+    }
+    started = true;
+    idle(warm);
   }
-  started = true;
-  idle(warm);
+}
+/** The photograph that was tapped grows into the one on the next screen. */
+let tapped = null;
+const canTurn = () =>
+  !!document.startViewTransition &&
+  !document.hidden &&
+  !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function named(photo) {
+  tapped?.style.removeProperty('view-transition-name');
+  tapped = photo;
+  photo?.style.setProperty('view-transition-name', 'photo');
 }
 /** What a driver needs when something breaks is fetched before it does: afterwards there may be no signal. */
 const warm = () =>
@@ -342,6 +369,11 @@ document.addEventListener('click', e => {
   )
     return;
   e.preventDefault();
+  if (canTurn())
+    named(
+      a.querySelector('.partcard > .shot img, .shot img, .car') ??
+        a.closest('.carcard')?.querySelector('.car'),
+    );
   go(href);
 });
 addEventListener('popstate', () => {

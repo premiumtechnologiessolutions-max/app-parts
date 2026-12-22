@@ -99,6 +99,14 @@ export function createShop(client, { memo = createMemo() } = {}) {
       }
       return [...makes.values()];
     },
+    /** The parts that can be ordered now, for the list of addresses that search engines read. */
+    async onSale() {
+      const r = await client.query(
+        `SELECT DISTINCT o.part_id AS id FROM ${live} JOIN parts p ON p.id=o.part_id WHERE o.currency=$1 AND p.hidden_at IS NULL AND p.kind=ANY($2::text[]) ORDER BY id LIMIT 20000`,
+        [CURRENCY, Object.keys(kinds)],
+      );
+      return r.rows.map(x => x.id);
+    },
     /** One model's years, newest first. An empty engine means none has been sourced. */
     async years(query) {
       const f = filters(query, ['make', 'model']);
@@ -213,6 +221,7 @@ export function createShop(client, { memo = createMemo() } = {}) {
   };
   return {
     ...shop,
+    onSale: () => once('onSale', [], () => shop.onSale()),
     vehicles: () => once('vehicles', [], () => shop.vehicles()),
     years: query => once('years', query, () => shop.years(query)),
     stock: query => once('stock', query, () => shop.stock(query)),

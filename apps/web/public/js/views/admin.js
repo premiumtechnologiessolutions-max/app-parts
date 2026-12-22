@@ -159,17 +159,15 @@ export async function adminErrors(ctx) {
         ]
       : empty(a.errors.none, a.errors.noneBody, '', 'battery'),
     root => {
-      root
-        .querySelectorAll('[data-settle]')
-        .forEach(b =>
-          b.addEventListener('click', () =>
-            act(b, {
-              work: () => api.settleError(b.dataset.settle),
-              said: a.errors.settled,
-              reload: ctx.reload,
-            }),
-          ),
-        );
+      root.querySelectorAll('[data-settle]').forEach(b =>
+        b.addEventListener('click', () =>
+          act(b, {
+            work: () => api.settleError(b.dataset.settle),
+            said: a.errors.settled,
+            reload: ctx.reload,
+          }),
+        ),
+      );
     },
   );
 }

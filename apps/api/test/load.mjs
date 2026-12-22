@@ -12,7 +12,9 @@ await db.connect();
 const list = async sql => (await db.query(sql)).rows.map(r => r.x);
 const cars = await list('SELECT id AS x FROM vehicle_variants WHERE listed ORDER BY random() LIMIT 3000'),
   kinds = await list('SELECT DISTINCT kind AS x FROM parts WHERE kind IS NOT NULL'),
-  parts = await list("SELECT part_id AS x FROM supplier_offers WHERE status='active' ORDER BY random() LIMIT 3000");
+  parts = await list(
+    "SELECT part_id AS x FROM supplier_offers WHERE status='active' ORDER BY random() LIMIT 3000",
+  );
 await db.end();
 
 const agent = new Agent({ keepAlive: true, maxSockets: people }),
@@ -56,7 +58,11 @@ let bad = 0;
 for (const [name, t] of Object.entries(took)) {
   t.ms.sort((a, b) => a - b);
   bad += t.bad;
-  console.log(`${name.padEnd(9)} ${String(t.ms.length).padStart(6)} answers, half within ${at(t.ms, 0.5)} ms, 99% within ${at(t.ms, 0.99)} ms`);
+  console.log(
+    `${name.padEnd(9)} ${String(t.ms.length).padStart(6)} answers, half within ${at(t.ms, 0.5)} ms, 99% within ${at(t.ms, 0.99)} ms`,
+  );
 }
-console.log(`${(visits / seconds).toFixed(0)} visits a second with ${people} people at once, ${bad} answers were not right`);
+console.log(
+  `${(visits / seconds).toFixed(0)} visits a second with ${people} people at once, ${bad} answers were not right`,
+);
 if (bad) process.exitCode = 1;

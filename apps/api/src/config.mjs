@@ -55,6 +55,8 @@ export function readConfig(env) {
     production,
     demo,
     trustProxy: env.TRUST_PROXY === '1',
+    // The site's own address, for links that travel: https://961autoparts.com
+    siteUrl: env.SITE_URL ? new URL(env.SITE_URL).origin : null,
     commit: /^[0-9a-f]{7,40}$/.test(env.COMMIT ?? '') ? env.COMMIT : null, // set when the image is built
   };
 }

@@ -30,11 +30,13 @@ export function createAppRoutes({
   push = null,
   codes = null,
   logger,
+  shop = createShop(client),
+  book = createCarBook(client),
+  heads,
+  originOf,
 }) {
-  const shop = createShop(client),
-    me = createCustomer(client, { codes: !!codes }),
+  const me = createCustomer(client, { codes: !!codes }),
     phones = createPhoneCodes(client, { send: codes, logger }),
-    book = createCarBook(client),
     places = createPlaces(client),
     phoneErrors = createPhoneErrors(client, { logger }),
     desk = createSupplierDesk(client),
@@ -75,6 +77,21 @@ export function createAppRoutes({
             renewed = ctx && (await sessions.renew(req.headers.cookie));
           return renewed ? withHeaders(renewed, said) : said;
         },
+      },
+      {
+        method: 'GET',
+        path: '/robots.txt',
+        auth: false,
+        limit: browse,
+        handle: ({ req }) => asFile('text/plain; charset=utf-8', heads.robots(originOf(req), demo)),
+      },
+      {
+        method: 'GET',
+        path: '/sitemap.xml',
+        auth: false,
+        limit: browse,
+        handle: async ({ req }) =>
+          asFile('application/xml; charset=utf-8', await heads.sitemap(originOf(req))),
       },
       { method: 'GET', path: '/v1/shop/vehicles', auth: false, limit: browse, handle: () => shop.vehicles() },
       {

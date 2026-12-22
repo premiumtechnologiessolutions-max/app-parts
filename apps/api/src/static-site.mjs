@@ -12,6 +12,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
   '.txt': 'text/plain; charset=utf-8',
@@ -25,12 +26,12 @@ const security = {
   'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=()',
 };
 
-const compressed = body => ({
-  gzip: gzipSync(body, { level: 9 }),
+const compressed = (body, quality = 11) => ({
+  gzip: gzipSync(body, { level: quality > 9 ? 9 : 6 }),
   br: brotliCompressSync(body, {
     params: {
       [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
-      [constants.BROTLI_PARAM_QUALITY]: 11,
+      [constants.BROTLI_PARAM_QUALITY]: quality,
     },
   }),
 });
@@ -84,7 +85,7 @@ export async function loadSite(root) {
   for (const [path, file] of files) {
     const ext = extname(path);
     file.etag = `"${digest(file.body).slice(0, 22)}"`;
-    if (!['.woff2', '.png', '.webp'].includes(ext)) Object.assign(file, compressed(file.body));
+    if (!['.woff2', '.png', '.webp', '.jpg'].includes(ext)) Object.assign(file, compressed(file.body));
     file.cache =
       ext === '.woff2'
         ? forever
@@ -92,8 +93,20 @@ export async function loadSite(root) {
           ? 'public, max-age=86400, stale-while-revalidate=2592000' // a changed photograph is seen within a day
           : 'no-cache';
   }
-  return Object.assign(serve, { release });
-  function serve(req, res) {
+  // The page as one address shows it, with its own title and picture. The same few are asked for again and again.
+  const marks = /<!-- head -->[\s\S]*<!-- \/head -->/,
+    made = new Map();
+  if (!marks.test(index.body)) throw new Error('The page has no place for its head');
+  const pageWith = head => {
+    if (!made.has(head)) {
+      if (made.size >= 300) made.delete(made.keys().next().value);
+      const body = Buffer.from(index.body.toString().replace(marks, () => head));
+      made.set(head, { ...index, body, etag: `"${digest(body).slice(0, 22)}"`, ...compressed(body, 5) });
+    }
+    return made.get(head);
+  };
+  /** Answers true when the request was for the site. `describe` tells what a page is about, from its address. */
+  async function serve(req, res, describe) {
     if (!['GET', 'HEAD'].includes(req.method)) return false;
     let path;
     try {
@@ -105,8 +118,13 @@ export async function loadSite(root) {
     // A page opened before the last release may still ask for one of its scripts. It gets today's, and does not keep it.
     const [, asked, inside] = /^\/r\/([\w-]+)(\/(?:js|css)\/.+)$/.exec(path) ?? [];
     // Unknown extensionless paths are app screens; unknown files are genuine 404s.
-    const file = files.get(inside ?? path) ?? (extname(path) ? null : index);
+    let file = files.get(inside ?? path) ?? (extname(path) ? null : index);
     if (!file) return false;
+    if (file === index && describe) {
+      const { head, status } = await describe(new URL(req.url, 'http://localhost'));
+      file = pageWith(head);
+      res.statusCode = status;
+    }
     for (const [k, v] of Object.entries(security)) res.setHeader(k, v);
     res.setHeader('Content-Type', file.type);
     res.setHeader('ETag', file.etag);
@@ -125,4 +143,5 @@ export async function loadSite(root) {
     res.end(req.method === 'HEAD' ? undefined : body);
     return true;
   }
+  return Object.assign(serve, { release });
 }

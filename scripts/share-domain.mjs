@@ -13,6 +13,7 @@ export const shared = [
   'engine.mjs',
   'admin.mjs',
   'car-book.mjs',
+  'car-photo.mjs',
   'services.mjs',
   'warning-lights.mjs',
 ].map(f => [

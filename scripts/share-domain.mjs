@@ -3,7 +3,15 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const shared = ['phone.mjs', 'contact.mjs', 'money.mjs', 'offer.mjs', 'taxonomy.mjs'].map(f => [
+export const shared = [
+  'phone.mjs',
+  'contact.mjs',
+  'money.mjs',
+  'offer.mjs',
+  'taxonomy.mjs',
+  'guide.mjs',
+  'engine.mjs',
+].map(f => [
   new URL('../packages/domain/src/' + f, import.meta.url),
   new URL('../apps/web/public/js/domain/' + f, import.meta.url),
 ]);

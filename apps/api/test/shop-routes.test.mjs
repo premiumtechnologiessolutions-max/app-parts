@@ -105,8 +105,31 @@ test('finished orders and new devices are still counted per address', async t =>
 });
 test('part filters are checked before the database is asked', async t => {
   const call = await start(t, () => assert.fail('queried'));
-  for (const q of ['condition=broken', 'fit=mine', 'fit=verified&variant=' + offer, 'sort=price'])
+  for (const q of [
+    'kind=nope',
+    'condition=broken',
+    'fit=mine',
+    'fit=verified&variant=' + offer,
+    'sort=price',
+  ])
     assert.equal((await call('/v1/shop/parts?' + q)).status, 400, q);
+});
+test('years need a make and a model, and every car carries its own id', async t => {
+  let args;
+  const call = await start(t, async (_, a) => {
+    args = a;
+    return { rows: [{ id: offer, year: 2016, engine: '' }] };
+  });
+  for (const q of ['', '?make=Kia', '?make=Kia&model=Rio&year=2016'])
+    assert.equal((await call('/v1/shop/vehicles/years' + q)).status, 400, q);
+  const r = await call('/v1/shop/vehicles/years?make=Kia&model=Rio');
+  assert.deepEqual((await r.json()).data, [{ id: offer, year: 2016, engine: '' }]);
+  assert.deepEqual(args, ['Kia', 'Rio']);
+});
+test('the stock answer is one lowest price per kind', async t => {
+  const call = await start(t, async () => ({ rows: [{ kind: 'radiator', fromMinor: '9200' }] }));
+  assert.deepEqual((await (await call('/v1/shop/stock')).json()).data, { radiator: '9200' });
+  assert.equal((await call('/v1/shop/stock?variant=x')).status, 400);
 });
 test('a valid order reaches the database normalised and scoped to the session', async t => {
   let args;

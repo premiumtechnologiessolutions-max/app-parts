@@ -690,6 +690,25 @@ dialog p {
   margin-bottom: var(--space-3);
 }
 
+/* What a part does and what must match: general knowledge, so it never looks like an answer about one car */
+.guide {
+  margin-top: var(--space-7);
+}
+.guide dl {
+  display: grid;
+  gap: var(--space-4);
+}
+.guide dt {
+  color: var(--color-soft);
+  font-size: var(--text-sm);
+}
+.guide dd {
+  font-weight: var(--weight-medium);
+}
+.product > .facts + p {
+  margin-top: var(--space-2);
+}
+
 /* Prices per condition, on the card and as the first choice on the part page */
 .prices {
   display: flex;
@@ -877,6 +896,9 @@ section > .reach {
   }
 }
 @media (min-width: 900px) {
+  .guide dl {
+    grid-template-columns: repeat(3, 1fr);
+  }
   .checkout {
     display: grid;
     grid-template-columns: 1.2fr 1fr;

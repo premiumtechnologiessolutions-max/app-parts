@@ -1,51 +1,75 @@
 import { html } from './html.js';
+import { api } from './api.js';
 import { t, pick } from './i18n.js';
-import { $ } from './ui.js';
-import { groupCars, saidCars, yearToggles } from './supplier-components.js';
+import { $, fail } from './ui.js';
+import { groupCars, saidCars, keepCars } from './supplier-components.js';
 
-/** Runs the markup of `carPicker`. */
-export function mountCarPicker(root, makes) {
+const options = (select, list) => {
+  select.innerHTML =
+    html`<option value="">${t.choose}</option>${list.map(([v, words]) => html`<option value="${v}">${words}</option>`)}`.s;
+  select.disabled = !list.length;
+};
+export const pickedCars = value => JSON.parse(value || '[]');
+
+/** Runs the markup of `carPicker`: a make, a model, then a span of years, as parts are described in the trade. */
+export function mountCarPicker(root, makes, { years = api.years } = {}) {
   const box = $('.carpicker', root),
     kept = $('[name=cars]', box),
-    make = $('#pickMake', box),
-    model = $('#pickModel', box),
-    toggles = $('.toggles', box);
-  const chosen = () => new Set(kept.value.split(',').filter(Boolean));
-  const models = () => makes.find(m => m.make === make.value)?.models ?? [];
-  const variants = () => models().find(m => m.model === model.value)?.variants ?? [];
+    [make, model, from, to] = ['Make', 'Model', 'From', 'To'].map(x => $('#pick' + x, box)),
+    add = $('[data-add]', box);
+  let cars = [];
   const paint = () => {
-    $('.said', box).innerHTML = saidCars(groupCars(makes, chosen())).join('');
-    const list = variants();
-    toggles.hidden = !list.length;
-    toggles.innerHTML = list.length ? yearToggles(list, chosen()).s : '';
+    $('.said', box).innerHTML = saidCars(groupCars(makes, pickedCars(kept.value))).join('');
   };
-  const set = ids => {
-    kept.value = [...ids].join();
-    const at = document.activeElement?.dataset?.car;
+  const set = list => {
+    kept.value = keepCars(list);
     paint();
-    if (at) $(`[data-car="${at}"]`, toggles)?.focus();
+  };
+  const show = list => {
+    cars = list;
+    const all = [...new Set(cars.map(c => c.year))].map(y => [y, y]);
+    options(from, all);
+    options(to, all);
+    add.disabled = true;
   };
   kept.addEventListener('input', paint); // restored after a reload or a change of language
   make.addEventListener('change', () => {
-    model.innerHTML =
-      html`<option value="">${t.choose}</option>${models().map(m => html`<option value="${m.model}">${pick({ ar: m.modelAr, en: m.model })}</option>`)}`.s;
-    model.disabled = !models().length;
-    paint();
+    const { models = [] } = makes.find(m => m.make === make.value) ?? {};
+    options(
+      model,
+      models.map(m => [m.model, pick({ ar: m.modelAr, en: m.model })]),
+    );
+    show([]);
   });
-  model.addEventListener('change', paint);
+  model.addEventListener('change', async () => {
+    const asked = [make.value, model.value];
+    show([]);
+    if (!model.value) return;
+    try {
+      const list = await years(...asked);
+      if (asked.join() === [make.value, model.value].join()) show(list);
+    } catch (err) {
+      fail(err);
+    }
+  });
+  from.addEventListener('change', () => {
+    if (!to.value) to.value = from.value;
+    add.disabled = !from.value;
+  });
+  to.addEventListener('change', () => {
+    if (!from.value) from.value = to.value;
+    add.disabled = !to.value;
+  });
   box.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    const ids = chosen(),
-      flip = (list, on) => list.forEach(id => (on ? ids.add(id) : ids.delete(id)));
-    if (b.dataset.drop) flip(b.dataset.drop.split(','), false);
-    else if (b.dataset.car) flip([b.dataset.car], !ids.has(b.dataset.car));
-    else
-      flip(
-        variants().map(v => v.id),
-        b.getAttribute('aria-pressed') !== 'true',
-      );
-    set(ids);
+    const had = pickedCars(kept.value);
+    if (b.dataset.drop) {
+      const gone = b.dataset.drop.split(',');
+      return set(had.filter(c => !gone.includes(c.id)));
+    }
+    const [low, high] = [Number(from.value), Number(to.value)].sort((a, c) => a - c);
+    set([...had, ...cars.filter(c => c.year >= low && c.year <= high && !had.some(h => h.id === c.id))]);
   });
   paint();
 }

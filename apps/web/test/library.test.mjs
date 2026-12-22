@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { readTokens, renderTokens, target } from '../../../scripts/build-tokens.mjs';
 import { shared } from '../../../scripts/share-domain.mjs';
-import { carAnswers } from '../public/js/car-answers.js';
+import { dictionaries } from '../public/js/i18n.js';
+import { guideSource } from '../../../packages/domain/src/guide.mjs';
+import { carAnswers, yearAnswers, findCars } from '../public/js/car-answers.js';
 import {
   partCard,
   partGroups,
@@ -13,8 +15,18 @@ import {
   priceLines,
   reach,
   currentStep,
+  partNo,
+  guideCard,
+  kindTiles,
 } from '../public/js/components.js';
-import { deskOrder, groupCars, offerState, typedPrice } from '../public/js/supplier-components.js';
+import {
+  deskOrder,
+  groupCars,
+  offerState,
+  typedPrice,
+  yearSpans,
+  keepCars,
+} from '../public/js/supplier-components.js';
 
 const css = new URL('../public/css/', import.meta.url);
 const sheets = readdirSync(css)
@@ -28,35 +40,48 @@ test('the browser uses the same form rules as the server', () => {
   for (const [from, to] of shared)
     assert.equal(readFileSync(to, 'utf8'), readFileSync(from, 'utf8'), `${to.pathname}: run npm run share`);
 });
+const catalogue = [
+  { make: 'Alfa', makeAr: 'ألفا', models: [{ model: 'X', modelAr: 'إكس' }] },
+  {
+    make: 'Toyota',
+    makeAr: 'تويوتا',
+    models: [
+      { model: 'Corolla', modelAr: 'كورولا' },
+      { model: 'Corolla Cross', modelAr: 'كورولا كروس' },
+    ],
+  },
+];
 test('the car wizard skips questions with one answer and survives a bad address', () => {
-  const makes = [
-    {
-      make: 'A',
-      models: [{ model: 'X', variants: [{ year: 2016, engine: '1.6' }] }],
-    },
-    {
-      make: 'B',
-      models: [
-        {
-          model: 'Y',
-          variants: [
-            { year: 2010, engine: '1.4' },
-            { year: 2010, engine: '1.6' },
-            { year: 2012, engine: '1.6' },
-          ],
-        },
-      ],
-    },
-  ];
-  const at = q => carAnswers(makes, new URLSearchParams(q));
+  const at = q => carAnswers(catalogue, new URLSearchParams(q));
   assert.equal(at('').make, undefined);
-  assert.equal(at('make=A').variant.engine, '1.6');
-  assert.equal(at('make=B').model.model, 'Y');
-  assert.equal(at('make=B').year, undefined);
-  assert.equal(at('make=B&model=Y&year=2012').variant.engine, '1.6');
-  assert.equal(at('make=B&model=Y&year=2010').variant, undefined);
-  assert.equal(at('make=B&model=Y&year=2010&engine=1.4').variant.engine, '1.4');
-  assert.equal(at('make=Nope&year=1').make, undefined);
+  assert.equal(at('make=Alfa').model.model, 'X');
+  assert.equal(at('make=Toyota').model, undefined);
+  assert.equal(at('make=Toyota&model=Corolla').model.model, 'Corolla');
+  assert.equal(at('make=Nope&model=Corolla').make, undefined);
+  const cars = [
+    { id: 'a', year: 2012, engine: '' },
+    { id: 'b', year: 2010, engine: '1.4' },
+    { id: 'c', year: 2010, engine: '1.6' },
+  ];
+  const year = q => yearAnswers(cars, new URLSearchParams(q));
+  assert.deepEqual(year('').years, [2012, 2010]);
+  assert.equal(year('').car, undefined);
+  assert.equal(year('year=2012').car.id, 'a');
+  assert.equal(year('year=2010').car, undefined);
+  assert.equal(year('year=2010&engine=1.6').car.id, 'c');
+  assert.equal(year('year=1900').year, undefined);
+});
+test('typing part of a name in either language finds the make, or goes straight to the model', () => {
+  const find = q => findCars(catalogue, q).map(h => [h.make.make, h.model?.model]);
+  assert.deepEqual(find(' '), []);
+  assert.deepEqual(find('toy'), [['Toyota', undefined]]);
+  assert.deepEqual(find('كورولا'), [
+    ['Toyota', 'Corolla'],
+    ['Toyota', 'Corolla Cross'],
+  ]);
+  assert.deepEqual(find('الفا اكس'), [['Alfa', 'X']]);
+  assert.deepEqual(find('toyota cross'), [['Toyota', 'Corolla Cross']]);
+  assert.deepEqual(find('zzz'), []);
 });
 test('a card shows the lowest price of each condition, new first', () => {
   const card = String(
@@ -173,17 +198,28 @@ test('each open order offers its one next step, and nothing is shipped before th
   }
 });
 test('cars a supplier chose are grouped by model, and stock held for orders is not for sale', () => {
-  const v = (id, year) => ({ id, year, engine: '1.6' });
-  const makes = [
-    {
-      make: 'A',
-      makeAr: 'أ',
-      models: [{ model: 'X', modelAr: 'س', variants: [v('1', 2010), v('2', 2008)] }],
-    },
-  ];
-  const [g, ...rest] = groupCars(makes, ['1', '2', 'gone']);
-  assert.deepEqual([g.years, g.ids, rest], [[2008, 2010], ['1', '2'], []]);
+  const car = (id, year, model = 'Corolla') => ({ id, make: 'Toyota', model, year });
+  const groups = groupCars(catalogue, [
+    car('1', 2010),
+    car('2', 2008),
+    car('3', 2009),
+    car('4', 2012, 'Gone'),
+  ]);
+  const first = groups.find(g => g.ids.includes('1')),
+    second = groups.find(g => g.ids.includes('4'));
+  assert.deepEqual([first.years, first.ids], ['2008–2010', ['1', '2', '3']]);
+  assert.match(second.name, /Gone/); // a model that left the catalogue is still named
+  assert.equal(yearSpans([2016, 2014, 2015, 2019, 2019]), '2014–2016, 2019');
+  assert.deepEqual(JSON.parse(keepCars([{ ...car('1', 2010), body: 'sedan' }])), [car('1', 2010)]);
   assert.equal(offerState({ status: 'active', onHand: 2, reserved: 2 }), 'soldOut');
   assert.equal(offerState({ status: 'active', onHand: 2, reserved: 1 }), 'onSale');
   assert.equal(offerState({ status: 'paused', onHand: 2, reserved: 0 }), 'paused');
+});
+test('a missing number is said, a kind that nobody sells says so, and the guide names who stands behind it', () => {
+  assert.match(String(partNo({ partNumber: 'A-1' })), /class="ltr">A-1/);
+  assert.equal(String(partNo({ partNumber: null })), dictionaries.ar.noNumber);
+  const tiles = String(kindTiles(['radiator', 'thermostat'], { radiator: '9200' }));
+  assert.match(tiles, /kind=radiator.*\$92.*kind=thermostat/s);
+  assert.equal(tiles.split(dictionaries.ar.noOffers).length, 2);
+  assert.ok(String(guideCard('radiator')).includes(dictionaries.ar.guide.source(guideSource.reviewedBy)));
 });

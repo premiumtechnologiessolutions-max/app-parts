@@ -56,6 +56,12 @@ test('publishing sends cents and the session account to the database', async () 
   assert.deepEqual(await publish(ctx, fresh), { id: 'new' });
   assert.equal(args[1], id);
   assert.deepEqual(args.slice(4), ['brake_pads', 'Demo', 'X-1', 'front', 'new', 1250, 3, [id]]);
+  await publish(ctx, {
+    ...fresh,
+    condition: 'used',
+    part: { ...fresh.part, number: undefined, unnumbered: true },
+  });
+  assert.equal(args[6], null);
 });
 test('a second offer for the same part leads to the first one', async () => {
   await assert.rejects(createSupplierDesk(failing('AP002', 'other')).publish(ctx, fresh), {

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dictionaries } from '../public/js/i18n.js';
 import { html, raw } from '../public/js/html.js';
-import { symptoms } from '../public/js/symptoms.js';
 import { existsSync } from 'node:fs';
+import { faces } from '../public/js/vocabulary.js';
 import { photos } from '../public/js/photos.js';
 import { generations } from '../public/js/visuals.js';
 import * as domain from '../../../packages/domain/src/taxonomy.mjs';
@@ -19,7 +19,7 @@ const shape = o =>
 test('Arabic and English have the same strings', () =>
   assert.deepEqual(shape(dictionaries.ar), shape(dictionaries.en)));
 test('client vocabulary matches the domain', () => {
-  assert.deepEqual(symptoms, [...domain.symptoms]);
+  assert.deepEqual(Object.keys(faces), [...domain.zones]);
   for (const d of Object.values(dictionaries)) {
     assert.deepEqual(Object.keys(d.zone).sort(), [...domain.zones].sort());
     assert.deepEqual(Object.keys(d.gov).sort(), [...governorates].sort());
@@ -28,9 +28,10 @@ test('client vocabulary matches the domain', () => {
 const file = p => new URL('../public/img/' + p, import.meta.url);
 test('every part kind has a photo, and every referenced car photo exists with spots inside it', () => {
   for (const k of Object.keys(domain.kinds)) assert.ok(existsSync(file(`parts/${k}.webp`)), k);
+  for (const k of Object.values(faces)) assert.ok(existsSync(file(`parts/${k}.webp`)), k);
   const used = generations.map(g => g[4]);
   assert.ok(used.length > 20);
-  for (const k of [...used, 'body-sedan', 'body-hatch', 'body-suv', 'body-pickup']) {
+  for (const k of [...used, 'body-sedan', 'body-hatch', 'body-suv', 'body-pickup', 'body-van']) {
     assert.ok(photos[k] && existsSync(file(`cars/${k}.webp`)), k);
     for (const s of ['lamp', 'hood', 'front', 'rear'])
       for (const v of photos[k][s]) assert.ok(v > 0 && v < 100, k);

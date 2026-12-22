@@ -5,7 +5,7 @@ import { t, pick } from '../i18n.js';
 import { carSpots, watchSpots, partPhoto, icon } from '../visuals.js';
 import { carLabel, currentStep, trip, finder, sectionTiles } from '../components.js';
 import { faces } from '../vocabulary.js';
-import { symptoms } from '../symptoms.js';
+import { symptoms } from '../domain/taxonomy.mjs';
 export async function home({ go }) {
   const car = store.car;
   const open = (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state));

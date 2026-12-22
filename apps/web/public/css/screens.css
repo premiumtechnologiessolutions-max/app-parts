@@ -121,27 +121,40 @@
   background: var(--color-red);
   color: var(--color-white);
 }
-.tiles {
+/* Photographs with a name: the sections on the home screen, the kinds of part in the catalogue */
+.kinds {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
 }
-.tiles a {
-  background: var(--color-mist);
-  border-radius: var(--radius-md);
-  padding: 14px 16px 10px;
-  text-decoration: none;
-  font-weight: var(--weight-strong);
-  font-size: var(--text-md);
+.kinds a {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  align-items: center;
+  padding: 10px 6px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-mist);
+  text-align: center;
+  text-decoration: none;
 }
-.tiles img {
+.kinds img {
   width: 100%;
-  height: 112px;
+  height: 76px;
   object-fit: contain;
-  margin-top: 8px;
+  margin-bottom: 6px;
+}
+.kinds b {
+  font-weight: var(--weight-strong);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.kinds small {
+  margin-top: auto;
+  padding-top: 2px;
+  font-size: var(--text-xs);
+}
+.from {
+  font-weight: var(--weight-strong);
 }
 .rows > li {
   border-top: 1px solid var(--color-line);
@@ -217,6 +230,23 @@
 }
 .pick .car {
   margin-bottom: 8px;
+}
+.pickgrid.years {
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+.years .pick {
+  min-height: 52px;
+  padding: 6px;
+}
+.finder.local {
+  margin-top: var(--space-4);
+}
+.finder + [data-picks] > .pickgrid {
+  margin-top: var(--space-4);
+}
+[data-picks] + .textlink {
+  margin-top: var(--space-4);
 }
 
 /* Roadside */
@@ -333,7 +363,7 @@
     background: var(--color-red);
     color: var(--color-white);
   }
-  .tiles a:hover,
+  .kinds a:hover,
   .pick:hover {
     background: var(--color-mist-deep);
   }
@@ -353,6 +383,16 @@
   }
   .cars {
     grid-template-columns: 1fr 1fr;
+  }
+  .kinds {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: var(--space-3);
+  }
+  .kinds img {
+    height: 100px;
+  }
+  .pickgrid.years {
+    grid-template-columns: repeat(6, 1fr);
   }
 }
 @media (min-width: 900px) {
@@ -405,16 +445,11 @@
     margin: 0;
     padding: 22px 30px 26px;
   }
-  .tiles {
-    grid-template-columns: repeat(4, 1fr);
-    gap: var(--space-4);
+  .kinds.sections {
+    grid-template-columns: repeat(7, 1fr);
   }
-  .tiles a {
-    padding: 20px 22px 16px;
-    font-size: var(--text-lg);
-  }
-  .tiles img {
-    height: 150px;
+  .kinds.sections b {
+    font-size: var(--text-md);
   }
   .say,
   .partlist {
@@ -492,7 +527,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .btn,
   .spot span,
-  .tiles a,
+  .kinds a,
   .pick {
     transition:
       background-color var(--duration-fast),

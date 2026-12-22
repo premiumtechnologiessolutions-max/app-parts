@@ -29,6 +29,7 @@ const query = o => {
   const s = new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
   return s ? '?' + s : '';
 };
+const years = new Map();
 let vehicles,
   known = false; // known: this device already has a session, so personal reads are worth sending
 const mine = (path, none) =>
@@ -64,10 +65,25 @@ export const api = {
       vehicles = undefined;
       throw e;
     })),
+  /** The years of one model, newest first, each with the id of that car. */
+  years(make, model) {
+    const path = '/v1/shop/vehicles/years' + query({ make, model });
+    if (!years.has(path))
+      years.set(
+        path,
+        call('GET', path).catch(e => {
+          years.delete(path);
+          throw e;
+        }),
+      );
+    return years.get(path);
+  },
+  stock: variant => call('GET', '/v1/shop/stock' + query({ variant })),
   parts: f => call('GET', '/v1/shop/parts' + query(f)),
   part: (id, variant) => call('GET', `/v1/shop/parts/${id}` + query({ variant })),
   me: () => mine('/v1/me', { garage: [], suppliers: [] }),
-  addCar: (variantId, nickname) => owned('/v1/vehicles', { variantId, ...(nickname && { nickname }) }),
+  addCar: (variantId, { nickname, engine }) =>
+    owned('/v1/vehicles', { variantId, ...(nickname && { nickname }), ...(engine && { engine }) }),
   removeCar: id => call('DELETE', `/v1/me/vehicles/${id}`),
   history: id => call('GET', `/v1/vehicles/${id}/maintenance`),
   addHistory: (id, r) => call('POST', `/v1/vehicles/${id}/maintenance`, r),

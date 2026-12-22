@@ -4,10 +4,15 @@ export { conditions } from './domain/offer.mjs';
 export const faces = {
   brakes: 'brake_disc',
   service: 'oil_filter',
-  battery: 'battery',
   engine: 'engine',
-  suspension: 'shock_absorber',
-  tyres: 'tyre',
+  cooling: 'radiator',
+  electrics: 'battery',
   lights: 'headlamp',
+  suspension: 'shock_absorber',
+  steering: 'steering_rack',
+  gearbox: 'clutch_kit',
   exhaust: 'muffler',
+  ac: 'ac_compressor',
+  tyres: 'tyre',
+  body: 'side_mirror',
 };

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ServiceError } from './vehicle-service.mjs';
-import { isUuid } from './shop.mjs';
+import { isUuid, carFields } from './shop.mjs';
 import { deviceCode, hashToken } from './session.mjs';
 import { normalizeLebanesePhone } from '../../../packages/domain/src/phone.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
@@ -24,7 +24,7 @@ const check = ({ value, errors }) => {
 };
 
 const offerSelect = `SELECT o.id,o.version,o.status,o.condition,o.unit_minor::text AS "unitMinor",i.on_hand::int AS "onHand",i.reserved::int AS reserved,
-  o.organization_id AS "organizationId",s.name AS supplier,p.id AS "partId",p.kind,p.part_number AS "partNumber",p.description,m.name AS manufacturer,
+  o.organization_id AS "organizationId",s.name AS supplier,p.id AS "partId",p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer,
   (SELECT count(*)::int FROM supplier_fitment f WHERE f.organization_id=o.organization_id AND f.part_id=o.part_id) AS cars
  FROM memberships me JOIN organizations s ON s.id=me.organization_id AND s.status='active' JOIN supplier_offers o ON o.organization_id=s.id
  JOIN inventory i ON i.offer_id=o.id JOIN parts p ON p.id=o.part_id JOIN manufacturers m ON m.id=p.manufacturer_id
@@ -33,7 +33,7 @@ const present = o => ({
   ...o,
   name: kinds[o.kind]
     ? { ar: kinds[o.kind].ar, en: kinds[o.kind].en }
-    : { ar: o.partNumber, en: o.partNumber },
+    : { ar: o.partNumber ?? '', en: o.partNumber ?? '' },
 });
 
 /** What a supplier runs their shop with: contact, devices, parts for sale. */
@@ -85,14 +85,13 @@ export function createSupplierDesk(client) {
       if (!r.rows[0]) throw new ServiceError('NOT_FOUND', 404);
       const o = r.rows[0];
       const said = await client.query(
-        `SELECT f.variant_id AS id,EXISTS(SELECT 1 FROM fitment_evidence e WHERE e.part_id=f.part_id AND e.variant_id=f.variant_id AND e.active AND e.reviewed AND e.status='incompatible') AS "ruledOut"
-         FROM supplier_fitment f WHERE f.organization_id=$1 AND f.part_id=$2`,
+        `SELECT ${carFields},EXISTS(SELECT 1 FROM fitment_evidence e WHERE e.part_id=f.part_id AND e.variant_id=f.variant_id AND e.active AND e.reviewed AND e.status='incompatible') AS "ruledOut"
+         FROM supplier_fitment f JOIN vehicle_variants v ON v.id=f.variant_id WHERE f.organization_id=$1 AND f.part_id=$2 ORDER BY v.make,v.model,v.model_year,v.id`,
         [o.organizationId, o.partId],
       );
       return {
         ...present(o),
-        fits: said.rows.map(x => x.id),
-        ruledOut: said.rows.filter(x => x.ruledOut).map(x => x.id),
+        fits: said.rows,
       };
     },
     /** Puts a part on sale: one from the catalogue (`partId`) or one the supplier describes (`part`). */
@@ -107,7 +106,7 @@ export function createSupplierDesk(client) {
       )
         throw new ServiceError('INVALID_OFFER', 400);
       const offer = checkOffer(input),
-        part = input.part ? checkNewPart(input.part, kinds) : { value: {}, errors: {} };
+        part = input.part ? checkNewPart(input.part, kinds, input.condition) : { value: {}, errors: {} };
       const { price, stock, kind, maker, number, description } = check({
         value: { ...part.value, ...offer.value },
         errors: { ...part.errors, ...offer.errors },
@@ -134,7 +133,11 @@ export function createSupplierDesk(client) {
       } catch (e) {
         // The screen goes to the offer that is already there, which also makes a repeated press harmless.
         if (e.code === 'AP002') throw new ServiceError('ALREADY_LISTED', 409, { offerId: e.detail });
-        refuse(e, { 42501: ['FORBIDDEN', 403], 23503: ['UNKNOWN_REFERENCE', 422] });
+        refuse(e, {
+          42501: ['FORBIDDEN', 403],
+          22023: ['INVALID_OFFER', 400],
+          23503: ['UNKNOWN_REFERENCE', 422],
+        });
       }
     },
     async save(ctx, id, input) {

@@ -8,9 +8,9 @@ import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
   c.agreed_at IS NOT NULL AS agreed,c.delivery_minor::text AS "deliveryMinor",(l.quantity*l.unit_minor+coalesce(c.delivery_minor,0))::text AS "dueMinor",
   CASE WHEN c.confirmed_at IS NOT NULL THEN s.phone END AS "supplierPhone",
-  CASE WHEN x.id IS NOT NULL THEN jsonb_build_object('make',x.make,'makeAr',x.make_ar,'model',x.model,'modelAr',x.model_ar,'year',x.model_year,'engine',x.engine_code) END AS car,
+  CASE WHEN x.id IS NOT NULL THEN jsonb_build_object('make',x.make,'makeAr',x.make_ar,'model',x.model,'modelAr',x.model_ar,'year',x.model_year,'engine',coalesce(nullif(x.engine_code,''),c.engine_said)) END AS car,
   l.quantity::int AS quantity,l.unit_minor::text AS "unitMinor",(l.quantity*l.unit_minor)::text AS "totalMinor",
-  so.condition,p.id AS "partId",p.kind,p.part_number AS "partNumber",m.name AS manufacturer,s.name AS supplier,
+  so.condition,p.id AS "partId",p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",m.name AS manufacturer,s.name AS supplier,
   c.full_name AS "fullName",c.phone,c.governorate,c.address,c.note,
   (SELECT jsonb_agg(jsonb_build_object('step',e.step,'at',e.created_at) ORDER BY e.version) FROM cod_order_events e WHERE e.order_id=o.id) AS events
  FROM cod_orders c JOIN orders o ON o.id=c.order_id JOIN order_lines l ON l.order_id=o.id
@@ -21,7 +21,7 @@ const present = o => ({
   ...o,
   name: kinds[o.kind]
     ? { ar: kinds[o.kind].ar, en: kinds[o.kind].en }
-    : { ar: o.partNumber, en: o.partNumber },
+    : { ar: o.partNumber ?? '', en: o.partNumber ?? '' },
 });
 const only = (input, keys) =>
   input &&
@@ -37,7 +37,7 @@ export function createCustomer(client) {
   return {
     async garage(ctx) {
       const r = await client.query(
-        'SELECT v.id,v.nickname,v.variant_id AS "variantId",x.make,x.make_ar AS "makeAr",x.model,x.model_ar AS "modelAr",x.model_year AS year,x.engine_code AS engine,x.body FROM vehicles v JOIN vehicle_variants x ON x.id=v.variant_id WHERE v.owner_id=$1 AND v.archived_at IS NULL ORDER BY v.created_at DESC,v.id DESC LIMIT 20',
+        'SELECT v.id,v.nickname,v.variant_id AS "variantId",x.make,x.make_ar AS "makeAr",x.model,x.model_ar AS "modelAr",x.model_year AS year,coalesce(nullif(x.engine_code,\'\'),v.engine_said) AS engine,x.body FROM vehicles v JOIN vehicle_variants x ON x.id=v.variant_id WHERE v.owner_id=$1 AND v.archived_at IS NULL ORDER BY v.created_at DESC,v.id DESC LIMIT 20',
         [ctx.accountId],
       );
       return r.rows;

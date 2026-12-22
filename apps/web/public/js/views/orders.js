@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { t, pick, money, when } from '../i18n.js';
 import { partPhoto, icon } from '../visuals.js';
 import { $, confirmBox, toast, fail, busy } from '../ui.js';
-import { trip, empty, currentStep, priceLines, reach } from '../components.js';
+import { trip, empty, currentStep, priceLines, reach, partNo } from '../components.js';
 import { pushState, pushOn } from '../push.js';
 export async function orders() {
   const list = await api.orders();
@@ -31,7 +31,7 @@ export async function orderPage({ params, reload }) {
       : ''
   }
   ${o.supplierPhone && open ? html`<section><h2>${t.callSupplier}</h2>${reach(o.supplierPhone)}</section>` : ''}
-  <div class="receipt stack"><div class="brief">${partPhoto(o.kind)}<div><h2>${pick(o.name)}</h2><span class="ltr small muted">${o.partNumber}</span></div></div>
+  <div class="receipt stack"><div class="brief">${partPhoto(o.kind)}<div><h2>${pick(o.name)}</h2><span class="small muted">${partNo(o)}</span></div></div>
    <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${o.quantity}</dd>${dead ? '' : html`<dt>${t.pay}</dt><dd><span class="price">${money(o.dueMinor)}</span> ${o.deliveryMinor === null ? t.plusDelivery : t.withDelivery}</dd>`}<dt>${t.deliverTo}</dt><dd>${o.fullName}<br>${t.gov[o.governorate]}، ${o.address}<br><span class="ltr">${o.phone}</span></dd></dl></div>
   <ol class="log rows">${o.events.map(e => html`<li><strong>${t.step[e.step]}</strong><time class="muted small" datetime="${e.at}">${when(e.at)} <span class="ltr">${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></time></li>`)}</ol>
   ${alerts === 'off' ? html`<button class="btn plain" type="button" data-tell>${icon('bell')}${t.tellMe}</button>` : ''}

@@ -3,6 +3,7 @@ import { t } from './i18n.js';
 import { photos } from './photos.js';
 
 // A photo is used only for the generation it shows; every other car gets an unbranded one of the same shape.
+// A model whose year is not chosen yet shows its newest photo.
 export const generations = [
   ['Toyota', 'Corolla', 1998, 2002, 'toyota-corolla-2001'],
   ['Toyota', 'Corolla', 2014, 2018, 'toyota-corolla-2016'],
@@ -28,8 +29,9 @@ export const generations = [
   ['Mitsubishi', 'Lancer', 2008, 2017, 'mitsubishi-lancer-2016'],
 ];
 export const photoOf = c =>
-  generations.find(g => c && g[0] === c.make && g[1] === c.model && c.year >= g[2] && c.year <= g[3])?.[4] ??
-  'body-' + (c?.body ?? 'suv');
+  generations.findLast(
+    g => c && g[0] === c.make && g[1] === c.model && (!c.year || (c.year >= g[2] && c.year <= g[3])),
+  )?.[4] ?? 'body-' + (c?.body ?? 'suv');
 export function carPhoto(car, { eager = false, cls = '' } = {}) {
   const key = photoOf(car),
     p = photos[key];

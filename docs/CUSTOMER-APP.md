@@ -16,6 +16,21 @@
 
 `ENGINEERING.md` described Next.js, React Native and NestJS as a proposal. This document describes what runs.
 
+## Catalogue
+What a customer reads comes from three files. All seeded offers, prices and suppliers stay invented.
+
+| File | Holds | Source |
+|---|---|---|
+| `packages/catalog/cars.json` | 54 makes and 419 models, in both languages | Each model has a Wikidata item. Those seen for sale in Lebanon also name where |
+| `packages/domain/src/taxonomy.mjs` | 68 kinds of part in 13 sections, the words people use for them and nine symptoms | Written by us |
+| `packages/domain/src/guide.mjs` | What each kind does, when to have it checked, what must match | Written by us. No mechanic has reviewed it, and the screen says so |
+
+- `npm run cars` puts the cars in the database. It is safe to repeat and right for production. A car's id is made from its make, model and year, so a garage never loses its car. A model that leaves the file is hidden, not deleted.
+- Years run from 1990 to next year for every model, because we have no source for production years. A driver can therefore pick a year in which the model was not made. `from`, `to` and `years` in `cars.json` narrow a model once a source is recorded.
+- The driver may state the engine size. It is their word: it is shown to the supplier and never used to claim a fit.
+- A section leads to its kinds, a kind to its parts. A search that means one kind goes straight to it.
+- A used part may be sold without a number. The customer is told so before ordering.
+
 ## Order lifecycle
 `place_cod_order` reserves stock, stores the address and opens the order in one transaction. Replaying a `requestId` returns the same order.
 
@@ -61,13 +76,15 @@ A part card shows the lowest price for each condition, new first, and the part p
 A lock screen is public, so a notice carries the part, quantity and total and never the customer's name, phone or address. The server posts only to the push services browsers use. Keep the keys: new ones cut off every device until it opens the app again.
 
 ## Before real customers
-- Real catalogue, reviewed fitment evidence and real suppliers. All seeded data is invented.
+- Reviewed fitment evidence and real suppliers. The cars are real; every seeded part, price and supplier is invented.
+- A mechanic who reads `guide.mjs` and puts their name in `reviewedBy`.
+- Sourced production years for the cars.
 - HTTPS, `NODE_ENV=production`, `TRUST_PROXY=1` behind exactly one proxy, and database backups.
 - A database role limited to what the app needs. The app currently connects as the schema owner.
 - Notification keys on the server, and a trial on real Android and iPhone devices. So far delivery is proven only against a test push service and Chromium.
 - Someone who reviews the parts and fit claims suppliers add. There is no screen for it yet.
 - A supplier who loses a phone has to ask you: revoke its row in `customer_sessions`. There is no button for it yet.
-- A new part needs a part number and one of the kinds in `taxonomy.mjs`. Used parts often have no readable number.
+- A new part needs a part number and one of the kinds in `taxonomy.mjs`.
 - Phone numbers are checked for shape, not ownership.
 - Orders a supplier never answers hold stock until someone declines or cancels.
 - A privacy notice and a retention period for addresses and roadside locations.

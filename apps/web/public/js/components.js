@@ -4,9 +4,13 @@ import { html } from './html.js';
 import { t, pick, describe, money, carName } from './i18n.js';
 import { partPhoto, carPhoto, icon } from './visuals.js';
 import { conditions, faces } from './vocabulary.js';
+import { kinds } from './domain/taxonomy.mjs';
+import { guide, guideSource } from './domain/guide.mjs';
 
 export const carLabel = c =>
-  html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span></small></span>`;
+  html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span>${c.engine ? html`، ${t.engineSize(c.engine)}` : ''}</small></span>`;
+/** A used part may have lost its number. That is said, never left blank. */
+export const partNo = p => (p.partNumber ? html`<span class="ltr">${p.partNumber}</span>` : t.noNumber);
 export const mine = c =>
   html`<div class="mine">${c ? html`<a class="mycar" href="/garage">${carPhoto(c)}${carLabel(c)}<span class="swap">${t.changeCar}</span></a>` : html`<a class="mycar" href="/garage/add">${carPhoto(null)}<span><b>${t.addCar}</b><small>${t.addCarHint}</small></span>${icon('plus')}</a>`}</div>`;
 export const finder = q =>
@@ -110,14 +114,62 @@ export const filters = ({ car, fit, condition, here }) =>
       .map(c => chip(here({ condition: condition === c ? '' : c }), condition === c, t.condition[c]))}
   </nav>`;
 
+const tile = (href, kind, name, more = '') =>
+  html`<a href="${href}"
+    ><img src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy" /><b>${name}</b>${more}</a
+  >`;
 export const sectionTiles = () =>
-  html`<div class="tiles">
-    ${Object.entries(faces).map(
-      ([zone, kind]) =>
-        html`<a href="/parts?zone=${zone}"
-          >${t.zone[zone]}<img src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy"
-        /></a>`,
+  html`<div class="kinds sections">
+    ${Object.entries(faces).map(([zone, kind]) => tile('/parts?zone=' + zone, kind, t.zone[zone]))}
+  </div>`;
+
+const priceFrom = fromMinor =>
+  fromMinor
+    ? html`<span class="from">${t.from(money(fromMinor))}</span>`
+    : html`<span class="muted">${t.noOffers}</span>`;
+/** The kinds of a section as small photographs. `stock` holds the lowest price of each kind on sale. */
+export const kindTiles = (list, stock) =>
+  html`<div class="kinds">
+    ${list.map(k => tile('/parts?kind=' + k, k, pick(kinds[k]), html`<small>${priceFrom(stock[k])}</small>`))}
+  </div>`;
+/** The same kinds with what each one does, for a driver who does not know which they need. */
+export const kindRows = (list, stock) =>
+  html`<ul class="rows partlist">
+    ${list.map(
+      k =>
+        html`<li>
+          <a class="partrow" href="/parts?kind=${k}"
+            >${partPhoto(k)}
+            <div>
+              <h3>${pick(kinds[k])}</h3>
+              <p class="small muted">${pick(guide[k].does)}</p>
+              <p class="small">${priceFrom(stock[k])}</p>
+            </div></a
+          >
+        </li>`,
     )}
+  </ul>`;
+export const guideNote = () => html`<p class="small muted">${t.guide.source(guideSource.reviewedBy)}</p>`;
+/** General knowledge about one kind of part, and who stands behind it. */
+export const guideCard = kind =>
+  html`<section class="panel stack guide">
+    <h2>${t.guide.title(pick(kinds[kind]))}</h2>
+    <dl>
+      ${['does', 'check', 'match'].map(
+        k =>
+          html`<div>
+            <dt>${t.guide[k]}</dt>
+            <dd>${pick(guide[kind][k])}</dd>
+          </div>`,
+      )}
+    </dl>
+    ${guideNote()}
+  </section>`;
+
+/** Answers to one question of the car wizard: [address, words, car to show]. */
+export const picks = (list, cls = '') =>
+  html`<div class="pickgrid ${cls}">
+    ${list.map(([href, words, car]) => html`<a class="pick" href="${href}">${car ? carPhoto(car) : ''}${words}</a>`)}
   </div>`;
 
 /** What is being ordered, from whom, and for how much. */
@@ -165,13 +217,17 @@ export const partCard = (p, condition) =>
       >${partPhoto(p.kind)}
       <div>
         <h3>${p.manufacturer}</h3>
-        <p class="small muted">${describe(p.description)}<br /><span class="ltr">${p.partNumber}</span></p>
+        <p class="small muted">${describe(p.description)}<br />${partNo(p)}</p>
         ${fitTag(p.fit)}
         ${p.offers ? priceTags(p.prices) : html`<p class="small muted">${t.noOffers}</p>`}
       </div></a
     >
   </li>`;
 
+export const partCards = (items, condition) =>
+  html`<ul class="cards">
+    ${items.map(p => partCard(p, condition))}
+  </ul>`;
 /** Parts under a heading per kind, in the order the server ranked them. */
 export function partGroups(items, condition) {
   const groups = new Map();
@@ -180,9 +236,7 @@ export function partGroups(items, condition) {
     list =>
       html`<section class="group">
         <div class="head"><h2>${pick(list[0].name)}</h2></div>
-        <ul class="cards">
-          ${list.map(p => partCard(p, condition))}
-        </ul>
+        ${partCards(list, condition)}
       </section>`,
   );
 }

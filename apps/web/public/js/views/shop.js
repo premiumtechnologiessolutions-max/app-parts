@@ -3,65 +3,9 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { t, pick, describe, money } from '../i18n.js';
 import { $ } from '../ui.js';
-import {
-  mine,
-  finder,
-  filters,
-  partGroups,
-  fitBand,
-  fitAdvice,
-  stage,
-  conditionPicker,
-  sectionTiles,
-  empty,
-} from '../components.js';
-import { conditions, faces } from '../vocabulary.js';
-
-const zones = ['brakes', 'service', 'battery', 'engine', 'suspension', 'tyres', 'lights', 'exhaust'];
-
-export async function partsList({ query, go }) {
-  const car = store.car,
-    zone = zones.includes(query.get('zone')) ? query.get('zone') : '',
-    q = query.get('q') ?? '',
-    condition = conditions.includes(query.get('condition')) ? query.get('condition') : '',
-    fit = car && query.get('fit') === 'mine' ? 'mine' : '';
-  const { items } = await api.parts({ zone, q, condition, fit, variant: car?.variantId });
-  const title = zone ? t.zone[zone] : t.parts;
-  // One place builds every link here, so changing one choice never drops the others.
-  const here = change => {
-    const next = new URLSearchParams(
-      Object.entries({ q, zone, fit, condition, ...change }).filter(([, v]) => v),
-    ).toString();
-    return '/parts' + (next ? '?' + next : '');
-  };
-  const nothing =
-    fit || condition
-      ? empty(
-          t.filteredOut,
-          t.filteredOutBody,
-          html`<a class="btn" href="${here({ fit: '', condition: '' })}">${t.showAll}</a>`,
-          faces[zone] ?? 'engine',
-        )
-      : html`${empty(q ? t.noneFor(q) : t.noneTitle, t.noneBody)}${sectionTiles()}`;
-  return {
-    title,
-    body: html`<div class="wrap">
-  <div class="head"><h1>${q ? `«${q}»` : title}</h1></div>
-  ${finder(q)}
-  <nav class="chips" aria-label="${t.sections}"><a href="${here({ zone: '' })}" ${!zone ? html`aria-current="true"` : ''}>${t.allParts}</a>${zones.map(z => html`<a href="${here({ zone: z, q: '' })}" ${z === zone ? html`aria-current="true"` : ''}>${t.zone[z]}</a>`)}</nav>
-  ${mine(car)}
-  ${items.length || fit || condition ? filters({ car, fit, condition, here }) : ''}
-  ${items.length ? partGroups(items, condition) : nothing}</div>`,
-    mount(root) {
-      root.querySelector('.chips [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-      root.querySelector('.finder').addEventListener('submit', e => {
-        e.preventDefault();
-        const v = e.target.q.value.trim();
-        go(v ? here({ q: v, zone: '' }) : '/parts');
-      });
-    },
-  };
-}
+import { fitBand, fitAdvice, stage, conditionPicker, partNo, guideNote, empty } from '../components.js';
+import { conditions } from '../vocabulary.js';
+import { guide } from '../domain/guide.mjs';
 
 export async function partPage({ params, query, go }) {
   const car = store.car,
@@ -80,7 +24,7 @@ export async function partPage({ params, query, go }) {
     body: html`<div class="wrap split">
   <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit)}<div><h1>${pick(p.name)}</h1></div>
    <div data-advice>${fitAdvice(car, first?.fit ?? p.fit)}</div>
-   <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd><span class="ltr">${p.partNumber}</span></dd></dl></div>
+   <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd>${partNo(p)}</dd><dt>${t.guide.match}</dt><dd>${pick(guide[p.kind].match)}</dd></dl>${guideNote()}</div>
   ${
     p.offers.length
       ? html`<form class="stack section">

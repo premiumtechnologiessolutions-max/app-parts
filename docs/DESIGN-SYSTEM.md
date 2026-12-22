@@ -20,8 +20,13 @@ Alexandria (OFL, self-hosted) for everything, 400 to 700. Seven sizes from 13 to
 ## Photographs
 - Every image is a transparent cutout on mist or white. No room backgrounds, no text inside images.
 - A car photo is shown only for the generation it depicts. Other cars get an unbranded one of the same body shape, and the garage says photos are illustrative.
-- `packages/assets/source/build_shop_parts.py` renders parts in Blender; `build_shop_images.py` crops, neutralises, adds the contact shadow and writes `photos.js` with the tap positions.
+- `packages/assets/source/build_shop_parts.py` and `build_catalogue_parts.py` render parts in Blender with the light and materials of `studio.py`. A rendered part shows the kind, not the exact item; `build_shop_images.py` crops, neutralises, adds the contact shadow and writes `photos.js` with the tap positions.
 - Car photos and five part photos derive from the generated images in `packages/assets/images`. Replace them with licensed or own photography before launch; keep the file names.
+
+## The catalogue
+- A section or kind is always a photograph with its name under it, three across on a phone. A list with a line of explanation is used once the driver has chosen a section.
+- "from $" on a kind is the lowest real offer. A kind nobody sells says so and stays visible.
+- What we say about a part sits in one card under the offers, with who wrote it and whether a mechanic has read it.
 
 ## Voice
 Lebanese dialect, as a mechanic you trust would say it. Buttons say what happens. Errors say how to fix it. Never claim fit, stock, arrival time or a diagnosis that the data does not support.

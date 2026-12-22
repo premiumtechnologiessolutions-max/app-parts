@@ -1,94 +1,432 @@
 // One vocabulary for the catalogue, search and the car map. Aliases are words drivers in Lebanon actually say.
+// Sections are listed in the order drivers see them.
 export const zones = Object.freeze([
-  'engine',
-  'service',
-  'battery',
-  'lights',
   'brakes',
-  'tyres',
+  'service',
+  'engine',
+  'cooling',
+  'electrics',
+  'lights',
   'suspension',
+  'steering',
+  'gearbox',
   'exhaust',
+  'ac',
+  'tyres',
+  'body',
 ]);
 export const kinds = Object.freeze({
   brake_pads: {
     zone: 'brakes',
     ar: 'كوليهات بريك',
     en: 'Brake pads',
-    aliases: [
-      'بريك',
-      'بريكات',
-      'فرام',
-      'فرامات',
-      'فرامل',
-      'كوليه',
-      'كوليهات',
-      'كوليات',
-      'فحمات',
-      'plaquette',
-      'brakes',
-    ],
+    aliases: ['فرامات', 'فحمات', 'كوليه', 'كوليهات', 'كوليات', 'فحمه', 'بريك قدام', 'plaquettes', 'pads'],
   },
   brake_disc: {
     zone: 'brakes',
     ar: 'ديسك بريك',
     en: 'Brake disc',
-    aliases: ['بريك', 'بريكات', 'فرام', 'فرامات', 'فرامل', 'ديسك', 'ديسكات', 'disque', 'rotor', 'brakes'],
+    aliases: ['ديسكات', 'ديسك', 'disque', 'disc', 'rotor'],
   },
-  battery: { zone: 'battery', ar: 'بطارية', en: 'Battery', aliases: ['بطاريه', 'batterie', '12v'] },
+  brake_caliper: {
+    zone: 'brakes',
+    ar: 'كاليبر بريك',
+    en: 'Brake caliper',
+    aliases: ['كاليبر', 'كاليبرات', 'étrier', 'caliper'],
+  },
+  brake_shoes: {
+    zone: 'brakes',
+    ar: 'فرام طبلة',
+    en: 'Brake shoes',
+    aliases: ['صباطات', 'فرام ورا', 'صباط بريك', 'شوز', 'mâchoires', 'shoes', 'drum'],
+  },
+  brake_master_cylinder: {
+    zone: 'brakes',
+    ar: 'ماستر بريك',
+    en: 'Brake master cylinder',
+    aliases: ['ماستر', 'طرمبة بريك', 'maître-cylindre', 'master cylinder', 'maitre cylindre'],
+  },
+  abs_sensor: {
+    zone: 'brakes',
+    ar: 'حسّاس ABS',
+    en: 'ABS sensor',
+    aliases: ['حساس بريك', 'ا ب س', 'capteur ABS', 'abs', 'ABS wheel speed sensor'],
+  },
+  brake_fluid: {
+    zone: 'brakes',
+    ar: 'زيت بريك',
+    en: 'Brake fluid',
+    aliases: ['سائل فرامل', 'liquide de frein', 'dot 4', 'dot4', 'dot 3'],
+  },
   oil_filter: {
     zone: 'service',
     ar: 'فلتر زيت',
     en: 'Oil filter',
-    aliases: ['فلتر', 'فلاتر', 'زيت', 'filtre', 'service'],
+    aliases: ['فلتر', 'فلاتر', 'فيلتر زيت', 'filtre à huile', 'filtre'],
   },
   air_filter: {
     zone: 'service',
     ar: 'فلتر هوا',
     en: 'Air filter',
-    aliases: ['فلتر', 'فلاتر', 'هواء', 'filtre', 'service'],
+    aliases: ['فلتر', 'فلاتر', 'هواء', 'فيلتر هوا', 'filtre à air', 'filtre'],
+  },
+  fuel_filter: {
+    zone: 'service',
+    ar: 'فلتر بنزين',
+    en: 'Fuel filter',
+    aliases: ['فلتر', 'فلاتر', 'فلتر مازوت', 'فيلتر بنزين', 'filtre à essence', 'filtre', 'gas filter'],
+  },
+  cabin_filter: {
+    zone: 'service',
+    ar: 'فلتر مكيّف',
+    en: 'Cabin filter',
+    aliases: ['فلتر', 'فلاتر', 'فلتر بولن', 'filtre habitacle', 'pollen', 'filtre', 'ac filter'],
+  },
+  engine_oil: {
+    zone: 'service',
+    ar: 'زيت موتور',
+    en: 'Engine oil',
+    aliases: ['زيت', 'زيوت', 'غيار زيت', 'huile moteur', '5w30', '5w40', '10w40', 'motor oil'],
   },
   spark_plug: {
     zone: 'engine',
     ar: 'بوجي',
     en: 'Spark plug',
-    aliases: ['بوجيات', 'بواجي', 'بوجيه', 'شمعات', 'bougie', 'موتور', 'motor'],
+    aliases: ['بوجيات', 'بواجي', 'بوجيه', 'شمعات', 'bougie'],
+  },
+  ignition_coil: {
+    zone: 'engine',
+    ar: 'كويل',
+    en: 'Ignition coil',
+    aliases: ['بوبين', 'كويلات', 'بوبينه', 'bobine', 'coil'],
   },
   drive_belt: {
     zone: 'engine',
     ar: 'قشاط موتور',
     en: 'Drive belt',
-    aliases: ['قشاط', 'قشط', 'courroie', 'موتور', 'motor'],
+    aliases: ['قشاط', 'قشط', 'قشاط دينامو', 'courroie', 'serpentine'],
+  },
+  timing_belt: {
+    zone: 'engine',
+    ar: 'قشاط كاتينا',
+    en: 'Timing belt',
+    aliases: ['كاتينا', 'قشاط', 'قشط', 'توقيت', 'courroie de distribution', 'distribution'],
+  },
+  timing_chain: {
+    zone: 'engine',
+    ar: 'جنزير كاتينا',
+    en: 'Timing chain',
+    aliases: ['كاتينا', 'جنزير', 'جنزير موتور', 'chaîne de distribution', 'distribution'],
+  },
+  belt_tensioner: {
+    zone: 'engine',
+    ar: 'شدّاد قشاط',
+    en: 'Belt tensioner',
+    aliases: ['بكرة', 'شداد', 'بكرة قشاط', 'tendeur', 'tensioner'],
+  },
+  valve_cover_gasket: {
+    zone: 'engine',
+    ar: 'كوليه غطا',
+    en: 'Valve cover gasket',
+    aliases: ['جوان غطا', 'جوان', 'جوانات', 'كوليه', 'joint cache culbuteur', 'gasket'],
+  },
+  head_gasket: {
+    zone: 'engine',
+    ar: 'جوان كولاس',
+    en: 'Head gasket',
+    aliases: ['جوان', 'جوانات', 'كولاس', 'joint de culasse', 'culasse', 'gasket'],
+  },
+  engine_mount: {
+    zone: 'engine',
+    ar: 'كرسي موتور',
+    en: 'Engine mount',
+    aliases: ['قاعدة موتور', 'كرسي', 'كراسي موتور', 'قاعده', 'support moteur', 'mount'],
+  },
+  oxygen_sensor: {
+    zone: 'engine',
+    ar: 'حسّاس أوكسجين',
+    en: 'Oxygen sensor',
+    aliases: ['لامبدا', 'حساس اوكسيجين', 'لمبدا', 'sonde lambda', 'lambda', 'o2'],
+  },
+  crankshaft_sensor: {
+    zone: 'engine',
+    ar: 'حسّاس كرنك',
+    en: 'Crankshaft sensor',
+    aliases: ['حساس', 'كرنك', 'capteur PMH', 'crank', 'pmh'],
+  },
+  air_flow_sensor: {
+    zone: 'engine',
+    ar: 'مقياس هوا',
+    en: 'Air flow sensor',
+    aliases: ['حساس هوا', 'débitmètre', 'maf', 'debitmetre', 'Mass air flow sensor'],
+  },
+  fuel_pump: {
+    zone: 'engine',
+    ar: 'طرمبة بنزين',
+    en: 'Fuel pump',
+    aliases: ['طرمبه', 'طلمبة بنزين', 'مضخة بنزين', 'pompe à essence', 'pompe'],
+  },
+  fuel_injector: {
+    zone: 'engine',
+    ar: 'بخّاخ',
+    en: 'Fuel injector',
+    aliases: ['بخاخات', 'انجكتور', 'injecteur', 'injection'],
+  },
+  radiator: {
+    zone: 'cooling',
+    ar: 'ردياتير',
+    en: 'Radiator',
+    aliases: ['رادياتور', 'رادياتير', 'رديتر', 'radiateur'],
+  },
+  water_pump: {
+    zone: 'cooling',
+    ar: 'طرمبة مي',
+    en: 'Water pump',
+    aliases: ['طرمبه', 'طلمبة مي', 'مضخة مي', 'pompe à eau', 'pompe'],
+  },
+  thermostat: { zone: 'cooling', ar: 'ترموستات', en: 'Thermostat', aliases: ['بلف حرارة', 'بلف', 'حراره'] },
+  radiator_fan: {
+    zone: 'cooling',
+    ar: 'مروحة ردياتير',
+    en: 'Radiator fan',
+    aliases: ['مروحه', 'فان', 'مروحة موتور', 'ventilateur', 'fan'],
+  },
+  coolant_hose: {
+    zone: 'cooling',
+    ar: 'خرطوم مي',
+    en: 'Coolant hose',
+    aliases: ['نربيش', 'خرطوم', 'خراطيم', 'نربيج', 'durite', 'tuyau', 'hose'],
+  },
+  coolant: {
+    zone: 'cooling',
+    ar: 'مي ردياتير',
+    en: 'Coolant',
+    aliases: ['أنتيجيل', 'مي حمرا', 'مي خضرا', 'antigel', 'antifreeze'],
+  },
+  battery: { zone: 'electrics', ar: 'بطارية', en: 'Battery', aliases: ['بطاريات', 'batterie', '12v'] },
+  alternator: {
+    zone: 'electrics',
+    ar: 'دينامو',
+    en: 'Alternator',
+    aliases: ['دينمو', 'دينامو شحن', 'alternateur'],
+  },
+  starter: {
+    zone: 'electrics',
+    ar: 'مارش',
+    en: 'Starter motor',
+    aliases: ['سلف', 'مرش', 'ديماروز', 'démarreur', 'demarreur'],
+  },
+  fuse: { zone: 'electrics', ar: 'فيوز', en: 'Fuse', aliases: ['فيوزات', 'فاصمه', 'فيوزيبل', 'fusible'] },
+  window_motor: {
+    zone: 'electrics',
+    ar: 'موتور قزاز',
+    en: 'Window motor',
+    aliases: ['قزاز كهربا', 'ماكينة قزاز', 'شباك', 'lève-vitre', 'leve vitre', 'window regulator'],
   },
   headlamp: {
     zone: 'lights',
     ar: 'ضو أمامي',
     en: 'Headlamp',
-    aliases: ['ضو', 'ضواو', 'فنار', 'لمبه', 'phare', 'headlight'],
+    aliases: ['فنار', 'ضو قدام', 'ضواو', 'فنارات', 'phare', 'headlight'],
   },
+  tail_lamp: {
+    zone: 'lights',
+    ar: 'ضو خلفي',
+    en: 'Tail lamp',
+    aliases: ['ضو ورا', 'ستوب', 'feu arrière', 'stop', 'tail light', 'feu arriere'],
+  },
+  fog_lamp: {
+    zone: 'lights',
+    ar: 'ضو ضباب',
+    en: 'Fog lamp',
+    aliases: ['ضباب', 'شبورة', 'antibrouillard', 'fog light', 'anti brouillard'],
+  },
+  bulb: { zone: 'lights', ar: 'لمبة', en: 'Bulb', aliases: ['لمبات', 'ampoule', 'h4', 'h7', 'led', 'xenon'] },
   shock_absorber: {
     zone: 'suspension',
     ar: 'أمورتيسور',
     en: 'Shock absorber',
-    aliases: ['امورتيسور', 'امورتيسورات', 'تعليق', 'دوزان', 'مساعد', 'amortisseur'],
+    aliases: ['مساعد', 'امورتيسورات', 'amortisseur', 'shock', 'strut'],
   },
-  tyre: {
-    zone: 'tyres',
-    ar: 'دولاب',
-    en: 'Tyre',
-    aliases: ['دواليب', 'اطار', 'كاوتشوك', 'pneu', 'tire', 'wheel'],
+  coil_spring: {
+    zone: 'suspension',
+    ar: 'زنبرك',
+    en: 'Coil spring',
+    aliases: ['راصور', 'زنبركات', 'ريسور', 'سوست', 'ressort', 'spring'],
+  },
+  control_arm: {
+    zone: 'suspension',
+    ar: 'مقصّ',
+    en: 'Control arm',
+    aliases: ['مقصات', 'bras de suspension', 'triangle', 'wishbone'],
+  },
+  ball_joint: {
+    zone: 'suspension',
+    ar: 'طابة مقصّ',
+    en: 'Ball joint',
+    aliases: ['روتيل', 'طابه', 'طابات', 'rotule'],
+  },
+  control_arm_bushing: {
+    zone: 'suspension',
+    ar: 'جلدة مقصّ',
+    en: 'Control arm bushing',
+    aliases: ['جلده', 'جلد مقص', 'سيلانبلوك', 'silentbloc', 'silent bloc', 'bush'],
+  },
+  stabilizer_link: {
+    zone: 'suspension',
+    ar: 'عمود توازن',
+    en: 'Stabiliser link',
+    aliases: [
+      'بيات',
+      'بيات توازن',
+      'ستابيليزاتور',
+      'biellette',
+      'barre stabilisatrice',
+      'sway bar link',
+      'Stabilizer link',
+    ],
+  },
+  wheel_bearing: {
+    zone: 'suspension',
+    ar: 'رولمان دولاب',
+    en: 'Wheel bearing',
+    aliases: ['رولمان', 'رولمانات', 'بيليه', 'roulement', 'bearing'],
+  },
+  tie_rod_end: {
+    zone: 'steering',
+    ar: 'راس بيال',
+    en: 'Tie rod end',
+    aliases: ['بيال', 'راس بيل', 'بيالات', 'rotule de direction', 'rotule'],
+  },
+  steering_rack: {
+    zone: 'steering',
+    ar: 'علبة ستيرنغ',
+    en: 'Steering rack',
+    aliases: ['علبه', 'كريمايير', 'دركسيون', 'crémaillère', 'cremaillere', 'rack'],
+  },
+  steering_pump: {
+    zone: 'steering',
+    ar: 'طرمبة ستيرنغ',
+    en: 'Power steering pump',
+    aliases: ['طرمبه', 'طلمبة ستيرنغ', 'هيدروليك', 'دركسيون', 'pompe de direction', 'pompe'],
+  },
+  clutch_kit: {
+    zone: 'gearbox',
+    ar: 'دبرياج',
+    en: 'Clutch kit',
+    aliases: ['كلتش', 'كلاتش', 'ديسك دبرياج', 'embrayage', 'clutch'],
+  },
+  gearbox_oil: {
+    zone: 'gearbox',
+    ar: 'زيت علبة سرعة',
+    en: 'Gearbox oil',
+    aliases: ['زيت فيتاس', 'زيت جير', 'زيت', 'huile de boîte', 'atf', 'cvt', 'Transmission fluid'],
+  },
+  cv_axle: {
+    zone: 'gearbox',
+    ar: 'كاردان',
+    en: 'Drive shaft',
+    aliases: ['عكس', 'عكوسه', 'كاردانات', 'cardan', 'driveshaft', 'CV axle'],
+  },
+  cv_boot: {
+    zone: 'gearbox',
+    ar: 'جلدة كاردان',
+    en: 'Drive shaft boot',
+    aliases: ['جلده', 'سوفليه', 'جلد كاردان', 'soufflet', 'soufflet cardan', 'CV boot'],
   },
   muffler: {
     zone: 'exhaust',
     ar: 'إشكمان',
     en: 'Exhaust muffler',
-    aliases: ['اشكمان', 'اشبمان', 'عادم', 'echappement', 'silencer'],
+    aliases: ['أشبمان', 'عادم', 'silencieux', 'echappement', 'silencer', 'exhaust', 'Muffler'],
+  },
+  catalytic_converter: {
+    zone: 'exhaust',
+    ar: 'كاتاليزور',
+    en: 'Catalytic converter',
+    aliases: ['دبّة تلوّث', 'كاتاليزاتور', 'دبه', 'دبة كتاليزور', 'catalyseur', 'catalyst', 'cat'],
+  },
+  ac_compressor: {
+    zone: 'ac',
+    ar: 'كومبرسور مكيّف',
+    en: 'A/C compressor',
+    aliases: ['كومبريسور', 'كومبرسور', 'كباس مكيف', 'compresseur', 'ac'],
+  },
+  ac_condenser: {
+    zone: 'ac',
+    ar: 'ردياتير مكيّف',
+    en: 'A/C condenser',
+    aliases: ['كوندنسر', 'كوندنسور', 'condenseur', 'ac'],
+  },
+  blower_motor: {
+    zone: 'ac',
+    ar: 'موتور دفش هوا',
+    en: 'Blower motor',
+    aliases: ['مروحة مكيف', 'بلاور', 'دفاش', 'شوفاج', 'souffleur', 'fan'],
+  },
+  tyre: {
+    zone: 'tyres',
+    ar: 'دولاب',
+    en: 'Tyre',
+    aliases: ['كاوتشوك', 'دواليب', 'اطار', 'اطارات', 'كوشوك', 'pneu', 'tire', 'tyres', 'tires'],
+  },
+  wheel_rim: {
+    zone: 'tyres',
+    ar: 'جنط',
+    en: 'Wheel rim',
+    aliases: ['جنوط', 'جنط الومنيوم', 'jante', 'rim', 'rims', 'alloy'],
+  },
+  side_mirror: {
+    zone: 'body',
+    ar: 'مراية',
+    en: 'Side mirror',
+    aliases: ['مرايات', 'rétroviseur', 'retro', 'mirror'],
+  },
+  bumper: {
+    zone: 'body',
+    ar: 'طمبون',
+    en: 'Bumper',
+    aliases: ['باراشوك', 'طمبونات', 'بامبر', 'صدام', 'pare-chocs', 'pare choc'],
+  },
+  fender: { zone: 'body', ar: 'رفراف', en: 'Fender', aliases: ['جناح', 'رفارف', 'aile', 'wing'] },
+  bonnet: { zone: 'body', ar: 'كبّوت', en: 'Bonnet', aliases: ['غطا موتور', 'هود', 'capot', 'hood'] },
+  windscreen: {
+    zone: 'body',
+    ar: 'قزاز أمامي',
+    en: 'Windscreen',
+    aliases: ['قزاز', 'قزاز قدام', 'بربريز', 'pare-brise', 'parebrise', 'windshield'],
+  },
+  wiper_blades: {
+    zone: 'body',
+    ar: 'مسّاحات',
+    en: 'Wiper blades',
+    aliases: ['مساحه', 'فراشات', 'essuie-glaces', 'essuie glace', 'wipers'],
   },
 });
+// A word for a whole section lists everything in it.
+const sectionWords = {
+  brakes: ['بريك', 'بريكات', 'فرام', 'فرامات', 'فرامل', 'brakes', 'brake', 'frein', 'freins'],
+  service: ['سرفيس', 'صيانة', 'service', 'vidange'],
+  engine: ['موتور', 'محرك', 'motor', 'moteur', 'engine'],
+  cooling: ['تبريد', 'cooling', 'refroidissement'],
+  electrics: ['كهربا', 'كهرباء', 'electric', 'electrics', 'electrical', 'electricite'],
+  lights: ['ضو', 'أضوية', 'ضواو', 'لايت', 'lights', 'lamp'],
+  suspension: ['تعليق', 'دوزان', 'suspension'],
+  steering: ['ستيرنغ', 'دركسيون', 'مقود', 'steering', 'direction'],
+  gearbox: ['علبة سرعة', 'فيتاس', 'جير', 'gearbox', 'transmission', 'boite'],
+  exhaust: ['exhaust'],
+  ac: ['مكيّف', 'مكيف', 'تكييف', 'تبريد السيارة', 'ac', 'a/c', 'clim', 'climatisation', 'air conditioning'],
+  tyres: ['wheels'],
+  body: ['هيكل', 'بودي', 'حدادة', 'body', 'carrosserie'],
+};
 // Shortcuts into the catalogue, never a diagnosis.
 export const symptoms = Object.freeze([
   { id: 'squeal', zone: 'brakes', ar: 'بتصفّر لما إكبس بريك', en: 'It squeals when I brake' },
-  { id: 'no_start', zone: 'battery', ar: 'ما عم تدوّر الصبح', en: 'It won’t start in the morning' },
+  { id: 'no_start', zone: 'electrics', ar: 'ما عم تدوّر الصبح', en: 'It won’t start in the morning' },
+  { id: 'hot', zone: 'cooling', ar: 'الحرارة عم تطلع', en: 'It’s running hot' },
   { id: 'bumps', zone: 'suspension', ar: 'بتخبّط عالمطبّات', en: 'It knocks over bumps' },
+  { id: 'no_cold', zone: 'ac', ar: 'المكيّف ما عم يبرّد', en: 'The air conditioning isn’t cold' },
+  { id: 'heavy', zone: 'steering', ar: 'الستيرنغ تقيل أو فيه لعب', en: 'The steering is heavy or loose' },
   { id: 'dim', zone: 'lights', ar: 'ضوّها ضعيف بالليل', en: 'The lights are weak at night' },
   { id: 'loud', zone: 'exhaust', ar: 'صوتها صار عالي', en: 'It got loud' },
   { id: 'service', zone: 'service', ar: 'صار وقت تغيير الزيت', en: 'It’s due an oil change' },
@@ -105,20 +443,31 @@ export function normalizeTerm(text) {
     .replace(/ئ/g, 'ي')
     .trim();
 }
+// The first two words of each row are the kind's own names.
 const index = Object.entries(kinds).map(([kind, k]) => [kind, [k.ar, k.en, ...k.aliases].map(normalizeTerm)]);
+const sections = Object.entries(sectionWords).map(([zone, words]) => [zone, words.map(normalizeTerm)]);
 export function kindsInZone(zone) {
   return Object.keys(kinds).filter(k => kinds[k].zone === zone);
 }
-// Best-matching kinds win, so "brake disc" lists discs, while "بريك" lists every brake part.
+const typed = (word, name) => name === word || (word.length >= 3 && name.startsWith(word));
+/**
+ * The kinds a search means. A full name wins ("ردياتير" is the radiator, not its fan), then a word for a
+ * whole section ("بريك"), then whichever kinds share the most words with what was typed.
+ */
 export function matchKinds(query) {
   const terms = normalizeTerm(query)
     .split(/\s+/)
     .map(t => (t.length > 4 ? t.replace(/^ال/, '') : t))
     .filter(t => t.length >= 2);
+  const whole = terms.join(' ');
+  if (!whole) return [];
+  const section = sections.find(([, words]) => words.includes(whole));
+  if (section) return kindsInZone(section[0]);
+  const named = index.filter(([, words]) => words.slice(0, 2).includes(whole)).map(([kind]) => kind);
+  if (named.length) return named;
   const scored = index.map(([kind, words]) => [
     kind,
-    terms.filter(t => words.some(w => w.split(' ').some(x => x === t || (t.length >= 3 && x.startsWith(t)))))
-      .length,
+    terms.filter(t => words.some(w => w.split(' ').some(x => typed(t, x)))).length,
   ]);
   const best = Math.max(0, ...scored.map(s => s[1]));
   return best ? scored.filter(s => s[1] === best).map(s => s[0]) : [];

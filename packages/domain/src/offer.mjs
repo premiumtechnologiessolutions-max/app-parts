@@ -22,9 +22,13 @@ export function checkOffer({ price, stock }) {
     { price: cents > 0 && cents <= maxPriceMinor ? cents : null, stock: parseCount(stock) },
   );
 }
-/** A part that is not in the catalogue yet. `kinds` is the list of known part kinds. */
-export function checkNewPart({ kind, maker, number, description }, kinds) {
-  const no = text(number, 2, 40);
+/**
+ * A part that is not in the catalogue yet. `kinds` is the list of known part kinds.
+ * A used part may have lost its number: `unnumbered` says so on purpose, and the number comes back undefined.
+ */
+export function checkNewPart({ kind, maker, number, description, unnumbered }, kinds, condition) {
+  const no = text(number, 2, 40),
+    without = !!unnumbered && condition === 'used';
   return read(
     {
       kind: 'INVALID_KIND',
@@ -36,7 +40,7 @@ export function checkNewPart({ kind, maker, number, description }, kinds) {
       kind: Object.hasOwn(kinds, kind ?? '') ? kind : null,
       maker: text(maker, 2, 60),
       // Part numbers are printed in Latin letters and digits everywhere.
-      number: no && /^[A-Za-z0-9][A-Za-z0-9 ./_-]*$/.test(no) ? no.toUpperCase() : null,
+      number: without ? undefined : no && /^[A-Za-z0-9][A-Za-z0-9 ./_-]*$/.test(no) ? no.toUpperCase() : null,
       description: text(description, 2, 120)?.replaceAll('|', '/') ?? null,
     },
   );

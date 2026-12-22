@@ -14,6 +14,7 @@ const car = {
   model: 'Corolla',
   modelAr: 'كورولا',
   year: 2016,
+  engine: '1.6',
   body: 'sedan',
 };
 const part = (fit, offers) => ({
@@ -37,7 +38,7 @@ const desk = (step, more) => ({
   quantity: 1,
   condition: 'new',
   createdAt: '2026-01-02T10:00:00Z',
-  car: { ...car, engine: '1.6' },
+  car,
   fullName: 'Demo',
   governorate: 'bekaa',
   address: 'Demo',
@@ -50,20 +51,8 @@ const desk = (step, more) => ({
   events: [{ step }],
   ...more,
 });
-const makes = [
-  {
-    ...car,
-    models: [
-      {
-        ...car,
-        variants: [
-          { id: 'a', year: 2016, engine: '1.6' },
-          { id: 'b', year: 2017, engine: '1.6' },
-        ],
-      },
-    ],
-  },
-];
+const makes = [{ ...car, models: [car] }];
+const sampleYears = [2019, 2018, 2017, 2016, 2014].map(year => ({ ...car, id: String(year), year }));
 
 export async function library() {
   // The samples would mislead a customer, so the page exists only beside the demo banner.
@@ -126,7 +115,24 @@ export async function library() {
           )}
         </div>`,
       )}
-      ${section(l.cards, c.partGroups([part('verified', 2), part('claimed', 1), part('unknown', 1), part(null, 0)]))}
+      ${section(l.cards, c.partGroups([part('verified', 2), part('claimed', 1), part('unknown', 1), { ...part(null, 0), partNumber: null }]))}
+      ${section(l.catalogue, [
+        c.sectionTiles(),
+        c.kindTiles(['radiator', 'water_pump', 'thermostat'], { radiator: '9200', thermostat: '1700' }),
+        c.kindRows(['radiator', 'water_pump'], { radiator: '9200' }),
+        c.guideCard('radiator'),
+      ])}
+      ${section(l.wizard, [
+        c.picks([
+          ['/library', t.zone.tyres],
+          ['/library', t.addCar, car],
+          ['/library', t.addCar, { body: 'van' }],
+        ]),
+        c.picks(
+          sampleYears.map(x => ['/library', x.year]),
+          'years',
+        ),
+      ])}
       ${section(l.filters, [
         c.filters({ car, fit: 'mine', condition: '', here: () => '/library' }),
         c.conditionPicker(
@@ -154,6 +160,7 @@ export async function library() {
           <ul class="desklist">
             ${[
               desk('placed', { car: null }),
+              desk('placed', { id: 'sample-bare', car: { ...car, engine: null }, partNumber: null }),
               desk('confirmed', { deliveryMinor: '300', dueMinor: '2300' }),
               desk('agreed', { deliveryMinor: '0', dueMinor: '2000' }),
               desk('shipped', { deliveryMinor: '300', dueMinor: '2300' }),
@@ -174,7 +181,7 @@ export async function library() {
           )}
         </ul>`,
         s.partBrief(part()),
-        s.carPicker(makes, ['a']),
+        s.carPicker(makes, sampleYears.slice(1)),
       ])}
       ${section(l.deskShop, [
         ['on', 'off', 'denied', 'install', 'unsupported', 'unavailable'].map(s.alertsBox),
@@ -193,7 +200,7 @@ export async function library() {
       )}
     </div>`,
     mount(root) {
-      mountCarPicker(root, makes);
+      mountCarPicker(root, makes, { years: async () => sampleYears });
       root.querySelectorAll('[data-colour]').forEach(i => {
         i.style.background = `var(--color-${i.dataset.colour})`;
       });

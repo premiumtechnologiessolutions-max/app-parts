@@ -3,10 +3,11 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { refreshMe } from '../app.js';
 import { t, when } from '../i18n.js';
-import { carAnswers } from '../car-answers.js';
+import { carAnswers, yearAnswers, findCars } from '../car-answers.js';
+import { engines } from '../domain/engine.mjs';
 import { carPhoto, icon } from '../visuals.js';
 import { $, confirmBox, toast, fail, busy } from '../ui.js';
-import { carLabel, empty } from '../components.js';
+import { carLabel, empty, field, picks } from '../components.js';
 export async function garage({ reload }) {
   const cars = store.garage;
   return {
@@ -44,66 +45,58 @@ export async function garage({ reload }) {
     },
   };
 }
+/** Which make, which model, which year, then what only the driver knows: the engine and a name for it. */
 export async function addCar({ query, go }) {
   const makes = await api.vehicles(),
-    ar = store.lang === 'ar';
-  const { make, model, years, year, engines, variant } = carAnswers(makes, query);
+    name = (en, ar) => (store.lang === 'ar' ? ar : en),
+    byName = (a, b) => a[1].localeCompare(b[1], store.lang);
+  const { make, model } = carAnswers(makes, query);
+  const cars = model ? await api.years(make.make, model.model) : [];
+  const { years, year, choices, car } = yearAnswers(cars, query);
   // Each answer is a step in the browser's history, so back undoes one answer.
   const step = answer => '/garage/add?' + new URLSearchParams({ ...Object.fromEntries(query), ...answer });
   const undo = () => {
     const asked = [...query.keys()].slice(0, -1);
     return '/garage/add?' + new URLSearchParams(asked.map(k => [k, query.get(k)]));
   };
-  const photo = (m, v) => ({ make: make.make, model: m.model, ...v });
-  const [title, picks] = !make
-    ? [t.make, makes.map(m => [{ make: m.make }, ar ? m.makeAr : m.make])]
+  const makeName = m => name(m.make, m.makeAr),
+    modelName = m => name(m.model, m.modelAr);
+  const [title, body] = !make
+    ? [t.make, picks(makes.map(m => [step({ make: m.make }), makeName(m)]).sort(byName))]
     : !model
       ? [
           t.model,
-          make.models.map(m => [
-            { make: make.make, model: m.model },
-            ar ? m.modelAr : m.model,
-            photo(m, m.variants[0]),
-          ]),
+          picks(
+            make.models
+              .map(m => [step({ make: make.make, model: m.model }), modelName(m), { make: make.make, ...m }])
+              .sort(byName),
+          ),
         ]
       : !year
         ? [
             t.year,
-            years.map(y => [
-              { year: y },
-              y,
-              photo(
-                model,
-                model.variants.find(v => v.year === y),
-              ),
-            ]),
+            picks(
+              years.map(y => [step({ year: y }), y]),
+              'years',
+            ),
           ]
-        : !variant
-          ? [t.engine, engines.map(v => [{ engine: v.engine }, `${v.engine} ${t.litre}`])]
-          : [t.nick, null];
-  const crumbs = [make && (ar ? make.makeAr : make.make), model && (ar ? model.modelAr : model.model), year];
+        : !car
+          ? [t.engine, picks(choices.map(v => [step({ engine: v.engine }), t.engineSize(v.engine)]))]
+          : [t.lastStep, carForm(car)];
+  const so = [make && makeName(make), model && modelName(model), year].filter(Boolean).join(' ');
   return {
     title: t.addCar,
     body: html`<div class="wrap narrow">
       <h1>${title}</h1>
-      <p class="muted">${make ? crumbs.filter(Boolean).join(' ') : t.addCarHint}</p>
+      <p class="muted">${so || t.addCarHint}</p>
       ${
-        picks
-          ? html`<div class="pickgrid">
-            ${picks.map(
-              ([answer, text, car]) =>
-                html`<a class="pick" href="${step(answer)}">${car ? carPhoto(car) : ''}${text}</a>`,
-            )}
-          </div>`
-          : html`<form class="stack">
-            ${carPhoto(photo(model, variant))}
-            <div class="field">
-              <label for="nick">${t.nick}</label><small>${t.nickHint}</small
-              ><input class="input" id="nick" name="nick" maxlength="80" />
-            </div>
-            <button class="btn wide">${t.saveCar}</button>
-          </form>`
+        make
+          ? ''
+          : html`<div class="finder local">
+              ${icon('search')}<input class="input" type="search" data-find maxlength="40" autocomplete="off" aria-label="${t.findCar}" placeholder="${t.findCar}" />
+            </div>`
       }
+      <div data-picks>${body}</div>
       ${
         query.size
           ? html`<a class="textlink" href="${undo()}" data-undo>${t.back}</a>`
@@ -116,12 +109,30 @@ export async function addCar({ query, go }) {
         e.preventDefault();
         history.back();
       });
+      // "كورولا" is enough: a model that is found skips the question about its make.
+      $('[data-find]', root)?.addEventListener('input', e => {
+        const hits = findCars(makes, e.target.value);
+        const found = hits.map(({ make: m, model: x }) =>
+          x
+            ? [
+                step({ make: m.make, model: x.model }),
+                `${makeName(m)} ${modelName(x)}`,
+                { make: m.make, ...x },
+              ]
+            : [step({ make: m.make }), makeName(m)],
+        );
+        $('[data-picks]', root).innerHTML = !e.target.value.trim()
+          ? body.s
+          : found.length
+            ? picks(found).s
+            : html`<p class="section" role="status">${t.findCarNone}</p>`.s;
+      });
       $('form', root)?.addEventListener('submit', e => {
         e.preventDefault();
-        const nick = e.target.nick.value.trim();
+        const { nick, engine } = e.target;
         busy($('.btn', e.target), null, async () => {
           try {
-            const c = await api.addCar(variant.id, nick);
+            const c = await api.addCar(car.id, { nickname: nick.value.trim(), engine: engine?.value });
             await refreshMe();
             store.car = c.id;
             await go('/', { replace: true });
@@ -134,6 +145,25 @@ export async function addCar({ query, go }) {
     },
   };
 }
+const carForm = car =>
+  html`<form class="stack section">
+    ${carPhoto(car)}
+    ${
+      car.engine
+        ? ''
+        : field(
+            'engine',
+            t.engineAsk,
+            html`<select class="input" id="engine" name="engine" aria-describedby="engine-h">
+              <option value="">${t.engineUnsure}</option>
+              ${engines.map(e => html`<option value="${e}">${t.engineSize(e)}</option>`)}
+            </select>`,
+            t.engineHint,
+          )
+    }
+    ${field('nick', t.nick, html`<input class="input" id="nick" name="nick" maxlength="80" aria-describedby="nick-h" />`, t.nickHint)}
+    <button class="btn wide">${t.saveCar}</button>
+  </form>`;
 export async function carHistory({ params, reload }) {
   const car = store.garage.find(c => c.id === params.id);
   if (!car) throw Object.assign(new Error('missing'), { code: 'NOT_FOUND', status: 404 });

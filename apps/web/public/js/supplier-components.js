@@ -2,7 +2,8 @@
 import { html } from './html.js';
 import { t, pick, describe, money, when, carName } from './i18n.js';
 import { partPhoto, icon } from './visuals.js';
-import { currentStep, field, priceLines, reach, notice } from './components.js';
+import { kinds, zones, kindsInZone } from './domain/taxonomy.mjs';
+import { currentStep, field, priceLines, reach, notice, partNo } from './components.js';
 
 /** Money as someone would type it, for a field that already has an answer. */
 export const typedPrice = minor => (minor == null ? '' : money(minor).replace(/[^\d.]/g, ''));
@@ -70,9 +71,7 @@ export const deskOrder = o => {
       <div>
         <h3>${pick(o.name)} <span class="ltr">×${o.quantity}</span></h3>
         <p class="small muted">
-          ${o.manufacturer} <span class="ltr">${o.partNumber}</span>، ${t.condition[o.condition]}<br />${when(
-            o.createdAt,
-          )}
+          ${o.manufacturer} ${partNo(o)}، ${t.condition[o.condition]}<br />${when(o.createdAt)}
         </p>
       </div>
     </div>
@@ -81,7 +80,8 @@ export const deskOrder = o => {
         >${
           o.car
             ? html`${t.desk.forCar}
-                <strong>${carName(o.car)} <span class="ltr">${o.car.year}، ${o.car.engine}</span></strong>`
+                <strong>${carName(o.car)} <span class="ltr">${o.car.year}</span></strong
+                  >، ${o.car.engine ? t.engineSize(o.car.engine) : t.desk.noEngine}`
             : t.desk.noCar
         }</span
       >
@@ -114,7 +114,7 @@ export const offerRow = o =>
       <div>
         <h3>${pick(o.name)}</h3>
         <p class="small muted">
-          ${o.manufacturer} <span class="ltr">${o.partNumber}</span>، ${t.condition[o.condition]}<br />${
+          ${o.manufacturer} ${partNo(o)}، ${t.condition[o.condition]}<br />${
             o.cars ? t.desk.carsN(o.cars) : t.desk.carsNone
           }
         </p>
@@ -134,7 +134,7 @@ export const partBrief = p =>
     <div>
       <h2>${pick(p.name)}</h2>
       <p class="small muted">
-        ${p.manufacturer} <span class="ltr">${p.partNumber}</span><br />${describe(p.description)}
+        ${p.manufacturer} ${partNo(p)}<br />${describe(p.description)}
       </p>
     </div>
   </div>`;
@@ -184,49 +184,58 @@ export const codeCard = code =>
     <p class="code ltr">${code.slice(0, 4)} ${code.slice(4)}</p>
   </div>`;
 
-/** Cars grouped for reading: {make, model, label, years, ids} per model, in catalogue order. */
-export function groupCars(makes, ids) {
-  const wanted = new Set(ids),
-    out = [];
-  for (const m of makes)
-    for (const model of m.models) {
-      const hit = model.variants.filter(v => wanted.has(v.id));
-      if (hit.length)
-        out.push({
-          name: carName({ make: m.make, makeAr: m.makeAr, model: model.model, modelAr: model.modelAr }),
-          years: [...new Set(hit.map(v => v.year))].sort((a, b) => a - b),
-          ids: hit.map(v => v.id),
-        });
-    }
-  return out;
+/** 2014, 2015, 2016, 2019 reads as "2014–2016, 2019". */
+export const yearSpans = years => {
+  const spans = [];
+  for (const y of [...new Set(years)].sort((a, b) => a - b))
+    spans.at(-1)?.[1] === y - 1 ? (spans.at(-1)[1] = y) : spans.push([y, y]);
+  return spans.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
+};
+/** Cars grouped for reading: {name, years, ids} per model, by name. `makes` gives the names in both languages. */
+export function groupCars(makes, cars) {
+  const groups = new Map();
+  for (const c of cars) {
+    const make = makes.find(m => m.make === c.make),
+      name = carName({
+        ...c,
+        makeAr: make?.makeAr,
+        modelAr: make?.models.find(m => m.model === c.model)?.modelAr,
+      });
+    if (!groups.has(name)) groups.set(name, { name, years: [], ids: [] });
+    groups.get(name).years.push(c.year);
+    groups.get(name).ids.push(c.id);
+  }
+  return [...groups.values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(g => ({ ...g, years: yearSpans(g.years) }));
 }
 export const saidCars = groups =>
   groups.map(
     g =>
       html`<li>
-        <span><strong>${g.name}</strong> <span class="ltr">${g.years.join(', ')}</span></span
-        ><button type="button" class="textlink" data-drop="${g.ids.join()}" aria-label="${t.desk.removeCar(g.name)}">
+        <span><strong>${g.name}</strong> <span class="ltr">${g.years}</span></span
+        ><button type="button" class="textlink" data-drop="${g.ids.join()}" aria-label="${t.remove}: ${g.name}">
           ${t.remove}
         </button>
       </li>`,
   );
-export const yearToggles = (variants, chosen) => {
-  const twice = v => variants.filter(x => x.year === v.year).length > 1;
-  return html`<button type="button" data-years aria-pressed="${variants.every(v => chosen.has(v.id))}">
-      ${t.desk.allYears}</button
-    >${variants.map(
-      v =>
-        html`<button type="button" data-car="${v.id}" aria-pressed="${chosen.has(v.id)}">
-          <span class="ltr">${v.year}${twice(v) ? ` ${v.engine}` : ''}</span>
-        </button>`,
-    )}`;
-};
+/** What the form keeps of each chosen car, so that a reload can name it without asking the server. */
+export const keepCars = cars =>
+  JSON.stringify(cars.map(({ id, make, model, year }) => ({ id, make, model, year })));
+const choice = (name, label) =>
+  field(
+    name,
+    label,
+    html`<select class="input" id="${name}" name="${name}" disabled>
+      <option value="">${t.choose}</option>
+    </select>`,
+  );
 /** Behaviour is in car-picker.js. The hidden field is what the form sends and what a reload restores. */
-export const carPicker = (makes, ids) =>
+export const carPicker = (makes, cars) =>
   html`<fieldset class="carpicker stack">
     <legend><h2>${t.desk.cars}</h2></legend>
     <p class="small muted">${t.desk.carsHint}</p>
-    <input type="hidden" name="cars" value="${ids.join()}" />
+    <input type="hidden" name="cars" value="${keepCars(cars)}" />
     <ul class="rows said"></ul>
     <div class="two">
       ${field(
@@ -236,13 +245,15 @@ export const carPicker = (makes, ids) =>
           <option value="">${t.choose}</option>
           ${makes.map(m => html`<option value="${m.make}">${pick({ ar: m.makeAr, en: m.make })}</option>`)}
         </select>`,
-      )}${field(
-        'pickModel',
-        t.model,
-        html`<select class="input" id="pickModel" name="pickModel" disabled>
-          <option value="">${t.choose}</option>
-        </select>`,
-      )}
+      )}${choice('pickModel', t.model)}${choice('pickFrom', t.desk.fromYear)}${choice('pickTo', t.desk.toYear)}
     </div>
-    <div class="toggles" role="group" aria-label="${t.year}" hidden></div>
+    <button type="button" class="btn plain" data-add disabled>${icon('plus')}${t.desk.addCars}</button>
   </fieldset>`;
+/** Every kind under its section, for someone listing a part. */
+export const kindOptions = () =>
+  zones.map(
+    z =>
+      html`<optgroup label="${t.zone[z]}">
+        ${kindsInZone(z).map(k => html`<option value="${k}">${pick(kinds[k])}</option>`)}
+      </optgroup>`,
+  );

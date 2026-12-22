@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeLebanesePhone as phone } from '../src/phone.mjs';
 import { checkContact } from '../src/contact.mjs';
-import { kinds, zones, symptoms, matchKinds, kindsInZone } from '../src/taxonomy.mjs';
+import { kinds, zones, symptoms, matchKinds, kindsInZone, normalizeTerm } from '../src/taxonomy.mjs';
+import { guide, guideSource } from '../src/guide.mjs';
+import { engines } from '../src/engine.mjs';
 test('Lebanese phones normalise to E.164', () => {
   for (const [input, want] of [
     ['03 123 456', '+9613123456'],
@@ -23,7 +25,12 @@ test('every kind and symptom maps to a zone and every zone is stocked', () => {
   for (const z of zones) assert.ok(kindsInZone(z).length, z);
 });
 test('search understands dialect, French, English and spelling variants', () => {
-  assert.deepEqual(matchKinds('بريكات'), ['brake_pads', 'brake_disc']);
+  // A word for a section means all of it; a part's own name means that part and nothing near it.
+  assert.deepEqual(matchKinds('بريكات'), kindsInZone('brakes'));
+  assert.deepEqual(matchKinds('مكيف'), kindsInZone('ac'));
+  assert.deepEqual(matchKinds('ردياتير'), ['radiator']);
+  assert.deepEqual(matchKinds('فلتر زيت'), ['oil_filter']);
+  assert.ok(matchKinds('حساس').length > 1);
   assert.deepEqual(matchKinds('brake disc'), ['brake_disc']);
   assert.deepEqual(matchKinds('بطارية'), ['battery']);
   assert.deepEqual(matchKinds('البطاريه'), ['battery']);
@@ -32,6 +39,30 @@ test('search understands dialect, French, English and spelling variants', () => 
   assert.deepEqual(matchKinds('zzz'), []);
   for (const w of ['فرامات', 'كوليات', 'فحمات']) assert.ok(matchKinds(w).includes('brake_pads'), w);
   assert.deepEqual(matchKinds('بواجي'), ['spark_plug']);
+});
+test('every kind finds itself by either name, and no two kinds share one', () => {
+  const names = new Map();
+  for (const [kind, k] of Object.entries(kinds))
+    for (const name of [k.ar, k.en]) {
+      assert.ok(matchKinds(name).includes(kind), name);
+      const key = normalizeTerm(name);
+      assert.ok(!names.has(key), `${name}: ${kind} and ${names.get(key)}`);
+      names.set(key, kind);
+    }
+});
+test('every kind is explained in both languages, and nobody is named as reviewer before they reviewed', () => {
+  assert.deepEqual(Object.keys(guide), Object.keys(kinds));
+  for (const [kind, g] of Object.entries(guide))
+    for (const part of ['does', 'check', 'match']) {
+      assert.match(g[part].ar, /\p{Script=Arabic}/u, `${kind} ${part}`);
+      assert.match(g[part].en, /^[A-Z]/, `${kind} ${part}`);
+    }
+  assert.match(guideSource.writtenOn, /^\d{4}-\d\d-\d\d$/);
+  assert.equal(guideSource.reviewedBy, null);
+});
+test('engine sizes are what the database accepts', () => {
+  for (const e of engines) assert.match(e, /^([0-9]\.[0-9]|electric)$/);
+  assert.equal(new Set(engines).size, engines.length);
 });
 test('the delivery form reports every problem at once and cleans what is right', () => {
   assert.deepEqual(Object.keys(checkContact({}).errors), ['fullName', 'phone', 'governorate', 'address']);

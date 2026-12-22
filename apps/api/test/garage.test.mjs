@@ -19,6 +19,18 @@ test('reject supplied owner and malformed variant', async () => {
   await assert.rejects(s.register(ctx, { variantId: id, ownerId: id }), { status: 400 });
   await assert.rejects(s.register(ctx, { variantId: 'bad' }), { status: 400 });
 });
+test("the engine is the driver's word: kept when it is a size we list, refused otherwise", async () => {
+  let saved;
+  const s = createGarageService({ insertOwned: async r => ((saved = r), { id: r.id }) });
+  await s.register(ctx, { variantId: id, engine: '1.6' });
+  assert.equal(saved.engine, '1.6');
+  await s.register(ctx, { variantId: id });
+  assert.equal(saved.engine ?? null, null);
+  await assert.rejects(s.register(ctx, { variantId: id, engine: '99.9' }), {
+    status: 400,
+    code: 'INVALID_ENGINE',
+  });
+});
 test('unknown variant rejected', async () =>
   assert.rejects(createGarageService({ insertOwned: async () => null }).register(ctx, { variantId: id }), {
     status: 422,

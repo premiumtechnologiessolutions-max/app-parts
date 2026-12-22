@@ -76,3 +76,15 @@ test("a supplier's word fills a silence and nothing else", () => {
   assert.equal(of('incompatible', false, true), 'incompatible');
   assert.equal(of('verified', false, true), 'verified');
 });
+test('only a used part may come without a number, and only when that is said', () => {
+  const part = { kind: 'k', maker: 'Demo', number: '', description: 'left' };
+  const check = (more, condition) => checkNewPart({ ...part, ...more }, { k: {} }, condition);
+  assert.deepEqual(check({ unnumbered: true }, 'used').errors, {});
+  assert.equal(check({ unnumbered: true, number: 'A-1' }, 'used').value.number, undefined);
+  for (const [more, condition] of [
+    [{ unnumbered: true }, 'new'],
+    [{ unnumbered: true }, undefined],
+    [{}, 'used'],
+  ])
+    assert.deepEqual(check(more, condition).errors, { number: 'INVALID_NUMBER' });
+});

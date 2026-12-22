@@ -5,6 +5,9 @@ import { kinds, zones, kindsInZone, matchKinds } from '../../../packages/domain/
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = v => typeof v === 'string' && uuid.test(v);
+/** How a car is named wherever it is listed; `v` is vehicle_variants. */
+export const carFields =
+  'v.id,v.make,v.make_ar AS "makeAr",v.model,v.model_ar AS "modelAr",v.model_year AS year,v.engine_code AS engine,v.body';
 const CURRENCY = 'USD';
 const PAGE = 60;
 const fitRank = { verified: 0, claimed: 1, unknown: 2, incompatible: 3 };
@@ -30,8 +33,8 @@ const present = row => ({
 
 // Offers a driver can order right now.
 const live = `supplier_offers o JOIN inventory i ON i.offer_id=o.id AND i.on_hand>i.reserved JOIN organizations s ON s.id=o.organization_id AND s.status='active' AND o.status='active'`;
-const evidence = status =>
-  `EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.active AND x.reviewed AND x.status='${status}')`;
+const evidence = (status, car = '$4') =>
+  `EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=${car} AND x.active AND x.reviewed AND x.status='${status}')`;
 const claim = `EXISTS(SELECT 1 FROM ${live} JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id WHERE o.part_id=p.id AND o.currency=$3 AND f.variant_id=$4)`;
 
 export function createShop(client) {
@@ -55,41 +58,60 @@ export function createShop(client) {
       );
   }
   return {
-    // make > model > year > engine, already grouped the way a driver answers the question.
+    /** Every make and its models. Years come separately, one model at a time: together they are thousands. */
     async vehicles() {
       const r = await client.query(
-        'SELECT id,make,make_ar AS "makeAr",model,model_ar AS "modelAr",model_year AS year,engine_code AS engine,body FROM vehicle_variants WHERE body IS NOT NULL ORDER BY make,model,model_year DESC,engine_code LIMIT 5000',
+        `SELECT v.make,coalesce(max(v.make_ar),v.make) AS "makeAr",v.model,coalesce(max(v.model_ar),v.model) AS "modelAr",
+          (array_agg(v.body ORDER BY v.model_year DESC))[1] AS body
+         FROM vehicle_variants v WHERE v.listed AND v.body IS NOT NULL GROUP BY v.make,v.model ORDER BY v.make,v.model`,
       );
       const makes = new Map();
-      for (const v of r.rows) {
-        if (!makes.has(v.make))
-          makes.set(v.make, { make: v.make, makeAr: v.makeAr ?? v.make, models: new Map() });
-        const models = makes.get(v.make).models;
-        if (!models.has(v.model))
-          models.set(v.model, { model: v.model, modelAr: v.modelAr ?? v.model, variants: [] });
-        models.get(v.model).variants.push({ id: v.id, year: v.year, engine: v.engine, body: v.body });
+      for (const { make, makeAr, ...model } of r.rows) {
+        if (!makes.has(make)) makes.set(make, { make, makeAr, models: [] });
+        makes.get(make).models.push(model);
       }
-      return [...makes.values()].map(m => ({ ...m, models: [...m.models.values()] }));
+      return [...makes.values()];
+    },
+    /** One model's years, newest first. An empty engine means none has been sourced. */
+    async years(query) {
+      const f = filters(query, ['make', 'model']);
+      if (!f.make || !f.model) throw new ServiceError('INVALID_FILTER', 400);
+      const r = await client.query(
+        `SELECT ${carFields} FROM vehicle_variants v WHERE v.listed AND v.body IS NOT NULL AND v.make=$1 AND v.model=$2 ORDER BY v.model_year DESC,v.engine_code LIMIT 500`,
+        [f.make, f.model],
+      );
+      return r.rows;
+    },
+    /** The lowest price of every kind that is on sale. With a car, what is known not to fit it does not count. */
+    async stock(query) {
+      const f = filters(query, ['variant']);
+      const r = await client.query(
+        `SELECT p.kind,min(o.unit_minor)::text AS "fromMinor" FROM ${live} JOIN parts p ON p.id=o.part_id
+         WHERE o.currency=$1 AND p.kind=ANY($2::text[]) AND ($3::uuid IS NULL OR NOT ${evidence('incompatible', '$3')}) GROUP BY p.kind`,
+        [CURRENCY, Object.keys(kinds), f.variant ?? null],
+      );
+      return Object.fromEntries(r.rows.map(x => [x.kind, x.fromMinor]));
     },
     async parts(query) {
-      const f = filters(query, ['zone', 'q', 'variant', 'condition', 'fit']);
+      const f = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit']);
       if (f.zone && !zones.includes(f.zone)) throw new ServiceError('INVALID_FILTER', 400);
+      if (f.kind && !Object.hasOwn(kinds, f.kind)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.condition && !conditions.includes(f.condition)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.fit && (f.fit !== 'mine' || !f.variant)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.q && f.q.length > 80) throw new ServiceError('INVALID_FILTER', 400);
-      let wanted = f.zone ? kindsInZone(f.zone) : Object.keys(kinds);
+      let wanted = f.kind ? [f.kind] : f.zone ? kindsInZone(f.zone) : Object.keys(kinds);
       const matched = f.q ? matchKinds(f.q) : null;
       // A recognised word narrows by kind; anything else is treated as a part number or maker.
       const text = f.q && !matched.length ? f.q.trim() : null;
       if (matched?.length) wanted = wanted.filter(k => matched.includes(k));
       const r = await client.query(
-        `SELECT p.id,p.kind,p.part_number AS "partNumber",p.description,m.name AS manufacturer,
+        `SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer,
      count(o.id)::int AS offers,min(o.unit_minor)::text AS "fromMinor",
      jsonb_strip_nulls(jsonb_build_object(${conditions.map(c => `'${c}',(min(o.unit_minor) FILTER (WHERE o.condition='${c}'))::text`).join()})) AS prices
     FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
     LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition FROM ${live}
       WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
-    WHERE p.kind=ANY($1::text[]) AND ($2::text IS NULL OR strpos(lower(p.part_number),lower($2))>0 OR strpos(lower(m.name),lower($2))>0 OR strpos(lower(p.description),lower($2))>0)
+    WHERE p.kind=ANY($1::text[]) AND ($2::text IS NULL OR (p.numbered AND strpos(lower(p.part_number),lower($2))>0) OR strpos(lower(m.name),lower($2))>0 OR strpos(lower(p.description),lower($2))>0)
      AND ($4::uuid IS NULL OR NOT ${evidence('incompatible')})
      AND (NOT $6::boolean OR ${evidence('verified')} OR ${claim})
     GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
@@ -121,7 +143,7 @@ export function createShop(client) {
       const f = filters(query, ['variant']);
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       const p = await client.query(
-        'SELECT p.id,p.kind,p.part_number AS "partNumber",p.description,m.name AS manufacturer FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=$1 AND p.kind IS NOT NULL',
+        'SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=$1 AND p.kind IS NOT NULL',
         [id],
       );
       if (!p.rows[0] || !kinds[p.rows[0].kind]) throw new ServiceError('NOT_FOUND', 404);

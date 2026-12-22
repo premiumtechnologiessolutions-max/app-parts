@@ -90,12 +90,31 @@ try {
     await buyer.getByRole('link', { name: x, exact: true }).click();
   await buyer.locator('#nick').waitFor();
   await buyer.goBack(); // one answer back, not out of the wizard
+  await buyer.getByRole('link', { name: '2016', exact: true }).waitFor();
+  // Typing the model alone is enough.
+  await buyer.goto(base + '/garage/add');
+  await buyer.locator('[data-find]').fill('كورولا');
+  await buyer.getByRole('link', { name: 'تويوتا كورولا', exact: true }).click();
   await buyer.getByRole('link', { name: '2016', exact: true }).click();
+  await buyer.locator('#engine').selectOption('1.6');
+  await snap(buyer, 'car-last-step');
   await buyer.locator('form .btn').click();
   await buyer.locator('.bay .mycar').waitFor();
+  assert.match(await buyer.locator('.bay .mycar').textContent(), /2016.*1\.6/);
   await snap(buyer, 'home-car');
   await buyer.locator('[data-zone=brakes]').focus();
   await buyer.keyboard.press('Enter');
+  // From a section to a kind to its parts. A search for the kind lands on the same place.
+  await buyer.locator('.partlist .partrow').first().waitFor();
+  await snap(buyer, 'section');
+  await buyer.locator('.partlist .partrow').first().click();
+  await buyer.locator('.guide').waitFor();
+  const kindTitle = (await buyer.locator('h1').textContent()).trim();
+  await buyer.locator('.finder input').fill(kindTitle);
+  await buyer.keyboard.press('Enter');
+  await buyer.locator('h1', { hasText: `«${kindTitle}»` }).waitFor();
+  await buyer.locator('.guide').waitFor();
+  await buyer.goBack();
   await buyer.locator('.partcard').first().waitFor();
   await snap(buyer, 'parts');
   // The number tapped on the list is the number on the part page.
@@ -187,7 +206,7 @@ try {
     row = o => seller.locator(`[data-order="${o}"]`);
   await seller.goto(invite);
   await row(id).waitFor();
-  assert.match(await row(id).textContent(), /كورولا/); // the supplier sees which car it is for
+  assert.match(await row(id).locator('.forcar').textContent(), /كورولا.*2016.*1\.6/s); // which car it is for
   // No confirmation without a number the customer can call.
   const shopPhone = seller.locator('#shopPhone');
   if (await shopPhone.count()) {
@@ -267,7 +286,10 @@ try {
   assert.equal(await seller.locator('.fixlist').count(), 0);
   await seller.locator('#pickMake').selectOption('Toyota');
   await seller.locator('#pickModel').selectOption('Corolla');
-  await seller.locator('[data-car]', { hasText: '2016' }).first().click();
+  await seller.locator('#pickFrom').selectOption('2016');
+  await seller.locator('#pickTo').selectOption('2014');
+  await seller.locator('[data-add]').click();
+  assert.match(await seller.locator('.said').textContent(), /2014–2016/);
   assert.equal(await seller.locator('.said li').count(), 1);
   await seller.locator('.lang').click();
   await seller.locator('html[lang=en]').waitFor();
@@ -352,6 +374,35 @@ try {
   await seller.locator('dialog [value=yes]').click();
   await seller.locator('.desktabs').waitFor();
   assert.equal(await mineRow.count(), 0);
+
+  // A used part whose number is gone goes on sale without one, and the customer is told.
+  const words = 'مراية شمال ' + number;
+  await seller.goto(base + '/supplier/parts/add?new=1');
+  await seller.locator('#kind').selectOption('side_mirror');
+  assert.equal(await seller.locator('[data-bare]').isVisible(), false, 'a new part must have a number');
+  await seller.locator('.choices label', { has: seller.locator('[value=used]') }).click();
+  await seller.locator('[name=unnumbered]').check();
+  assert.equal(await seller.locator('#number').isVisible(), false);
+  await seller.reload(); // nothing typed is lost, the tick included
+  await seller.locator('[name=unnumbered]:checked').waitFor();
+  assert.equal(await seller.locator('#number').isVisible(), false);
+  await seller.locator('#maker').fill('شركة تجربة');
+  await seller.locator('#description').fill(words);
+  await seller.locator('#price').fill('20');
+  await seller.locator('#stock').fill('1');
+  await snap(seller, 'supplier-add-used');
+  await seller.locator('form .btn.wide').click();
+  const bare = seller.locator('.offers-mine a').first();
+  await bare.waitFor();
+  assert.match(await bare.textContent(), /ما عليها رقم/);
+  await buyer.goto(`${base}/parts?kind=side_mirror&condition=used`);
+  await buyer.locator('.partcard', { hasText: number }).click();
+  await buyer.locator('.offer:visible').first().waitFor();
+  assert.match(await buyer.locator('.facts').textContent(), /ما عليها رقم/);
+  await bare.click();
+  await seller.locator('[data-status=withdrawn]').click();
+  await seller.locator('dialog [value=yes]').click();
+  await seller.locator('.desktabs').waitFor();
 
   // A second device joins with a code, once.
   await seller.goto(base + '/supplier/shop');

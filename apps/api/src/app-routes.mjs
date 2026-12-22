@@ -37,6 +37,20 @@ export function createAppRoutes({ client, sessions, authenticate, limit, demo = 
       { method: 'GET', path: '/v1/shop/vehicles', auth: false, limit: browse, handle: () => shop.vehicles() },
       {
         method: 'GET',
+        path: '/v1/shop/vehicles/years',
+        auth: false,
+        limit: browse,
+        handle: ({ query }) => shop.years(query),
+      },
+      {
+        method: 'GET',
+        path: '/v1/shop/stock',
+        auth: false,
+        limit: browse,
+        handle: ({ query }) => shop.stock(query),
+      },
+      {
+        method: 'GET',
         path: '/v1/shop/parts',
         auth: false,
         limit: browse,

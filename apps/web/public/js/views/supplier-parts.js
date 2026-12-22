@@ -5,10 +5,10 @@ import { t, pick, describe } from '../i18n.js';
 import { partPhoto, icon } from '../visuals.js';
 import { $, busy, toast, fail, confirmBox } from '../ui.js';
 import { watchForm } from '../form.js';
-import { mountCarPicker } from '../car-picker.js';
+import { mountCarPicker, pickedCars } from '../car-picker.js';
 import { conditions, checkOffer, checkNewPart } from '../domain/offer.mjs';
 import { kinds, normalizeTerm } from '../domain/taxonomy.mjs';
-import { empty, field, finder, notice } from '../components.js';
+import { empty, field, finder, notice, partNo } from '../components.js';
 import {
   deskTabs,
   typedPrice,
@@ -17,12 +17,13 @@ import {
   partBrief,
   carPicker,
   groupCars,
+  kindOptions,
 } from '../supplier-components.js';
 import { gate } from './supplier.js';
 
 const input = (name, value, more = '') =>
   html`<input class="input" id="${name}" name="${name}" autocomplete="off" aria-describedby="${name}-h ${name}-e" value="${value}" ${more} />`;
-const cars = v => v.cars.split(',').filter(Boolean);
+const cars = v => pickedCars(v.cars).map(c => c.id);
 
 export async function supplierParts(ctx) {
   if (!store.suppliers.length) return gate(ctx);
@@ -72,6 +73,31 @@ const offerFields = (o, makes) =>
     </div>
     ${carPicker(makes, o?.fits ?? [])}`;
 
+const stateChoice = () =>
+  html`<fieldset>
+    <legend class="label">${t.desk.state}</legend>
+    <div class="choices">
+      ${conditions.map((c, i) => html`<label><input type="radio" name="condition" value="${c}" ${i ? '' : html`checked`} />${t.condition[c]}</label>`)}
+    </div>
+  </fieldset>`;
+/** Only a used part may come without a number, and then nobody is asked for one. */
+function mountBare(form) {
+  const line = $('[data-bare]', form),
+    { number, unnumbered } = form.elements;
+  const sync = () => {
+    line.hidden = form.elements.condition.value !== 'used';
+    if (line.hidden) unnumbered.checked = false;
+    number.disabled = unnumbered.checked;
+    number.closest('.field').hidden = unnumbered.checked;
+  };
+  form.addEventListener('change', e => {
+    if (!['condition', 'unnumbered'].includes(e.target.name)) return;
+    sync();
+    number.dispatchEvent(new Event('input', { bubbles: true })); // the list of what is missing follows
+  });
+  sync();
+}
+
 /** First find the part, so that ten suppliers of one filter end up on one page; only then describe a new one. */
 export async function addPart(ctx) {
   if (!store.suppliers.length) return gate(ctx);
@@ -88,7 +114,7 @@ export async function addPart(ctx) {
         <h1>${t.desk.which}</h1>
         <p class="muted">${t.desk.whichSub}</p>
         ${finder(q)}
-        ${items.length ? html`<ul class="rows">${items.map(p => html`<li><a class="partrow" href="/supplier/parts/add?part=${p.id}">${partPhoto(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${p.manufacturer} <span class="ltr">${p.partNumber}</span><br />${describe(p.description)}</p></div></a></li>`)}</ul>` : ''}
+        ${items.length ? html`<ul class="rows">${items.map(p => html`<li><a class="partrow" href="/supplier/parts/add?part=${p.id}">${partPhoto(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${p.manufacturer} ${partNo(p)}<br />${describe(p.description)}</p></div></a></li>`)}</ul>` : ''}
         ${q && !items.length ? html`<p><strong>${t.noneFor(q)}</strong></p>` : ''}
         ${q ? html`<a class="btn plain" href="/supplier/parts/add?${new URLSearchParams({ new: 1, number })}">${icon('plus')}${t.desk.newPart}</a>` : ''}
       </div>`,
@@ -114,18 +140,14 @@ export async function addPart(ctx) {
         ${several ? field('shop', t.shop, html`<select class="input" id="shop" name="shop">${store.suppliers.map(s => html`<option value="${s.id}">${s.name}</option>`)}</select>`) : ''}
         ${
           fresh
-            ? html`${field('kind', t.desk.kind, html`<select class="input" id="kind" name="kind" aria-describedby="kind-e"><option value="">${t.choose}</option>${Object.entries(kinds).map(([k, v]) => html`<option value="${k}">${pick(v)}</option>`)}</select>`)}
+            ? html`${field('kind', t.desk.kind, html`<select class="input" id="kind" name="kind" aria-describedby="kind-e"><option value="">${t.choose}</option>${kindOptions()}</select>`)}
+                ${stateChoice()}
                 ${field('maker', t.desk.maker, input('maker', '', html`maxlength="60"`), t.desk.makerHint)}
                 ${field('number', t.desk.number, input('number', query.get('number') ?? '', html`dir="ltr" maxlength="40" autocapitalize="characters"`), t.desk.numberHint)}
+                <label class="check" data-bare hidden><input type="checkbox" name="unnumbered" /><span>${t.noNumber}<br /><small class="muted">${t.desk.noNumberHint}</small></span></label>
                 ${field('description', t.desk.details, input('description', '', html`maxlength="120"`), t.desk.detailsHint)}`
-            : ''
+            : stateChoice()
         }
-        <fieldset>
-          <legend class="label">${t.desk.state}</legend>
-          <div class="choices">
-            ${conditions.map((c, i) => html`<label><input type="radio" name="condition" value="${c}" ${i ? '' : html`checked`} />${t.condition[c]}</label>`)}
-          </div>
-        </fieldset>
         ${offerFields(null, makes)}
         <button class="btn wide">${t.desk.publish}</button>
       </form>
@@ -146,18 +168,23 @@ export async function addPart(ctx) {
       const watch = watchForm(form, {
         labels,
         title: t.desk.fix,
-        check: v => ({ errors: { ...(fresh && checkNewPart(v, kinds).errors), ...checkOffer(v).errors } }),
+        check: v => ({
+          errors: { ...(fresh && checkNewPart(v, kinds, v.condition).errors), ...checkOffer(v).errors },
+        }),
       });
+      if (fresh) mountBare(form);
       form.addEventListener('submit', e => {
         e.preventDefault();
         if (!watch.ready()) return;
         const v = watch.values(),
-          { kind, maker, number, description } = v;
+          { kind, maker, number, description, unnumbered } = v;
         busy($('.btn.wide', form), null, async () => {
           try {
             await api.publish({
               organizationId: v.shop ?? store.suppliers[0].id,
-              ...(fresh ? { part: { kind, maker, number, description } } : { partId: id }),
+              ...(fresh
+                ? { part: { kind, maker, number, description, unnumbered: !!unnumbered } }
+                : { partId: id }),
               condition: v.condition,
               price: v.price,
               stock: v.stock,
@@ -182,7 +209,10 @@ export async function editPart(ctx) {
   if (!store.suppliers.length) return gate(ctx);
   const [o, makes] = await Promise.all([api.offer(ctx.params.id), api.vehicles()]);
   const state = offerState(o),
-    against = groupCars(makes, o.ruledOut).map(g => `${g.name} ${g.years.join(', ')}`);
+    against = groupCars(
+      makes,
+      o.fits.filter(c => c.ruledOut),
+    ).map(g => `${g.name} ${g.years}`);
   return {
     title: pick(o.name),
     body: html`<div class="wrap narrow">

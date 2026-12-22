@@ -9,7 +9,8 @@ Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, 
 ## Layout
 - `apps/web/public`: the app. Native ES modules, no build step, no client dependencies.
 - `apps/api/src`: Node HTTP API that also serves the app. New routes go in `app-routes.mjs`.
-- `packages/domain/src`: shared rules, including `taxonomy.mjs` for part kinds and search words.
+- `packages/domain/src`: shared rules, including `taxonomy.mjs` for part kinds and search words, and `guide.mjs` for what each kind does.
+- `packages/catalog/cars.json`: the cars, each with a recorded source. Real data, unlike the demo parts.
 - `database/migrations`: PostgreSQL. Stock, order and money rules live here as functions.
 - `prototypes`: superseded by `apps/web`.
 
@@ -18,6 +19,7 @@ Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, 
 npm ci
 export DATABASE_URL=postgres://user:password@127.0.0.1/app_parts
 npm run migrate && npm run seed:demo && npm run dev
+npm run cars       # puts packages/catalog/cars.json into the database; safe to repeat
 npm run test:all
 npm run lint       # ESLint and Prettier; npm run format fixes layout
 npm run test:e2e   # needs DATABASE_URL, the seeded app running and Playwright's Chromium
@@ -35,6 +37,7 @@ npm run push:keys  # prints new notification keys as environment variables; neve
 - Build markup with the `html` template so values are escaped.
 - A supplier's word on fit shows as "حسب المورّد", never green and never as confirmed. Only reviewed evidence is.
 - Never claim fit, stock, arrival time or a diagnosis the data does not support.
+- A car, a year or a statement about a part needs a recorded source. `reviewedBy` in `guide.mjs` stays empty until a named mechanic has read it.
 - Seeded makers, prices and suppliers are fictional. Never present them as real.
 - Check screens at 320px, 390px and desktop, in both languages.
 - The repository is public: no secrets, customer data or supplier data.

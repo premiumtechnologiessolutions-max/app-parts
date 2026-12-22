@@ -7,7 +7,8 @@ import { $ } from './ui.js';
 import { newKey, keepPage, restorePage } from './memory.js';
 import { empty, skeleton } from './components.js';
 import { home } from './views/home.js';
-import { partsList, partPage } from './views/shop.js';
+import { catalogue } from './views/catalogue.js';
+import { partPage } from './views/shop.js';
 import { checkout } from './views/checkout.js';
 import { orders, orderPage } from './views/orders.js';
 import { garage, addCar, carHistory } from './views/garage.js';
@@ -16,7 +17,7 @@ import { pushSync } from './push.js';
 
 const routes = [
   ['/', home, 'home', 'home'],
-  ['/parts', partsList, 'parts', 'list'],
+  ['/parts', catalogue, 'parts', 'list'],
   ['/parts/:id', partPage, 'parts', 'part'],
   ['/order/:offer', checkout, 'parts', 'form'],
   ['/orders', orders, 'orders', 'list'],

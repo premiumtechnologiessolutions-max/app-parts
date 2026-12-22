@@ -7,10 +7,10 @@ export function createGarageRepository(client) {
       );
       return r.rows;
     },
-    async insertOwned({ id, ownerId, variantId, nickname }) {
+    async insertOwned({ id, ownerId, variantId, nickname, engine = null }) {
       const r = await client.query(
-        'INSERT INTO vehicles(id,owner_id,variant_id,nickname) SELECT $1,$2,id,$4 FROM vehicle_variants WHERE id=$3 RETURNING id,variant_id AS "variantId",nickname',
-        [id, ownerId, variantId, nickname],
+        'INSERT INTO vehicles(id,owner_id,variant_id,nickname,engine_said) SELECT $1,$2,id,$4,$5 FROM vehicle_variants WHERE id=$3 RETURNING id,variant_id AS "variantId",nickname',
+        [id, ownerId, variantId, nickname, engine],
       );
       return r.rows[0] ?? null;
     },

@@ -86,7 +86,7 @@ export function createPushWorker({ client, send, logger = console }) {
       `SELECT d.id,d.notice,d.attempts,d.subscription_id AS "subscriptionId",s.endpoint,s.p256dh,s.auth,s.lang,
         d.order_id AS "orderId",o.state,c.confirmed_at IS NOT NULL AS confirmed,c.agreed_at IS NOT NULL AS agreed,
         c.delivery_minor::text AS "deliveryMinor",l.quantity::int AS quantity,l.unit_minor::text AS "unitMinor",
-        p.kind,p.part_number AS "partNumber",g.name AS supplier,
+        p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",g.name AS supplier,
         EXISTS(SELECT 1 FROM memberships m WHERE m.account_id=s.account_id AND m.role='supplier') AS sells
        FROM take_push($1) d JOIN push_subscriptions s ON s.id=d.subscription_id
        LEFT JOIN cod_orders c ON c.order_id=d.order_id LEFT JOIN orders o ON o.id=c.order_id LEFT JOIN order_lines l ON l.order_id=o.id

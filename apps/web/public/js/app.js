@@ -50,6 +50,35 @@ const routes = [
     'shop',
     'form',
   ],
+  ['/admin', async ctx => (await import('./views/admin.js')).admin(ctx), 'admin', 'rows'],
+  ['/admin/orders', async ctx => (await import('./views/admin.js')).adminOrders(ctx), 'admin', 'order'],
+  ['/admin/searches', async ctx => (await import('./views/admin.js')).adminSearches(ctx), 'admin', 'rows'],
+  ['/admin/log', async ctx => (await import('./views/admin.js')).adminLog(ctx), 'admin', 'rows'],
+  ['/admin/parts', async ctx => (await import('./views/admin-parts.js')).adminParts(ctx), 'admin', 'finds'],
+  [
+    '/admin/parts/:id',
+    async ctx => (await import('./views/admin-parts.js')).adminPartPage(ctx),
+    'admin',
+    'form',
+  ],
+  [
+    '/admin/suppliers',
+    async ctx => (await import('./views/admin-suppliers.js')).adminSuppliers(ctx),
+    'admin',
+    'rows',
+  ],
+  [
+    '/admin/suppliers/add',
+    async ctx => (await import('./views/admin-suppliers.js')).addSupplier(ctx),
+    'admin',
+    'form',
+  ],
+  [
+    '/admin/suppliers/:id',
+    async ctx => (await import('./views/admin-suppliers.js')).supplierPage(ctx),
+    'admin',
+    'form',
+  ],
   ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'tiles'],
 ].map(([p, view, tab, shape]) => ({
   view,
@@ -63,8 +92,12 @@ const tabs = [
   ['orders', '/orders'],
   ['garage', '/garage'],
 ];
-/** A device that belongs to a shop always has the way back to it, with the number of orders waiting. */
-const myTabs = () => (store.suppliers.length ? [...tabs, ['shop', '/supplier']] : tabs);
+/** A device that belongs to a shop, or to an admin, always has the way back to it. The shop's says how many wait. */
+const myTabs = () => [
+  ...tabs,
+  ...(store.suppliers.length ? [['shop', '/supplier']] : []),
+  ...(store.admin ? [['admin', '/admin']] : []),
+];
 const count = k => (k === 'shop' && store.waiting ? html`<b class="count">${store.waiting}</b>` : '');
 let turn = 0,
   leave,
@@ -84,7 +117,7 @@ function chrome(tab) {
   $('.top').innerHTML =
     html`<a class="home-link" href="/">${logo}</a><nav>${links(false)}</nav><button class="lang" type="button" lang="${en ? 'ar' : 'en'}">${t.language}</button><a class="stuck" href="/roadside">${icon('triangle')}${t.roadside}</a>`.s;
   $('.tabs').innerHTML = links(true).join('');
-  $('.tabs').classList.toggle('five', store.suppliers.length > 0);
+  $('.tabs').className = 'tabs ' + ({ 5: 'five', 6: 'six' }[myTabs().length] ?? '');
   // Added to a home screen from here, the app opens on the shop instead of the garage.
   $('link[rel=manifest]').href = tab === 'shop' ? '/shop.webmanifest' : '/app.webmanifest';
   const demo = $('.demo');

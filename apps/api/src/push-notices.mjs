@@ -13,6 +13,8 @@ const words = {
         : [`${o.supplier} أكّد طلبك`, `${o.part}، المجموع مع التوصيل ${o.due}. وافق ليبعتها.`],
     shipped: o => ['طلبك عالطريق', `${o.part}. حضّر ${o.due} كاش.`],
     declined: o => ['المورّد ما قدر يكمّل الطلب', `${o.part}. ما دفعت شي، فيك تجرّب مورّد تاني.`],
+    closed: o => ['وقّفنا الطلب', `${o.part}. ما كمل بوقتو. ما دفعت شي، وفيك تجرّب مورّد تاني.`],
+    stopped: o => ['وقّفنا طلب ما تحرّك', `${o.part}. رجعت عالمخزون، فما تبعتها.`],
     plus: ' + التوصيل',
   },
   en: {
@@ -32,11 +34,19 @@ const words = {
       'The supplier could not complete the order',
       `${o.part}. You paid nothing and can try another supplier.`,
     ],
+    closed: o => [
+      'We closed your order',
+      `${o.part}. It did not move in time. You paid nothing and can try another supplier.`,
+    ],
+    stopped: o => [
+      'We closed an order that stood still',
+      `${o.part}. It is back in your stock, so do not send it.`,
+    ],
     plus: ' + delivery',
   },
 };
 export const notices = Object.freeze(Object.keys(words.ar).filter(k => k !== 'plus'));
-const forSupplier = ['placed', 'agreed', 'cancelled'];
+const forSupplier = ['placed', 'agreed', 'cancelled', 'stopped'];
 const dollars = minor => '$' + (minor % 100n ? (Number(minor) / 100).toFixed(2) : minor / 100n);
 
 export function writeNotice(row) {

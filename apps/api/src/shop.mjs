@@ -1,7 +1,14 @@
 import { ServiceError } from './vehicle-service.mjs';
 import { resolveFitment, fitWithClaim } from '../../../packages/domain/src/fitment.mjs';
 import { conditions } from '../../../packages/domain/src/offer.mjs';
-import { kinds, zones, kindsInZone, matchKinds } from '../../../packages/domain/src/taxonomy.mjs';
+import { normalizeLebanesePhone } from '../../../packages/domain/src/phone.mjs';
+import {
+  kinds,
+  zones,
+  kindsInZone,
+  matchKinds,
+  normalizeTerm,
+} from '../../../packages/domain/src/taxonomy.mjs';
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = v => typeof v === 'string' && uuid.test(v);
@@ -111,7 +118,7 @@ export function createShop(client) {
     FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
     LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition FROM ${live}
       WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
-    WHERE p.kind=ANY($1::text[]) AND ($2::text IS NULL OR (p.numbered AND strpos(lower(p.part_number),lower($2))>0) OR strpos(lower(m.name),lower($2))>0 OR strpos(lower(p.description),lower($2))>0)
+    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[]) AND ($2::text IS NULL OR (p.numbered AND strpos(lower(p.part_number),lower($2))>0) OR strpos(lower(m.name),lower($2))>0 OR strpos(lower(p.description),lower($2))>0)
      AND ($4::uuid IS NULL OR NOT ${evidence('incompatible')})
      AND (NOT $6::boolean OR ${evidence('verified')} OR ${claim})
     GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
@@ -139,11 +146,34 @@ export function createShop(client) {
         truncated: r.rows.length > PAGE,
       };
     },
+    /**
+     * Counts a search that found nothing, so that the word can be taught or the part found. Only the words are kept,
+     * and not those that could be about a person. `admit` may refuse.
+     */
+    async noteMiss(query, admit = () => {}) {
+      const { q, ...rest } = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit']);
+      const term = normalizeTerm(q ?? '').replace(/\s+/g, ' ');
+      if (
+        Object.keys(rest).some(k => k !== 'variant') ||
+        term.length < 2 ||
+        term.length > 40 ||
+        matchKinds(term).length
+      )
+        return;
+      if (term.includes('@') || normalizeLebanesePhone(term)) return;
+      admit();
+      // The driver's car may have hidden it. Then the word was understood and only the part does not fit.
+      await client.query(
+        `SELECT note_missed_search($1) WHERE NOT EXISTS(SELECT 1 FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
+           WHERE p.hidden_at IS NULL AND p.kind IS NOT NULL AND ((p.numbered AND strpos(lower(p.part_number),$1)>0) OR strpos(lower(m.name),$1)>0 OR strpos(lower(p.description),$1)>0))`,
+        [term],
+      );
+    },
     async part(id, query) {
       const f = filters(query, ['variant']);
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       const p = await client.query(
-        'SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=$1 AND p.kind IS NOT NULL',
+        'SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=$1 AND p.kind IS NOT NULL AND p.hidden_at IS NULL',
         [id],
       );
       if (!p.rows[0] || !kinds[p.rows[0].kind]) throw new ServiceError('NOT_FOUND', 404);

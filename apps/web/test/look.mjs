@@ -121,6 +121,13 @@ async function openShop() {
         );
     }
   }
+  // The same device also runs the site, which is the most crowded its menu can be.
+  const link = execFileSync(process.execPath, ['scripts/invite-admin.mjs', 'تجربة', base], {
+    encoding: 'utf8',
+  });
+  await call('POST', '/v1/admin/redeem', { token: link.trim().split('=')[1] });
+  const { items } = await call('GET', '/v1/admin/parts');
+  await fetch(`${base}/v1/shop/parts?q=zz-look`); // one word nobody found
   const [mine] = await call('GET', '/v1/supplier/offers');
   return {
     state: await context.storageState(),
@@ -132,13 +139,33 @@ async function openShop() {
       '/supplier/parts/add?q=zzzz',
       '/supplier/parts/add?new=1',
       ...orders.map(id => `/orders/${id}`),
+      '/admin',
+      '/admin/orders',
+      '/admin/orders?show=open',
+      '/admin/parts',
+      '/admin/parts?show=hidden',
+      `/admin/parts/${items[0].id}`,
+      '/admin/suppliers',
+      '/admin/suppliers/add',
+      `/admin/suppliers/${suppliers[0].id}`,
+      '/admin/searches',
+      '/admin/log',
     ],
-    names: Object.fromEntries([[mine.id, 'mine'], ...orders.map((id, i) => [id, `stage-${i + 1}`])]),
+    names: Object.fromEntries([
+      [items[0].id, 'part'],
+      [suppliers[0].id, 'shop'],
+      [mine.id, 'mine'],
+      ...orders.map((id, i) => [id, `stage-${i + 1}`]),
+    ]),
     async close() {
       for (const id of orders) {
         const { version } = await call('GET', `/v1/me/orders/${id}`);
         await call('POST', `/v1/supplier/orders/${id}/advance`, { version, step: 'declined' });
       }
+      await call(
+        'DELETE',
+        `/v1/admin/access/${(await call('GET', '/v1/admin/access')).find(x => x.mine).id}`,
+      );
       await context.close();
     },
   };
@@ -171,7 +198,8 @@ async function check(lang, width, { hasCar = true, shop } = {}) {
     await page.goto(base + path);
     await page.locator('main h1, main .empty h2').first().waitFor();
     // A form is judged at its busiest: every field wrong at once.
-    if (path.startsWith('/order/') || path.endsWith('?new=1')) await page.locator('form .btn.wide').click();
+    if (path.startsWith('/order/') || path.endsWith('?new=1') || path.endsWith('suppliers/add'))
+      await page.locator('form .btn.wide').click();
     if (shop && path === '/supplier') await page.locator('[data-fee] .btn').first().click();
     if (path.endsWith('?new=1')) {
       await page.locator('#pickMake').selectOption('Toyota');
@@ -224,6 +252,11 @@ async function check(lang, width, { hasCar = true, shop } = {}) {
         path: `${shots}/${name}-${lang}-${width}.png`,
         fullPage: true,
       });
+    // The shop's count belongs to the shop, also while the same device looks at the admin's side.
+    if (path === '/admin/log') {
+      await page.locator('.count').first().waitFor({ state: 'attached' });
+      if (await page.locator('.desktabs .count').count()) found.push('the shop wrote on the admin’s tabs');
+    }
     // Last, because it swaps the photograph under the labels.
     if (path === '/') found.push(...(await page.evaluate(labelClashes)));
     problems.push(...found.map(f => `${at}: ${f}`));

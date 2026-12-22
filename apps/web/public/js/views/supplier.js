@@ -108,7 +108,7 @@ export async function supplier(ctx) {
   const [list, alerts] = await Promise.all([api.supplierOrders(), pushState()]);
   const at = step => list.filter(o => currentStep(o) === step),
     open = Object.keys(t.desk.groups).map(k => [k, at(k)]),
-    done = list.filter(o => ['delivered', 'declined', 'cancelled'].includes(currentStep(o))),
+    done = list.filter(o => ['delivered', 'declined', 'cancelled', 'closed'].includes(currentStep(o))),
     noPhone = store.suppliers.find(s => !s.phone);
   store.waiting = at('placed').length;
   return {

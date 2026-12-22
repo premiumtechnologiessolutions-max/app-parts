@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createCustomer } from '../src/customer.mjs';
 import { createSupplierDesk } from '../src/supplier-desk.mjs';
+import { createAdmin } from '../src/admin.mjs';
 
 const name = 'race_' + randomUUID().replaceAll('-', '');
 const url = new URL(process.env.DATABASE_URL);
@@ -48,6 +49,7 @@ try {
 
   const customer = createCustomer(pool),
     desk = createSupplierDesk(pool),
+    admin = createAdmin(pool),
     [shop, maker, part, clerk] = ids(4);
   await pool.query('INSERT INTO accounts(id) VALUES($1)', [clerk]);
   await pool.query(
@@ -152,6 +154,38 @@ try {
     assert.equal((await stock(offer)).reserved, later.ok ?? 0, 'what was cancelled can be sold again, once');
   }
   console.log('Cancelling while others buy: the stock adds up');
+
+  {
+    // Hiding a part, selling it and changing it all want the same rows. The other half of the shop goes on.
+    const [boss] = await newBuyers(1);
+    await pool.query(
+      "INSERT INTO admins(account_id,name,expires_at) VALUES($1,'Race',now()+interval '1 day')",
+      [boss],
+    );
+    for (let round = 0; round < 5; round++) {
+      const offer = await newOffer(20),
+        placed = await order((await newBuyers(1))[0], offer, phone++);
+      const [orders, hidden, others] = await Promise.all([
+        outcomes((await newBuyers(12)).map(b => order(b, offer, phone++))),
+        outcomes([admin.hidePart({ accountId: boss }, part, { hidden: true })]),
+        outcomes([
+          desk.setStatus({ accountId: clerk }, offer, { version: 0, status: 'paused' }),
+          customer.confirmOrder({ accountId: clerk }, placed.id, { version: 1, delivery: '3' }),
+          admin.closeOrder({ accountId: boss }, placed.id, { version: 1 }),
+        ]),
+      ]);
+      planned(orders, ['ok', 'OFFER_CHANGED']);
+      assert.deepEqual(hidden, { ok: 1 });
+      planned(others, ['ok', 'OFFER_CONFLICT', 'ORDER_CONFLICT', 'ADMIN_CONFLICT']);
+      const { rows } = await pool.query(
+        "SELECT count(*)::int AS n FROM supplier_offers WHERE part_id=$1 AND status='active'",
+        [part],
+      );
+      assert.equal(rows[0].n, 0, 'a hidden part is on sale nowhere');
+      await admin.hidePart({ accountId: boss }, part, { hidden: false });
+    }
+  }
+  console.log('A part is hidden while it sells: off sale everywhere, and every answer is one we planned');
 } finally {
   await pool.end();
   await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);

@@ -18,12 +18,15 @@ npm run migrate && npm run seed:demo && npm run dev
 Open <http://localhost:3000>. Try the supplier side with
 `npm run invite -- "مورّد تجريبي، الدورة"` and open the printed link in another browser.
 
+For the admin's side, run `npm run invite:admin -- "Your name"` and open its link in a third browser.
+
 Seeded makers, part numbers, prices and suppliers are fictional.
 
 ## Test
 ```sh
 npm run test:all   # units and HTTP boundary
 npm run test:race  # many buyers at once on one offer (needs PostgreSQL)
+npm run test:admin # an admin confirms parts and looks after orders and shops
 npm run test:e2e   # customer orders, supplier delivers (needs a running, seeded app)
 ```
 

@@ -7,7 +7,7 @@ Clear first. White space, one typeface, and real-looking photographs of the driv
 ## The library
 - `packages/design-tokens/tokens.json` is the only place a colour, size, space, radius, shadow or duration is defined. `npm run tokens` writes `css/tokens.css` from it; a test fails if they drift or if a stylesheet uses a raw value.
 - `css/base.css` holds the page frame, `css/components.css` the reusable pieces, `css/screens.css` what belongs to one screen.
-- `js/components.js` holds the markup of every reusable piece, `js/supplier-components.js` those of the supplier's side, and `js/form.js` the way every form checks what is typed. Screens compose these and do not invent their own.
+- `js/components.js` holds the markup of every reusable piece, `js/supplier-components.js` those of the supplier's side, `js/admin-components.js` those of the admin's, and `js/form.js` the way every form checks what is typed. Screens compose these and do not invent their own.
 - `/library` shows every piece in every state. It opens only when the app runs with demo data. Add a new piece there in the same change.
 - `npm run test:look` opens the main screens at 320, 390 and 1280px in both languages and fails on: WCAG A/AA problems found by axe, text under 12.5px, targets under 44px, sideways scroll, stretched photographs, and car labels that touch or leave their frame on any car photograph.
 
@@ -33,6 +33,9 @@ Lebanese dialect, as a mechanic you trust would say it. Buttons say what happens
 
 ## The supplier's side
 A shop counter is busy, so every open order shows one filled button: the next step. Orders are grouped by whom they wait for, with the supplier's own first. Money is confirmed with its amount before an order closes. The count of unanswered orders sits on the shop tab and in the page title.
+
+## The admin's side
+It opens on what waits, as four large numbers, and a number of zero is said quietly. Each kind of work is a list with the most urgent first, and one card or page holds everything needed to decide. The two answers about fit are two buttons side by side, and the question that follows names the cars, because a customer will see the result in green.
 
 ## Rules
 - Works from 320px, both directions, by keyboard, 44px targets.

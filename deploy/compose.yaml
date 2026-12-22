@@ -57,7 +57,11 @@ services:
     <<: *quiet
     image: caddy:2-alpine
     environment: { SITE: '${SITE}', ROBOTS: '${ROBOTS:-all}' }
-    ports: ['80:80', '443:443', '443:443/udp']
+    # Every address of the server, unless ONLY_ON names one, as CI does.
+    ports:
+      - '${ONLY_ON:+$ONLY_ON:}80:80'
+      - '${ONLY_ON:+$ONLY_ON:}443:443'
+      - '${ONLY_ON:+$ONLY_ON:}443:443/udp'
     volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'certificates:/data', 'caddy:/config']
     networks: [outside]
     depends_on: { app: { condition: service_healthy } }

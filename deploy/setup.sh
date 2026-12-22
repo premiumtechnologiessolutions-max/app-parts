@@ -50,7 +50,7 @@ say 'Starting'
 if [ -z "$(dc ps -q --status running web)" ]; then
   # Docker would find a taken port only at the very end, and might then start the web server without its ports.
   for _ in 1 2 3 4 5 6; do
-    taken=$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null || true)
+    taken=$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -E "${ONLY_ON:+ (0\.0\.0\.0|\*|\[::\]|$ONLY_ON):[0-9]+ }" || true)
     [ -n "$taken" ] || break
     sleep 5
   done

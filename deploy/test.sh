@@ -8,13 +8,15 @@ dc() { docker compose --env-file "$here/.env.live" -f "$here/compose.yaml" "$@";
 owner() { dc exec -T db psql -U owner -d parts -v ON_ERROR_STOP=1 -Atc "$1"; }
 as_app() { dc exec -T db psql "postgres://app_web:$(sed -n 's/^APP_DB_PASSWORD=//p' "$here/.env.live")@127.0.0.1/parts" -v ON_ERROR_STOP=1 -Atc "$1"; }
 ask() { curl -ksSf --retry 15 --retry-all-errors --retry-delay 2 "$@"; }
+# Some of GitHub's machines keep 127.0.0.2:443 for themselves, which leaves no room for a site on every address.
+export ONLY_ON=127.0.0.1
 step() { printf '\n== %s\n' "$*"; }
 fails() { if "$@" >/tmp/out 2>&1; then cat /tmp/out; echo "should have failed: $*"; exit 1; fi; }
 
 fails "$here/setup.sh" live
 
 step 'Something else already answers on this server'
-sudo python3 -m http.server 443 --bind 0.0.0.0 >/dev/null 2>&1 &
+sudo python3 -m http.server 443 --bind 127.0.0.1 >/dev/null 2>&1 &
 sleep 2
 fails "$here/setup.sh" live localhost
 grep -q 'Another program on this server holds port 80 or 443' /tmp/out

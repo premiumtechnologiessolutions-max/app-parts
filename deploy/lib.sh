@@ -27,7 +27,7 @@ healthy() {
 public() {
   local site
   site=$(setting SITE)
-  for _ in $(seq 1 "${1:-20}"); do
+  for _ in $(seq 1 "$1"); do
     if curl -sSf --max-time 5 "https://$site/health/ready" >/dev/null 2>&1; then return 0; fi
     sleep 3
   done

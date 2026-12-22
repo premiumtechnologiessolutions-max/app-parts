@@ -64,7 +64,7 @@ fi
   stop 'The site did not answer. The lines above say why.'
 }
 site=$(setting SITE)
-if public; then
+if public 20; then # tries, three seconds apart
   say "Ready: https://$site"
 else
   say "The site runs on this server, but https://$site cannot be reached yet."

@@ -68,7 +68,7 @@ export const kinds = Object.freeze({
     zone: 'service',
     ar: 'فلتر هوا',
     en: 'Air filter',
-    aliases: ['فلتر', 'فلاتر', 'هواء', 'فيلتر هوا', 'filtre à air', 'filtre'],
+    aliases: ['فلتر', 'فلاتر', 'هواء', 'فيلتر هوا', 'hawa', 'filtre à air', 'filtre'],
   },
   fuel_filter: {
     zone: 'service',
@@ -158,7 +158,7 @@ export const kinds = Object.freeze({
     zone: 'engine',
     ar: 'مقياس هوا',
     en: 'Air flow sensor',
-    aliases: ['حساس هوا', 'débitmètre', 'maf', 'debitmetre', 'Mass air flow sensor'],
+    aliases: ['حساس هوا', 'hawa', 'débitmètre', 'maf', 'debitmetre', 'Mass air flow sensor'],
   },
   fuel_pump: {
     zone: 'engine',
@@ -182,7 +182,7 @@ export const kinds = Object.freeze({
     zone: 'cooling',
     ar: 'طرمبة مي',
     en: 'Water pump',
-    aliases: ['طرمبه', 'طلمبة مي', 'مضخة مي', 'pompe à eau', 'pompe'],
+    aliases: ['طرمبه', 'طلمبة مي', 'مضخة مي', 'may', 'pompe à eau', 'pompe'],
   },
   thermostat: { zone: 'cooling', ar: 'ترموستات', en: 'Thermostat', aliases: ['بلف حرارة', 'بلف', 'حراره'] },
   radiator_fan: {
@@ -195,13 +195,13 @@ export const kinds = Object.freeze({
     zone: 'cooling',
     ar: 'خرطوم مي',
     en: 'Coolant hose',
-    aliases: ['نربيش', 'خرطوم', 'خراطيم', 'نربيج', 'durite', 'tuyau', 'hose'],
+    aliases: ['نربيش', 'خرطوم', 'خراطيم', 'نربيج', 'may', 'durite', 'tuyau', 'hose'],
   },
   coolant: {
     zone: 'cooling',
     ar: 'مي ردياتير',
     en: 'Coolant',
-    aliases: ['أنتيجيل', 'مي حمرا', 'مي خضرا', 'antigel', 'antifreeze'],
+    aliases: ['أنتيجيل', 'مي حمرا', 'مي خضرا', 'may', 'antigel', 'antifreeze'],
   },
   battery: { zone: 'electrics', ar: 'بطارية', en: 'Battery', aliases: ['بطاريات', 'batterie', '12v'] },
   alternator: {
@@ -241,7 +241,12 @@ export const kinds = Object.freeze({
     en: 'Fog lamp',
     aliases: ['ضباب', 'شبورة', 'antibrouillard', 'fog light', 'anti brouillard'],
   },
-  bulb: { zone: 'lights', ar: 'لمبة', en: 'Bulb', aliases: ['لمبات', 'ampoule', 'h4', 'h7', 'led', 'xenon'] },
+  bulb: {
+    zone: 'lights',
+    ar: 'لمبة',
+    en: 'Bulb',
+    aliases: ['لمبات', 'lamba', 'ampoule', 'h4', 'h7', 'led', 'xenon'],
+  },
   shock_absorber: {
     zone: 'suspension',
     ar: 'أمورتيسور',
@@ -326,7 +331,7 @@ export const kinds = Object.freeze({
     zone: 'gearbox',
     ar: 'كاردان',
     en: 'Drive shaft',
-    aliases: ['عكس', 'عكوسه', 'كاردانات', 'cardan', 'driveshaft', 'CV axle'],
+    aliases: ['عكس', 'عكوسه', 'أكس', 'أكسات', 'كاردانات', 'cardan', 'driveshaft', 'CV axle'],
   },
   cv_boot: {
     zone: 'gearbox',
@@ -394,7 +399,7 @@ export const kinds = Object.freeze({
     zone: 'body',
     ar: 'قزاز أمامي',
     en: 'Windscreen',
-    aliases: ['قزاز', 'قزاز قدام', 'بربريز', 'pare-brise', 'parebrise', 'windshield'],
+    aliases: ['قزاز', 'قزاز قدام', 'بربريز', 'pare-brise', 'pare brise', 'parebrise', 'windshield'],
   },
   wiper_blades: {
     zone: 'body',
@@ -405,17 +410,40 @@ export const kinds = Object.freeze({
 });
 // A word for a whole section lists everything in it.
 const sectionWords = {
-  brakes: ['بريك', 'بريكات', 'فرام', 'فرامات', 'فرامل', 'brakes', 'brake', 'frein', 'freins'],
+  brakes: [
+    'بريك',
+    'بريكات',
+    'فرام',
+    'فرامات',
+    'فرامل',
+    'فران',
+    'فرانات',
+    'brakes',
+    'brake',
+    'frein',
+    'freins',
+  ],
   service: ['سرفيس', 'صيانة', 'service', 'vidange'],
   engine: ['موتور', 'محرك', 'motor', 'moteur', 'engine'],
   cooling: ['تبريد', 'cooling', 'refroidissement'],
   electrics: ['كهربا', 'كهرباء', 'electric', 'electrics', 'electrical', 'electricite'],
-  lights: ['ضو', 'أضوية', 'ضواو', 'لايت', 'lights', 'lamp'],
+  lights: ['ضو', 'أضوية', 'ضواو', 'لايت', 'daw', 'lights', 'lamp'],
   suspension: ['تعليق', 'دوزان', 'suspension'],
   steering: ['ستيرنغ', 'دركسيون', 'مقود', 'steering', 'direction'],
   gearbox: ['علبة سرعة', 'فيتاس', 'جير', 'gearbox', 'transmission', 'boite'],
   exhaust: ['exhaust'],
-  ac: ['مكيّف', 'مكيف', 'تكييف', 'تبريد السيارة', 'ac', 'a/c', 'clim', 'climatisation', 'air conditioning'],
+  ac: [
+    'مكيّف',
+    'مكيف',
+    'تكييف',
+    'تبريد السيارة',
+    'ac',
+    'a/c',
+    'clim',
+    'clima',
+    'climatisation',
+    'air conditioning',
+  ],
   tyres: ['wheels'],
   body: ['هيكل', 'بودي', 'حدادة', 'body', 'carrosserie'],
 };
@@ -450,24 +478,158 @@ export function kindsInZone(zone) {
   return Object.keys(kinds).filter(k => kinds[k].zone === zone);
 }
 const typed = (word, name) => name === word || (word.length >= 3 && name.startsWith(word));
+const says = (words, term) => words.some(w => w.split(' ').some(x => typed(term, x)));
+
+// Cars and makers that sound like a part. A test reads every name in the car list to keep this complete.
+const notParts = new Set(
+  [
+    'accent أكسنت الميرا and آند baleno bmw byd caliber cla cls clio كليو colt كولت corsa كورسا cross كروس',
+    'fiat فيات gla galant غالانت hiace إمبالا كوليوس mkx opel patriot باتريوت بيجو pilot polo بولو ram رام راش',
+    'فور sienna سيينا سيل سبارك تيريوس tipo تيبو توروس tundra تندرا volvo فولفو يونغ',
+    'bosch depo fag gates hella trw wix كوري',
+  ].flatMap(names => normalizeTerm(names).split(' ')),
+);
+const notPartNames = new Set(['إكس تريل'].map(normalizeTerm));
+
+// How a word sounds, in one alphabet for all three languages, so that "fren", "frein" and "فران" can be compared.
+// 3 is ع, S is ش and x is خ. The digits are the ones people chat with: 2atta3, 7assas, 6abloun.
+const letters = Object.fromEntries(
+  Object.entries({
+    a: 'اaà',
+    i: 'يiy',
+    u: 'وuw',
+    e: 'eéèê',
+    o: 'oô',
+    b: 'بپbp',
+    t: 'تطثt6',
+    d: 'دضd',
+    j: 'جj',
+    h: 'حهh7',
+    x: 'خ5',
+    r: 'رr',
+    z: 'زذظz',
+    s: 'سصsç9',
+    S: 'شچ',
+    3: 'ع3',
+    g: 'غگg8',
+    f: 'فڤfv',
+    q: 'قq2',
+    k: 'كkc',
+    l: 'لl',
+    m: 'مm',
+    n: 'نn',
+    W: 'W',
+  }).flatMap(([sound, written]) => [...written].map(c => [c, sound])),
+);
+const sound = word =>
+  word
+    .replace(/^[wو](?=.)/, 'W') // wheel is not hello
+    .replace(/sch|sh|ch/g, 'ش')
+    .replace(/kh/g, 'خ')
+    .replace(/gh/g, 'غ')
+    .replace(/ph/g, 'f')
+    .replace(/th/g, 't')
+    .replace(/ou|oo/g, 'u')
+    .replace(/c(?=[eiyéèê])/g, 's')
+    .replace(/g(?=[eiyéèê])/g, 'j')
+    .replace(/x/g, 'ks')
+    .replace(/./gu, c => letters[c] ?? '')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/(..)h$/, '$1');
+const vowels = 'aiueo';
+const near = new Set(['kq', 'gj', 'gk', 'gq', 'gx', 'sS', 'Sj', 'hx', 'mn', 'dt', 'bf', 'sz', 'dz']);
+for (const pair of [...near]) near.add(pair[1] + pair[0]);
+// ق is a catch in the throat in Lebanon, so people leave it out or write a vowel: 2shat, eshat, قشاط.
+const drop = c => (vowels.includes(c) ? 0.25 : c === 'q' ? 0.3 : '3h'.includes(c) ? 0.5 : 1);
+const swap = (a, b) => {
+  if (a === b) return 0;
+  const vowel = vowels.includes(a) + vowels.includes(b);
+  if (vowel === 2) return 0.2;
+  if (vowel === 1 && (a === 'q' || b === 'q')) return 0.3;
+  return near.has(a + b) ? 0.5 : 1;
+};
+/** Edit distance over sounds. A vowel costs little: Arabic leaves most of them out and everyone spells them apart. */
+function distance(a, b) {
+  const rows = [[0]];
+  for (let j = 1; j <= b.length; j++) rows[0][j] = rows[0][j - 1] + drop(b[j - 1]);
+  for (let i = 1; i <= a.length; i++) {
+    rows[i] = [rows[i - 1][0] + drop(a[i - 1])];
+    for (let j = 1; j <= b.length; j++) {
+      rows[i][j] = Math.min(
+        rows[i - 1][j] + drop(a[i - 1]),
+        rows[i][j - 1] + drop(b[j - 1]),
+        rows[i - 1][j - 1] + swap(a[i - 1], b[j - 1]),
+      );
+      // Two sounds in the wrong order: filtre, filter.
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 0.5);
+    }
+  }
+  return rows[a.length][b.length];
+}
+const consonants = s => s.replace(/[aiueo]/g, '');
+/** What a misspelling may be read as: our own names word by word, and every whole name as people run it together. */
+const spoken = [
+  ...new Set([
+    ...sections.flatMap(([, words]) => words),
+    ...index.flatMap(([, [ar, en, ...aliases]]) => [...ar.split(' '), ...en.split(' '), ar, en, ...aliases]),
+  ]),
+]
+  .map(word => ({ word, sound: sound(word.replaceAll(' ', '')) }))
+  .map(w => ({ ...w, bones: consonants(w.sound) }))
+  .filter(w => w.bones.length >= 2);
+/** The word we know that sounds most like this one, or null. The shorter a word, the closer it must be. */
+function heard(term) {
+  // Different digits side by side are a part number. In chat a digit is a letter, alone or doubled: ba55a5.
+  if (term.length < 3 || term.length > 24 || /[^\p{L}\d]|(\d)(?!\1)\d/u.test(term)) return null;
+  let best = null,
+    least = Infinity;
+  // Once as typed and once without a Latin plural.
+  for (const said of new Set([sound(term), sound(term.replace(/([a-z]{3})s$/, '$1'))])) {
+    const bones = consonants(said);
+    if (bones.length < 2) continue;
+    const limit = bones.length === 2 ? 0.5 : bones.length === 3 ? 0.6 : 1;
+    for (const w of spoken) {
+      if (Math.abs(w.bones.length - bones.length) > 1) continue;
+      const [a, b] = [bones[0], w.bones[0]];
+      if (a !== b && !near.has(a + b) && !'q3h'.includes(a) && !'q3h'.includes(b)) continue;
+      const d = distance(said, w.sound);
+      if (d <= limit && d < least) [best, least] = [w.word, d];
+    }
+  }
+  return best;
+}
 /**
  * The kinds a search means. A full name wins ("ردياتير" is the radiator, not its fan), then a word for a
- * whole section ("بريك"), then whichever kinds share the most words with what was typed.
+ * whole section ("بريك"), then whichever kinds share the most words with what was typed. A word nobody listed is
+ * read as the one it sounds like, and counts for less than a word that was typed as we know it.
  */
 export function matchKinds(query) {
-  const terms = normalizeTerm(query)
+  const asked = normalizeTerm(query);
+  if (notPartNames.has(asked)) return [];
+  const terms = asked
     .split(/\s+/)
-    .map(t => (t.length > 4 ? t.replace(/^ال/, '') : t))
-    .filter(t => t.length >= 2);
-  const whole = terms.join(' ');
+    .slice(0, 8)
+    .flatMap(typedWord => {
+      const word = typedWord.length > 4 ? typedWord.replace(/^ال/, '') : typedWord;
+      if (word.length < 2 || notParts.has(typedWord)) return [];
+      if ([...sections, ...index].some(([, words]) => says(words, word))) return { word, worth: 1 };
+      return (heard(word)?.split(' ') ?? []).map(near => ({ word: near, worth: 0.75 }));
+    });
+  const whole = terms.map(t => t.word).join(' ');
   if (!whole) return [];
   const section = sections.find(([, words]) => words.includes(whole));
   if (section) return kindsInZone(section[0]);
   const named = index.filter(([, words]) => words.slice(0, 2).includes(whole)).map(([kind]) => kind);
   if (named.length) return named;
+  const ofSection = Object.fromEntries(sections);
   const scored = index.map(([kind, words]) => [
     kind,
-    terms.filter(t => words.some(w => w.split(' ').some(x => typed(t, x)))).length,
+    terms.reduce(
+      (sum, { word, worth }) =>
+        sum + worth * (says(words, word) ? 1 : ofSection[kinds[kind].zone].includes(word) ? 0.5 : 0),
+      0,
+    ),
   ]);
   const best = Math.max(0, ...scored.map(s => s[1]));
   return best ? scored.filter(s => s[1] === best).map(s => s[0]) : [];

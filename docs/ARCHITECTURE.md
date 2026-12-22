@@ -25,6 +25,9 @@ There is one server, one route table and one database. Nothing is split into ser
 
 `apps/api/test/architecture.test.mjs` fails when one of these borders is crossed, and when a module exists that nothing opens.
 
+## The demo
+`apps/demo` runs the real routes, services, migrations and screens in one browser tab: PGlite is PostgreSQL compiled for browsers, and small stand-ins take the place of the socket, `node:crypto` and the push library. The customer, the shop and the admin are three frames that share it, so an order can be followed from both ends. A migration or an answer that changes is in the demo with the next build, and `test:demo` walks the whole way with the headers of `vercel.json`. The first visit brings about 12 MB.
+
 ## Who may do what
 - The app's database role, `app_web`, owns nothing. `scripts/grant-app.mjs` lists what it may do with each table; one that is missing there is closed. Every browser test runs with that role, because that is how a forgotten right is found.
 - A device is known by a random cookie, kept in the database as a digest. A write also needs the `X-App-Parts` header, which another site cannot send.

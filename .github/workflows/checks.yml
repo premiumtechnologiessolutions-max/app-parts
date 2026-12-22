@@ -94,6 +94,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  demo:
+    name: The demo that needs no server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run demo:build && npm run test:demo
+
   server:
     # Oracle's free servers are ARM, most others are not.
     name: On a server (${{ matrix.machine }})
@@ -112,7 +124,7 @@ jobs:
   passed:
     name: Everything passed
     if: always()
-    needs: [code, database, journeys, server]
+    needs: [code, database, journeys, demo, server]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

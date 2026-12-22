@@ -1,4 +1,6 @@
 # Putting the site on a server
+To show the app to somebody there is no need for one: `npm run demo:build` makes `dist/demo`, plain files that any host can serve, with the server and the database inside the visitor's own tab. Everything in it is invented, each visitor has it alone, and it forgets all when the page closes. It is for looking and trying, never for selling. A real site is what follows.
+
 For an Ubuntu server such as Oracle Cloud's, by hand the first time and with one command after that. Everything below is run by `deploy/test.sh` on every change, except step 2, which only exists at Oracle.
 
 ## 1. Before you start

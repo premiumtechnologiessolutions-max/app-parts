@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>961 Auto Parts: جرّب التطبيق</title>
+    <meta
+      name="description"
+      content="جرّب تطبيق قطع السيارات كزبون، كصاحب محل، وكإدارة. كل الأسعار والمحلات وهمية."
+    />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="demo.css" />
+  </head>
+  <body>
+    <nav class="sides" aria-label="شوفها كـ">
+      <button type="button" data-side="driver" aria-pressed="true" disabled>زبون</button>
+      <button type="button" data-side="shop" aria-pressed="false" disabled>صاحب محل</button>
+      <button type="button" data-side="admin" aria-pressed="false" disabled>إدارة</button>
+    </nav>
+    <main>
+      <section class="wait" aria-live="polite">
+        <img src="img/cars/toyota-corolla-2016.webp" alt="" />
+        <h1>عم نحضّر التطبيق</h1>
+        <p data-what>أول مرة بتاخد شوي: بينزل كله عالتلفون، حوالي 12 ميغا.</p>
+        <div class="bar" role="progressbar" aria-label="التحميل" aria-valuemin="0" aria-valuemax="100">
+          <i></i>
+        </div>
+        <p>القطع والأسعار والمحلات وهمية. يلي بتكتبو بيضل عتلفونك، وبينمسح لما تسكّر الصفحة.</p>
+      </section>
+    </main>
+    <div class="said" role="status" hidden></div>
+    <script type="module" src="page.js"></script>
+  </body>
+</html>

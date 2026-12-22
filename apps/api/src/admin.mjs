@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ServiceError } from './vehicle-service.mjs';
 import { isUuid, carFields } from './shop.mjs';
+import { createAdminPlaces, placesWaiting } from './admin-places.mjs';
 import { hashToken, newToken } from './session.mjs';
 import { kinds, matchKinds } from '../../../packages/domain/src/taxonomy.mjs';
 import { checkNewPart, maxCars } from '../../../packages/domain/src/offer.mjs';
@@ -109,6 +110,7 @@ export function createAdmin(client) {
           (SELECT count(*)::int FROM (SELECT f.part_id FROM ${openClaims} GROUP BY f.part_id) x) AS claims,
           (SELECT count(*)::int FROM ${unchecked}) AS fresh,
           (SELECT count(*)::int FROM missed_searches) AS missed,
+          (SELECT count(*)::int FROM service_places p WHERE ${placesWaiting}) AS places,
           (SELECT count(*)::int FROM organizations WHERE status='active') AS suppliers`),
         rows(`SELECT count(*)::int AS placed,count(*) FILTER (WHERE o.state='delivered')::int AS delivered,
           count(*) FILTER (WHERE o.state='cancelled')::int AS stopped,
@@ -306,6 +308,8 @@ export function createAdmin(client) {
       await change('SELECT remove_supplier_device($1,$2,$3)', [ctx.accountId, uuid(id), uuid(device)]);
       return { id };
     }),
+
+    ...createAdminPlaces({ rows, guarded, change, valid, uuid }),
 
     searches: guarded(() =>
       rows(

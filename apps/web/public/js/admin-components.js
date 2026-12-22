@@ -4,6 +4,7 @@ import { t, pick, money, when, describe } from './i18n.js';
 import { a } from './admin-words.js';
 import { partPhoto, icon } from './visuals.js';
 import { kinds } from './domain/taxonomy.mjs';
+import { services } from './domain/services.mjs';
 import { partNo, reach, notice } from './components.js';
 import { groupCars } from './supplier-components.js';
 
@@ -42,6 +43,7 @@ const waits = {
   claims: '/admin/parts',
   fresh: '/admin/parts?show=new',
   missed: '/admin/searches',
+  places: '/admin/places',
 };
 /** One kind of work: how much of it there is, and the way to it. Nothing waiting is said quietly. */
 export const waitCards = counts =>
@@ -113,6 +115,21 @@ export const adminOrder = o => {
     ${o.state === 'processing' ? html`<button class="textlink" type="button" data-close>${a.close}</button>` : ''}
   </li>`;
 };
+
+export const placeTags = p =>
+  html`${p.state === 'suggested' ? html`<span class="tag hot">${a.places.suggested}</span>` : ''}${p.state === 'hidden' ? html`<span class="tag">${a.places.hidden}</span>` : ''}${p.wrongNumber ? html`<span class="tag hot">${a.places.wrongNumber(p.wrongNumber)}</span>` : ''}${p.closed ? html`<span class="tag hot">${a.places.closed(p.closed)}</span>` : ''}${p.checkedAt ? html`<span class="tag">${a.places.checked(when(p.checkedAt))}</span>` : ''}`;
+/** A place in the directory, or one that wants to be. */
+export const placeLine = p =>
+  html`<li>
+    <a class="partrow" href="/admin/places/${p.id}"
+      ><span class="shot mark">${icon('services')}</span>
+      <div>
+        <h3>${p.name}</h3>
+        <p class="small muted">${p.kinds.map(k => pick(services[k])).join('، ')}<br />${p.area}، ${t.gov[p.governorate]}</p>
+        <p class="tags">${placeTags(p)}</p>
+      </div></a
+    >
+  </li>`;
 
 export const partTags = p =>
   html`${p.wanted ? html`<span class="tag hot">${a.wanted}</span>` : ''}${p.unchecked ? html`<span class="tag">${a.unchecked}</span>` : ''}${p.hidden ? html`<span class="tag">${a.hidden}</span>` : ''}`;

@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dictionaries } from '../public/js/i18n.js';
 import { adminWords } from '../public/js/admin-words.js';
+import { bookWords } from '../public/js/book-words.js';
+import { serviceWords } from '../public/js/service-words.js';
+import { signNames } from '../public/js/warning-icons.js';
+import { rounds } from '../../../packages/domain/src/car-book.mjs';
+import { lights } from '../../../packages/domain/src/warning-lights.mjs';
 import { html, raw } from '../public/js/html.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { brand } from '../public/js/brand.js';
@@ -20,7 +25,8 @@ const shape = o =>
     )
     .sort((a, b) => (a[0] < b[0] ? -1 : 1));
 test('Arabic and English have the same strings', () => {
-  for (const { ar, en } of [dictionaries, adminWords]) assert.deepEqual(shape(ar), shape(en));
+  for (const { ar, en } of [dictionaries, adminWords, bookWords, serviceWords])
+    assert.deepEqual(shape(ar), shape(en));
 });
 test('one name everywhere, and it never reads backwards in Arabic', () => {
   const pub = new URL('../public/', import.meta.url),
@@ -44,6 +50,12 @@ test('one name everywhere, and it never reads backwards in Arabic', () => {
     }
 });
 test('client vocabulary matches the domain', () => {
+  assert.deepEqual([...signNames].sort(), Object.keys(lights).sort());
+  for (const d of Object.values(bookWords))
+    assert.deepEqual(
+      Object.keys(d.check).sort(),
+      [...new Set(Object.values(rounds).flatMap(Object.keys))].sort(),
+    );
   assert.deepEqual(Object.keys(faces), [...domain.zones]);
   for (const d of Object.values(dictionaries)) {
     assert.deepEqual(Object.keys(d.zone).sort(), [...domain.zones].sort());

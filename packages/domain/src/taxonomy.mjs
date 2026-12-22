@@ -569,18 +569,20 @@ function distance(a, b) {
   return rows[a.length][b.length];
 }
 const consonants = s => s.replace(/[aiueo]/g, '');
+/** Words with how they sound, for `heard` to look through. */
+export function vocabulary(words) {
+  return [...new Set(words)]
+    .map(word => ({ word, sound: sound(word.replaceAll(' ', '')) }))
+    .map(w => ({ ...w, bones: consonants(w.sound) }))
+    .filter(w => w.bones.length >= 2);
+}
 /** What a misspelling may be read as: our own names word by word, and every whole name as people run it together. */
-const spoken = [
-  ...new Set([
-    ...sections.flatMap(([, words]) => words),
-    ...index.flatMap(([, [ar, en, ...aliases]]) => [...ar.split(' '), ...en.split(' '), ar, en, ...aliases]),
-  ]),
-]
-  .map(word => ({ word, sound: sound(word.replaceAll(' ', '')) }))
-  .map(w => ({ ...w, bones: consonants(w.sound) }))
-  .filter(w => w.bones.length >= 2);
+const spoken = vocabulary([
+  ...sections.flatMap(([, words]) => words),
+  ...index.flatMap(([, [ar, en, ...aliases]]) => [...ar.split(' '), ...en.split(' '), ar, en, ...aliases]),
+]);
 /** The word we know that sounds most like this one, or null. The shorter a word, the closer it must be. */
-function heard(term) {
+export function heard(term, among = spoken) {
   // Different digits side by side are a part number. In chat a digit is a letter, alone or doubled: ba55a5.
   if (term.length < 3 || term.length > 24 || /[^\p{L}\d]|(\d)(?!\1)\d/u.test(term)) return null;
   let best = null,
@@ -590,7 +592,7 @@ function heard(term) {
     const bones = consonants(said);
     if (bones.length < 2) continue;
     const limit = bones.length === 2 ? 0.5 : bones.length === 3 ? 0.6 : 1;
-    for (const w of spoken) {
+    for (const w of among) {
       if (Math.abs(w.bones.length - bones.length) > 1) continue;
       const [a, b] = [bones[0], w.bones[0]];
       if (a !== b && !near.has(a + b) && !'q3h'.includes(a) && !'q3h'.includes(b)) continue;

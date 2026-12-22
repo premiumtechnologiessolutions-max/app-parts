@@ -43,9 +43,18 @@ test('to anyone but an admin every address answers 404, before the request is ev
   const source = readFileSync(new URL('../src/app-routes.mjs', import.meta.url), 'utf8');
   const paths = [
     ['GET', ''],
-    ...['orders', 'parts', `parts/${id}`, 'suppliers', `suppliers/${id}`, 'searches', 'log', 'access'].map(
-      p => ['GET', p],
-    ),
+    ...[
+      'orders',
+      'parts',
+      `parts/${id}`,
+      'suppliers',
+      `suppliers/${id}`,
+      'places',
+      `places/${id}`,
+      'searches',
+      'log',
+      'access',
+    ].map(p => ['GET', p]),
     ...[`orders/${id}/close`, `parts/${id}/fitment`, `parts/${id}/retract`, `parts/${id}/hidden`].map(p => [
       'POST',
       p,
@@ -55,6 +64,9 @@ test('to anyone but an admin every address answers 404, before the request is ev
       p,
     ]),
     ['PUT', `parts/${id}`],
+    ['POST', 'places'],
+    ['PUT', `places/${id}`],
+    ['DELETE', `places/${id}`],
     ['DELETE', `suppliers/${id}/devices/${id}`],
     ['DELETE', `access/${id}`],
   ];
@@ -72,6 +84,11 @@ test('to anyone but an admin every address answers 404, before the request is ev
     asked.every(sql => /^SELECT name FROM admins/.test(sql)),
     'nothing was looked up for them',
   );
+});
+test('the directory’s side of it reads places and reports, and says nothing about who sent them', () => {
+  const sql = readFileSync(new URL('../src/admin-places.mjs', import.meta.url), 'utf8');
+  assert.deepEqual([...new Set(sql.match(/(?<=FROM )\w+/g))].sort(), ['place_reports', 'service_places']);
+  assert.doesNotMatch(sql, /suggested_by|account_id/);
 });
 test('nothing here can show who an order is for', () => {
   const sql = readFileSync(new URL('../src/admin.mjs', import.meta.url), 'utf8');

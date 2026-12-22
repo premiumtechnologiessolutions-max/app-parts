@@ -6,8 +6,6 @@ import { createVehicleRepository } from './vehicle-repository.mjs';
 import { createGarageRoute } from './garage-route.mjs';
 import { createGarageService } from './garage-service.mjs';
 import { createGarageRepository } from './garage-repository.mjs';
-import { createMaintenanceService } from './maintenance.mjs';
-import { createMaintenanceRoute } from './maintenance-route.mjs';
 import { createCatalogRoute } from './catalog-route.mjs';
 import { createPartsRoute } from './parts-route.mjs';
 import { createOffersRoute } from './offers-route.mjs';
@@ -65,10 +63,6 @@ export function createApplication({
     authenticate: (_, req) => authenticateRequest(req),
     garage: createGarageService(createGarageRepository(client)),
   });
-  const maintenanceRoute = createMaintenanceRoute({
-    authenticate: (_, req) => authenticateRequest(req),
-    maintenance: createMaintenanceService(client),
-  });
   const catalogRoute = createCatalogRoute({ client });
   const partsRoute = createPartsRoute({ client });
   const offersRoute = createOffersRoute({ client });
@@ -93,7 +87,6 @@ export function createApplication({
       (await offersRoute(req)) ??
       (await partsRoute(req)) ??
       (await catalogRoute(req)) ??
-      (await maintenanceRoute(req)) ??
       (await garageRoute(req)) ??
       (await vehicleRoute(req)),
   });

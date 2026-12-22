@@ -1,4 +1,5 @@
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
+import { nameOfTopic } from '../../../packages/domain/src/car-book.mjs';
 
 // What each notification says. A lock screen is public, so it never carries a customer's name, phone or address.
 const words = {
@@ -15,6 +16,15 @@ const words = {
     declined: o => ['المورّد ما قدر يكمّل الطلب', `${o.part}. ما دفعت شي، فيك تجرّب مورّد تاني.`],
     closed: o => ['وقّفنا الطلب', `${o.part}. ما كمل بوقتو. ما دفعت شي، وفيك تجرّب مورّد تاني.`],
     stopped: o => ['وقّفنا طلب ما تحرّك', `${o.part}. رجعت عالمخزون، فما تبعتها.`],
+    due: (car, late, soon) => [
+      `${car}: ${late.length ? 'صار وقتها' : 'قرّب الوقت'}`,
+      [
+        late.length && soon.length ? `صار وقت: ${late.join('، ')}` : late.join('، '),
+        soon.length && late.length ? `وقرّب: ${soon.join('، ')}` : soon.join('، '),
+      ]
+        .filter(Boolean)
+        .join('. '),
+    ],
     plus: ' + التوصيل',
   },
   en: {
@@ -42,6 +52,15 @@ const words = {
       'We closed an order that stood still',
       `${o.part}. It is back in your stock, so do not send it.`,
     ],
+    due: (car, late, soon) => [
+      `${car}: ${late.length ? 'it is time' : 'coming up'}`,
+      [
+        late.length && soon.length ? `Due: ${late.join(', ')}` : late.join(', '),
+        soon.length && late.length ? `Soon: ${soon.join(', ')}` : soon.join(', '),
+      ]
+        .filter(Boolean)
+        .join('. '),
+    ],
     plus: ' + delivery',
   },
 };
@@ -54,6 +73,13 @@ export function writeNotice(row) {
   if (row.notice === 'hello') {
     const [title, body] = w.hello();
     return { title, body, lang: row.lang, tag: 'hello', url: row.sells ? '/supplier' : '/' };
+  }
+  if (row.notice === 'due') {
+    const named = state => row.detail.filter(d => d.state === state).map(d => nameOfTopic(d, row.lang)),
+      { make, makeAr, model, modelAr } = row.car,
+      car = row.lang === 'ar' ? `${makeAr ?? make} ${modelAr ?? model}` : `${make} ${model}`;
+    const [title, body] = w.due(car, named('late'), named('soon'));
+    return { title, body, lang: row.lang, tag: row.vehicleId, url: `/garage/${row.vehicleId}` };
   }
   // Inside an Arabic sentence $35 would otherwise be drawn as 35$.
   const say = minor => (row.lang === 'ar' ? `\u2066${dollars(minor)}\u2069` : dollars(minor));

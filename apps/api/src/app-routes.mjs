@@ -1,8 +1,10 @@
-import { createRoutes, withHeaders } from './http-routes.mjs';
+import { asFile, createRoutes, withHeaders } from './http-routes.mjs';
 import { createShop } from './shop.mjs';
 import { createCustomer } from './customer.mjs';
 import { createRoadsideRequest } from './roadside-request.mjs';
 import { createSupplierDesk } from './supplier-desk.mjs';
+import { createCarBook } from './car-book.mjs';
+import { createPlaces } from './places.mjs';
 import { createAdmin } from './admin.mjs';
 import { createPushSubscriptions } from './push.mjs';
 import { createPhoneCodes } from './phone-codes.mjs';
@@ -30,6 +32,8 @@ export function createAppRoutes({
   const shop = createShop(client),
     me = createCustomer(client, { codes: !!codes }),
     phones = createPhoneCodes(client, { send: codes, logger }),
+    book = createCarBook(client),
+    places = createPlaces(client),
     desk = createSupplierDesk(client),
     admin = createAdmin(client),
     devices = createPushSubscriptions(client, push ?? {}),
@@ -100,6 +104,22 @@ export function createAppRoutes({
       },
 
       {
+        method: 'GET',
+        path: '/v1/shop/places',
+        auth: false,
+        limit: browse,
+        handle: ({ query }) => places.list(query),
+      },
+      // A car's history, for whoever its owner sent the link to.
+      {
+        method: 'GET',
+        path: '/v1/shop/history/:token',
+        auth: false,
+        limit: browse,
+        handle: ({ params }) => book.shared(params.token),
+      },
+
+      {
         method: 'POST',
         path: '/v1/session',
         auth: false,
@@ -124,6 +144,63 @@ export function createAppRoutes({
         path: '/v1/me/vehicles/:id',
         limit: write,
         handle: ({ ctx, params }) => me.removeVehicle(ctx, params.id),
+      },
+      ...[
+        ['GET', '', ({ ctx, params }) => book.book(ctx, params.id)],
+        ['POST', '/entries', ({ ctx, params, body }) => book.addEntry(ctx, params.id, body)],
+        ['PUT', '/reminders', ({ ctx, params, body }) => book.setReminder(ctx, params.id, body)],
+        ['PUT', '/odometer', ({ ctx, params, body }) => book.setOdometer(ctx, params.id, body)],
+        ['POST', '/share', ({ ctx, params }) => book.share(ctx, params.id), false],
+        ['DELETE', '/share', ({ ctx, params }) => book.unshare(ctx, params.id)],
+        ['DELETE', '/entries/:entry', ({ ctx, params }) => book.removeEntry(ctx, params.id, params.entry)],
+        [
+          'DELETE',
+          '/reminders/:reminder',
+          ({ ctx, params }) => book.removeReminder(ctx, params.id, params.reminder),
+        ],
+        [
+          'GET',
+          '/reminders.ics',
+          async ({ ctx, params, query }) =>
+            asFile(
+              'text/calendar; charset=utf-8',
+              await book.calendar(ctx, params.id, query.get('lang') === 'en' ? 'en' : 'ar'),
+            ),
+        ],
+      ].map(([method, path, handle, body]) => ({
+        method,
+        path: '/v1/me/cars/:id' + path,
+        limit: method === 'GET' ? browse : write,
+        body,
+        handle,
+      })),
+      { method: 'GET', path: '/v1/me/people', limit: browse, handle: ({ ctx }) => places.people(ctx) },
+      {
+        method: 'POST',
+        path: '/v1/me/people',
+        limit: write,
+        status: 201,
+        handle: ({ ctx, body }) => places.keepPerson(ctx, body),
+      },
+      {
+        method: 'DELETE',
+        path: '/v1/me/people/:id',
+        limit: write,
+        handle: ({ ctx, params }) => places.dropPerson(ctx, params.id),
+      },
+      {
+        method: 'POST',
+        path: '/v1/me/places',
+        limit: scarce,
+        limitBy: 'address',
+        status: 201,
+        handle: ({ ctx, body }) => places.suggest(ctx, body),
+      },
+      {
+        method: 'POST',
+        path: '/v1/me/places/:id/report',
+        limit: write,
+        handle: ({ ctx, params, body }) => places.report(ctx, params.id, body),
       },
       { method: 'GET', path: '/v1/me/orders', limit: browse, handle: ({ ctx }) => me.orders(ctx) },
       {
@@ -300,6 +377,8 @@ export function createAppRoutes({
         ['/suppliers/:id', ({ ctx, params }) => admin.supplier(ctx, params.id)],
         ['/searches', ({ ctx }) => admin.searches(ctx)],
         ['/log', ({ ctx }) => admin.log(ctx)],
+        ['/places', ({ ctx }) => admin.places(ctx)],
+        ['/places/:id', ({ ctx, params }) => admin.place(ctx, params.id)],
         ['/access', ({ ctx }) => admin.access(ctx)],
       ].map(([path, handle]) => ({ method: 'GET', path: '/v1/admin' + path, limit: browse, handle })),
       ...[
@@ -314,6 +393,8 @@ export function createAppRoutes({
           '/suppliers/:id/status',
           ({ ctx, params, body }) => admin.supplierStatus(ctx, params.id, body),
         ],
+        ['POST', '/places', ({ ctx, body }) => admin.savePlace(ctx, null, body)],
+        ['PUT', '/places/:id', ({ ctx, params, body }) => admin.savePlace(ctx, params.id, body)],
         ['POST', '/searches/forget', ({ ctx, body }) => admin.forgetSearch(ctx, body)],
       ].map(([method, path, handle]) => ({ method, path: '/v1/admin' + path, limit: write, handle })),
       ...[
@@ -323,6 +404,7 @@ export function createAppRoutes({
           '/suppliers/:id/devices/:device',
           ({ ctx, params }) => admin.removeDevice(ctx, params.id, params.device),
         ],
+        ['DELETE', '/places/:id', ({ ctx, params }) => admin.hidePlace(ctx, params.id)],
         ['DELETE', '/access/:id', ({ ctx, params }) => admin.revoke(ctx, params.id)],
       ].map(([method, path, handle]) => ({
         method,

@@ -12,11 +12,12 @@ import { catalogue } from './views/catalogue.js';
 import { partPage } from './views/shop.js';
 import { checkout } from './views/checkout.js';
 import { orders, orderPage } from './views/orders.js';
-import { garage, addCar, carHistory } from './views/garage.js';
+import { garage, addCar } from './views/garage.js';
 import { roadside } from './views/roadside.js';
 import { pushSync } from './push.js';
 
-// The last word names the outline shown while the screen is on its way; see `outlines` in components.js.
+// The fourth word names the outline shown while the screen is on its way; see `outlines` in components.js. The fifth,
+// `alone`, marks a screen that opens without the server: it is needed most where there is no signal.
 const catalogueShape = q => (q.has('kind') || q.has('q') ? 'cards' : q.has('zone') ? 'finds' : 'tiles');
 const wizardShape = q => (q.has('year') ? 'form' : 'wizard');
 const routes = [
@@ -28,8 +29,17 @@ const routes = [
   ['/orders/:id', orderPage, 'orders', 'order'],
   ['/garage', garage, 'garage', 'cars'],
   ['/garage/add', addCar, 'garage', wizardShape],
-  ['/garage/:id', carHistory, 'garage', 'form'],
-  ['/roadside', roadside, '', 'form'],
+  ['/garage/:id', async ctx => (await import('./views/book.js')).book(ctx), 'garage', 'form'],
+  ['/car/:token', async ctx => (await import('./views/car-history.js')).carHistory(ctx), '', 'rows'],
+  ['/services', async ctx => (await import('./views/services.js')).servicesPage(ctx), 'services', 'rows'],
+  [
+    '/services/suggest',
+    async ctx => (await import('./views/services.js')).suggestPage(ctx),
+    'services',
+    'form',
+  ],
+  ['/lights', async ctx => (await import('./views/lights.js')).lightsPage(ctx), 'services', 'rows', 'alone'],
+  ['/roadside', roadside, '', 'form', 'alone'],
   // Loaded only when asked for: customers never download these.
   ['/supplier', async ctx => (await import('./views/supplier.js')).supplier(ctx), 'shop', 'order'],
   ['/supplier/shop', async ctx => (await import('./views/supplier.js')).supplierShop(ctx), 'shop', 'form'],
@@ -80,9 +90,23 @@ const routes = [
     'admin',
     'form',
   ],
+  ['/admin/places', async ctx => (await import('./views/admin-places.js')).adminPlaces(ctx), 'admin', 'rows'],
+  [
+    '/admin/places/add',
+    async ctx => (await import('./views/admin-places.js')).adminPlace({ ...ctx, params: {} }),
+    'admin',
+    'form',
+  ],
+  [
+    '/admin/places/:id',
+    async ctx => (await import('./views/admin-places.js')).adminPlace(ctx),
+    'admin',
+    'form',
+  ],
   ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'tiles'],
-].map(([p, view, tab, shape]) => ({
+].map(([p, view, tab, shape, alone]) => ({
   view,
+  alone: !!alone,
   shape,
   tab,
   re: new RegExp('^' + p.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '/?$'),
@@ -90,12 +114,14 @@ const routes = [
 const tabs = [
   ['home', '/'],
   ['parts', '/parts'],
+  ['services', '/services'],
   ['orders', '/orders'],
   ['garage', '/garage'],
 ];
 /** A device that belongs to a shop, or to an admin, always has the way back to it. The shop's says how many wait. */
 const myTabs = () => [
-  ...tabs,
+  // Six is what fits a phone. A shop's or an admin's device finds the services on its home screen.
+  ...(store.suppliers.length && store.admin ? tabs.filter(([k]) => k !== 'services') : tabs),
   ...(store.suppliers.length ? [['shop', '/supplier']] : []),
   ...(store.admin ? [['admin', '/admin']] : []),
 ];
@@ -182,7 +208,9 @@ async function render({ keepScroll = false, restore = false } = {}) {
     }
   }, 180);
   try {
-    await booted();
+    await booted().catch(e => {
+      if (!hit?.[0].alone) throw e;
+    });
     chrome(hit?.[0].tab);
     page = hit
       ? await hit[0].view({
@@ -230,7 +258,12 @@ async function render({ keepScroll = false, restore = false } = {}) {
     if (started) main.focus({ preventScroll: true });
   }
   started = true;
+  idle(warm);
 }
+/** What a driver needs when something breaks is fetched before it does: afterwards there may be no signal. */
+const warm = () =>
+  Promise.all([import('./views/lights.js'), import('./service-components.js')]).catch(() => {});
+const idle = work => (window.requestIdleCallback ?? setTimeout)(work);
 /** Brings the page up to date without losing what is half typed on it. */
 async function refresh() {
   if (!settled) return;
@@ -296,7 +329,8 @@ document.addEventListener('click', e => {
     e.metaKey ||
     e.ctrlKey ||
     e.shiftKey ||
-    e.altKey
+    e.altKey ||
+    a.target
   )
     return;
   e.preventDefault();

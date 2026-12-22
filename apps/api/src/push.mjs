@@ -87,7 +87,9 @@ export function createPushWorker({ client, send, logger = console }) {
         d.order_id AS "orderId",o.state,c.confirmed_at IS NOT NULL AS confirmed,c.agreed_at IS NOT NULL AS agreed,
         c.delivery_minor::text AS "deliveryMinor",l.quantity::int AS quantity,l.unit_minor::text AS "unitMinor",
         p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",g.name AS supplier,
-        EXISTS(SELECT 1 FROM memberships m WHERE m.account_id=s.account_id AND m.role='supplier') AS sells
+        EXISTS(SELECT 1 FROM memberships m WHERE m.account_id=s.account_id AND m.role='supplier') AS sells,
+        d.vehicle_id AS "vehicleId",d.detail,
+        (SELECT jsonb_build_object('make',x.make,'makeAr',x.make_ar,'model',x.model,'modelAr',x.model_ar) FROM vehicles v JOIN vehicle_variants x ON x.id=v.variant_id WHERE v.id=d.vehicle_id AND v.archived_at IS NULL) AS car
        FROM take_push($1) d JOIN push_subscriptions s ON s.id=d.subscription_id
        LEFT JOIN cod_orders c ON c.order_id=d.order_id LEFT JOIN orders o ON o.id=c.order_id LEFT JOIN order_lines l ON l.order_id=o.id
        LEFT JOIN inventory_reservations r ON r.id=l.reservation_id LEFT JOIN supplier_offers so ON so.id=r.offer_id
@@ -102,7 +104,8 @@ export function createPushWorker({ client, send, logger = console }) {
         const late =
           (row.notice === 'placed' && (row.confirmed || row.state !== 'processing')) ||
           (['agreed', 'confirmed'].includes(row.notice) && row.state !== 'processing') ||
-          (row.notice === 'shipped' && row.state !== 'shipped');
+          (row.notice === 'shipped' && row.state !== 'shipped') ||
+          (row.notice === 'due' && !row.car);
         if (late) return settle(row, 'sent_at');
         try {
           const status = await send(row, writeNotice(row));
@@ -120,8 +123,8 @@ export function createPushWorker({ client, send, logger = console }) {
   };
 }
 
-/** Runs the worker until stopped. `stop` waits for the round in progress. */
-export function runPush(work, { every = 3000, logger = console } = {}) {
+/** Runs a worker until stopped, again at once after a round that was `full`. `stop` waits for the round in progress. */
+export function runPush(work, { every = 3000, full = BATCH, logger = console } = {}) {
   let timer,
     stopped = false,
     round;
@@ -132,7 +135,7 @@ export function runPush(work, { every = 3000, logger = console } = {}) {
     } catch (e) {
       logger.error({ code: 'PUSH_ROUND_FAILED', error: e?.name, sqlState: e?.code });
     }
-    if (!stopped) timer = setTimeout(start, tried === BATCH ? 0 : every);
+    if (!stopped) timer = setTimeout(start, tried === full ? 0 : every);
   };
   const start = () => (round = next());
   start();

@@ -2,7 +2,7 @@ import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { refreshMe } from '../app.js';
-import { t, when } from '../i18n.js';
+import { t } from '../i18n.js';
 import { carAnswers, yearAnswers, findCars } from '../car-answers.js';
 import { engines } from '../domain/engine.mjs';
 import { carPhoto, icon } from '../visuals.js';
@@ -16,8 +16,8 @@ export async function garage({ reload }) {
   ${
     cars.length
       ? html`<ul class="cars">${cars.map(
-          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c)}<div class="actions">
-   ${store.car?.id === c.id ? html`<span class="fit verified">${icon('check')}${t.active}</span>` : html`<button class="textlink" type="button" data-use="${c.id}">${t.use}</button>`}<a class="textlink" href="/garage/${c.id}">${t.history}</a><button class="textlink" type="button" data-remove="${c.id}">${t.remove}</button></div></li>`,
+          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c)}<a class="btn plain wide" href="/garage/${c.id}">${icon('pen')}${t.history}</a><div class="actions">
+   ${store.car?.id === c.id ? html`<span class="fit verified">${icon('check')}${t.active}</span>` : html`<button class="textlink" type="button" data-use="${c.id}">${t.use}</button>`}<button class="textlink" type="button" data-remove="${c.id}">${t.remove}</button></div></li>`,
         )}</ul><p class="small muted section">${t.photoNote}</p>`
       : empty(
           t.noCars,
@@ -169,41 +169,3 @@ const carForm = car =>
     ${field('nick', t.nick, html`<input class="input" id="nick" name="nick" maxlength="80" aria-describedby="nick-h" />`, t.nickHint)}
     <button class="btn wide">${t.saveCar}</button>
   </form>`;
-export async function carHistory({ params, reload }) {
-  const car = store.garage.find(c => c.id === params.id);
-  if (!car) throw Object.assign(new Error('missing'), { code: 'NOT_FOUND', status: 404 });
-  const rows = await api.history(car.id),
-    now = new Date(),
-    today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  return {
-    title: t.history,
-    body: html`<div class="wrap split"><section class="stack"><div class="carcard"><div class="mycar">${carLabel(car)}</div>${carPhoto(car)}</div><h1>${t.history}</h1>
-  ${rows.length ? html`<ul class="rows">${rows.map(r => html`<li class="entry"><div><p class="small muted">${when(r.performed_at)}</p><h3>${r.category}</h3>${r.description !== r.category ? html`<p>${r.description}</p>` : ''}${r.odometer_km != null ? html`<p class="small muted"><span class="ltr">${r.odometer_km.toLocaleString('en-US')} km</span></p>` : ''}</div></li>`)}</ul>` : empty(t.noHistory, t.noHistoryBody, '', 'air_filter')}</section>
-  <form class="stack section receipt"><h2>${t.addHistory}</h2><div class="field"><label for="what">${t.what}</label><input class="input" id="what" name="what" maxlength="80" required></div>
-   <div class="two"><div class="field"><label for="date">${t.when}</label><input class="input" id="date" name="date" type="date" max="${today}" value="${today}" required></div><div class="field"><label for="km">${t.km}</label><input class="input" id="km" name="km" type="number" inputmode="numeric" min="0" max="2000000" dir="ltr"></div></div>
-   <div class="field"><label for="more">${t.details}</label><textarea class="input" id="more" name="more" maxlength="2000"></textarea></div><button class="btn wide">${t.saveHistory}</button></form></div>`,
-    mount(root) {
-      $('form', root).addEventListener('submit', e => {
-        e.preventDefault();
-        const f = e.target,
-          what = f.what.value.trim();
-        if (!what) return;
-        // Midnight local time is never in the future, even when logging today's repair.
-        busy($('.btn', f), async () => {
-          try {
-            await api.addHistory(car.id, {
-              category: what,
-              description: f.more.value.trim() || what,
-              performedAt: new Date(f.date.value + 'T00:00:00').toISOString(),
-              ...(f.km.value && { odometerKm: Number(f.km.value) }),
-            });
-            toast(t.historySaved);
-            reload();
-          } catch (err) {
-            fail(err);
-          }
-        });
-      });
-    },
-  };
-}

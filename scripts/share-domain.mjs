@@ -12,6 +12,9 @@ export const shared = [
   'guide.mjs',
   'engine.mjs',
   'admin.mjs',
+  'car-book.mjs',
+  'services.mjs',
+  'warning-lights.mjs',
 ].map(f => [
   new URL('../packages/domain/src/' + f, import.meta.url),
   new URL('../apps/web/public/js/domain/' + f, import.meta.url),

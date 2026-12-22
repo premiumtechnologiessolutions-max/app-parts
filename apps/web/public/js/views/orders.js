@@ -1,4 +1,5 @@
 import { html } from '../html.js';
+import { store } from '../store.js';
 import { api } from '../api.js';
 import { t, pick, money, when } from '../i18n.js';
 import { spokenPhone } from '../domain/phone.mjs';
@@ -26,7 +27,12 @@ export async function orders() {
 }
 /** The step each order was on when it was last on screen, so that news is seen to happen. */
 const seen = new Map();
-export async function orderPage({ params, reload, refresh }) {
+/** The car in the garage that an order was for, or the chosen one when the order names none. */
+const carOf = o =>
+  o.car
+    ? store.garage.find(c => c.make === o.car.make && c.model === o.car.model && c.year === o.car.year)
+    : store.car;
+export async function orderPage({ params, go, reload, refresh }) {
   const o = await api.order(params.id),
     step = currentStep(o),
     dead = o.state === 'cancelled',
@@ -53,9 +59,26 @@ export async function orderPage({ params, reload, refresh }) {
   <div class="receipt stack"><div class="brief">${partPhoto(o.kind)}<div><h2>${pick(o.name)}</h2><span class="small muted">${partNo(o)}</span></div></div>
    <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${o.quantity}</dd>${dead ? '' : html`<dt>${t.pay}</dt><dd><span class="price">${money(o.dueMinor)}</span> ${o.deliveryMinor === null ? t.plusDelivery : t.withDelivery}</dd>`}<dt>${t.deliverTo}</dt><dd>${o.fullName}<br>${t.gov[o.governorate]}، ${o.address}<br><span class="ltr">${spokenPhone(o.phone)}</span>${o.proof === 'proved' ? html`<br>${proofTag(true)}` : ''}</dd></dl></div>
   <ol class="log rows">${o.events.map(e => html`<li><strong>${t.step[e.step]}</strong><time class="muted small" datetime="${e.at}">${when(e.at)} <span class="ltr">${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></time></li>`)}</ol>
+  ${step === 'delivered' && carOf(o) ? html`<button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>` : ''}
   ${alerts === 'off' ? html`<button class="btn plain" type="button" data-tell>${icon('bell')}${t.tellMe}</button>` : ''}
   ${step === 'placed' ? html`<button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button>` : ''}${dead ? html`<a class="btn" href="/parts/${o.partId}">${t.pickOffer}</a>` : ''}</div>`,
     mount(root) {
+      const book = $('[data-book]', root);
+      book?.addEventListener('click', () =>
+        busy(book, async () => {
+          const [{ startWriting }, { topicOfKind }] = await Promise.all([
+            import('./book.js'),
+            import('../domain/car-book.mjs'),
+          ]);
+          startWriting(carOf(o).id, {
+            topic: topicOfKind(o.kind),
+            label: pick(o.name),
+            cost: Number(o.dueMinor),
+            note: [pick(o.name), o.manufacturer, o.partNumber].filter(Boolean).join(' '),
+          });
+          await go('/garage/' + carOf(o).id);
+        }),
+      );
       const b = $('[data-cancel]', root);
       b?.addEventListener('click', async () => {
         if (!(await confirmBox(t.cancelSure, t.cancelOrder))) return;

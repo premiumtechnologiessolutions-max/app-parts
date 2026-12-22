@@ -13,6 +13,13 @@ const write = (k, v) => {
     /* private mode */
   }
 };
+const parsed = (k, d) => {
+  try {
+    return JSON.parse(read(k)) ?? d;
+  } catch {
+    return d;
+  }
+};
 export const store = {
   garage: [],
   suppliers: [],
@@ -39,12 +46,30 @@ export const store = {
   set car(id) {
     write('car', id);
   },
+  /** Where services are looked for, as the driver last chose. */
+  get governorate() {
+    return read('governorate', '');
+  },
+  set governorate(v) {
+    write('governorate', v || null);
+  },
+  /** The driver's own people, kept on the phone too: their numbers are needed most where there is no signal. */
+  get people() {
+    return parsed('people', []);
+  },
+  set people(v) {
+    write('people', JSON.stringify(v));
+  },
+  /** What was ticked on the round before a season, for one car and one season. */
+  round(key) {
+    return parsed('rounds', {})[key] ?? [];
+  },
+  setRound(key, done) {
+    const rounds = Object.entries(parsed('rounds', {})).filter(([k]) => k !== key);
+    write('rounds', JSON.stringify(Object.fromEntries([...rounds, [key, done]].slice(-10))));
+  },
   get contact() {
-    try {
-      return JSON.parse(read('contact', '{}'));
-    } catch {
-      return {};
-    }
+    return parsed('contact', {});
   },
   set contact(v) {
     write('contact', JSON.stringify(v));

@@ -368,6 +368,21 @@ export function proofPanel(state, { phone, again = 0, shown, second = false }) {
   </section>`;
 }
 
+const help = { services: 'services', lights: 'light' };
+/** The ways out of trouble that are not a part: someone who can help, and what a light means. */
+export const helpRows = (which = Object.keys(help)) =>
+  html`<ul class="rows say">
+    ${which.map(
+      k =>
+        html`<li>
+          <a href="/${k}"
+            ><span class="shot mark">${icon(help[k])}</span><span>${t.help[k][0]}<br /><small class="muted">${t.help[k][1]}</small></span
+            >${icon('next')}</a
+          >
+        </li>`,
+    )}
+  </ul>`;
+
 const bone = kind => html`<span class="bone ${kind}"></span>`;
 const bones = (list, cls = '') => html`<div class="${cls}">${list.map(bone)}</div>`;
 const many = (n, make) => Array.from({ length: n }, make);

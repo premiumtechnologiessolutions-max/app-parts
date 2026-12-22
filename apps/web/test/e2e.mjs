@@ -11,7 +11,11 @@ import { createReceiver } from '../../api/test/push-receiver.mjs';
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3000',
   shots = process.env.SCREENSHOT_DIR;
 if (shots) mkdirSync(shots, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined }),
+// The whole browser, not Playwright's smaller headless shell: the shell refuses every notification.
+const browser = await chromium.launch({
+    channel: 'chromium',
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+  }),
   errors = [];
 const open = async (o = {}) => {
   const c = await browser.newContext({

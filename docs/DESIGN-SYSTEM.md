@@ -1,4 +1,4 @@
-# App Parts design system
+# 961 Auto Parts design system
 Implemented in `apps/web/public/css`, `js/components.js` and `js/visuals.js`. The first version (flat drawings, heavy display type) was rejected by the owner as unclear and unattractive. This one is not yet tested with real drivers.
 
 ## The idea

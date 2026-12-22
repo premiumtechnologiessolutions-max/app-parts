@@ -1,4 +1,6 @@
-# App Parts
+# 961 Auto Parts
+The name people see is "961 Auto Parts", from `js/brand.js`. It was App Parts before, and technical names such as the repository, the packages and the `X-App-Parts` header still say so: leave them.
+
 Car parts marketplace for Lebanon. A driver adds a car, finds a part that fits, and orders it cash on delivery; a supplier confirms and delivers; an admin confirms fit and looks after what stands still.
 
 ## Read first

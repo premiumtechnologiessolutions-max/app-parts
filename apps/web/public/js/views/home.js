@@ -1,3 +1,4 @@
+import { brand } from '../brand.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -11,7 +12,7 @@ export async function home({ go }) {
   const car = store.car;
   const open = await api.openOrder();
   return {
-    title: 'App Parts',
+    title: brand,
     body: html`<div class="wrap">
  <section class="hero"><div><h1>${t.ask}</h1><p class="muted">${t.askSub}</p>${finder('', true)}</div>
   <div class="bay">${car ? html`<a class="mycar" href="/garage">${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}

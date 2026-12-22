@@ -69,7 +69,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   const n = e.data?.json() ?? {};
   e.waitUntil(
-    self.registration.showNotification(n.title ?? 'App Parts', {
+    self.registration.showNotification(n.title ?? '961 Auto Parts', {
       body: n.body,
       lang: n.lang,
       dir: n.lang === 'en' ? 'ltr' : 'rtl',

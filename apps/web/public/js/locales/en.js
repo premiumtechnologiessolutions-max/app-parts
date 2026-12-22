@@ -95,7 +95,7 @@ export const en = {
     install: [
       'Tap the share button in Safari.',
       'Choose “Add to Home Screen”.',
-      'Open App Parts from the home screen and come back here to turn them on. If it asks for a code, get one from “Add a device”.',
+      'Open 961 Auto Parts from the home screen and come back here to turn them on. If it asks for a code, get one from “Add a device”.',
     ],
     sound: 'A sound for every order',
     soundHint: 'Plays while the page is open, after your first tap on it.',

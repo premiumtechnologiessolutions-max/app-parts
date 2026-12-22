@@ -4,7 +4,7 @@ import { kinds } from './taxonomy.mjs';
 // the part, never a diagnosis of one car. `reviewedBy` stays null until a mechanic has read the entries, and
 // while it is null every screen says so.
 export const guideSource = Object.freeze({
-  writtenBy: 'App Parts',
+  writtenBy: '961 Auto Parts',
   writtenOn: '2026-12-21',
   reviewedBy: null,
 });

@@ -1,3 +1,4 @@
+import { brand, brandIn } from './brand.js';
 import { html } from './html.js';
 import { api } from './api.js';
 import { store } from './store.js';
@@ -185,7 +186,7 @@ async function render({ keepScroll = false, restore = false } = {}) {
       return fail(e);
     }
     page = {
-      title: e.status === 404 ? t.notFound : 'App Parts',
+      title: e.status === 404 ? t.notFound : brand,
       failed: true,
       body: html`<div class="wrap" role="alert">${broken(e)}</div>`,
     };
@@ -197,7 +198,7 @@ async function render({ keepScroll = false, restore = false } = {}) {
   shown = !page.failed;
   main.classList.toggle('enter', started && !keepScroll);
   main.innerHTML = page.body.s;
-  title = page.title === 'App Parts' ? page.title : page.title + ' | App Parts';
+  title = page.title === brand ? brand : `${page.title} | ${brandIn}`;
   nameTab();
   leave = page.mount?.(main) ?? null;
   const y = restore ? restorePage(here, main) : 0;
@@ -216,7 +217,7 @@ async function refresh() {
   await render({ keepScroll: true, restore: true });
   if (at) document.getElementById(at)?.focus({ preventScroll: true });
 }
-let title = 'App Parts';
+let title = brand;
 const nameTab = () => {
   document.title = (store.waiting ? `(${store.waiting}) ` : '') + title;
 };

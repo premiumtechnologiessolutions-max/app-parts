@@ -122,5 +122,5 @@ const icons = {
 export const icon = name =>
   raw(`<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`);
 export const logo = raw(
-  '<span class="logo" role="img" aria-label="App Parts"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10"/><path fill-rule="evenodd" d="M18 7.500l9.100 5.250v10.500L18 28.500l-9.100-5.250v-10.500zM18 13.600a4.400 4.400 0 1 0 0 8.800 4.400 4.400 0 0 0 0-8.800z"/></svg><b aria-hidden="true">App Parts</b></span>',
+  '<span class="logo" role="img" aria-label="961 Auto Parts"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10"/><path fill-rule="evenodd" d="M18 7.500l9.100 5.250v10.500L18 28.500l-9.100-5.250v-10.500zM18 13.600a4.400 4.400 0 1 0 0 8.800 4.400 4.400 0 0 0 0-8.800z"/></svg><b aria-hidden="true">961 Auto Parts</b></span>',
 );

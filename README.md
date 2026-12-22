@@ -1,4 +1,4 @@
-# App Parts
+# 961 Auto Parts
 
 Lebanon-first automotive commerce and service platform under development.
 The goal is a consistent customer journey from vehicle identification and part

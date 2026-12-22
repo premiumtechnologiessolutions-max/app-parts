@@ -68,7 +68,7 @@ try {
   await pool.end();
   throw e;
 }
-console.log(`App Parts is listening on http://${config.host}:${config.port}`);
+console.log(`961 Auto Parts is listening on http://${config.host}:${config.port}`);
 const stopPush = config.push
   ? runPush(createPushWorker({ client: pool, send: createPushSender(config.push) }))
   : async () => {};

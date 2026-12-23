@@ -133,7 +133,8 @@ export function createShop(client, { memo = createMemo() } = {}) {
       return { ...Object.fromEntries(same), ...(await lowest(other, variant)) };
     },
     async parts(query) {
-      const f = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit']);
+      const f = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit', 'side']);
+      if (f.side && !['left', 'right'].includes(f.side)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.zone && !zones.includes(f.zone)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.kind && !Object.hasOwn(kinds, f.kind)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.condition && !conditions.includes(f.condition)) throw new ServiceError('INVALID_FILTER', 400);
@@ -151,13 +152,27 @@ export function createShop(client, { memo = createMemo() } = {}) {
     FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
     LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition FROM ${live}
       WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
-    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${text ? ` AND p.id IN ${named(6)}` : ''}
+    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${f.side ? ' AND p.description ~* $' + (text ? 7 : 6) : ''}${text ? ` AND p.id IN ${named(6)}` : ''}
      AND ($4::uuid IS NULL OR NOT ${evidence('incompatible')})
      AND (NOT $2::boolean OR ${evidence('verified')} OR ${claim})
     GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
     ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 WHEN ${evidence('verified')} THEN 0 WHEN ${claim} THEN 1 ELSE 2 END,count(o.id)>0 DESC,min(o.unit_minor),p.id
     LIMIT ${PAGE + 1}`,
-        [wanted, !!f.fit, CURRENCY, f.variant ?? null, f.condition ?? null, ...(text ? [piece(text)] : [])],
+        [
+          wanted,
+          !!f.fit,
+          CURRENCY,
+          f.variant ?? null,
+          f.condition ?? null,
+          ...(text ? [piece(text)] : []),
+          ...(f.side
+            ? [
+                f.side === 'left'
+                  ? '(?:^|[^[:alnum:]])(left|lh|gauche|شمال|يسار|الشمال|اليسار)(?:$|[^[:alnum:]])'
+                  : '(?:^|[^[:alnum:]])(right|rh|droite?|يمين|اليمين)(?:$|[^[:alnum:]])',
+              ]
+            : []),
+        ],
       );
       const rows = r.rows.slice(0, PAGE);
       const fit = await fitment(

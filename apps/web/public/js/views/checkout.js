@@ -49,7 +49,7 @@ export async function checkout({ params, query, go }) {
         ${field('governorate', t.governorate, html`<select class="input" id="governorate" name="governorate" aria-describedby="${told('governorate')}"><option value="">${t.choose}</option>${Object.entries(t.gov).map(([k, v]) => html`<option value="${k}" ${saved.governorate === k ? html`selected` : ''}>${v}</option>`)}</select>`)}
         ${field('address', t.address, html`<textarea class="input" id="address" name="address" maxlength="300" autocomplete="street-address" aria-describedby="${told('address', true)}">${saved.address}</textarea>`, t.addressHint)}
         ${field('note', t.note, html`<input class="input" id="note" name="note" maxlength="500" aria-describedby="${told('note')}" value="${saved.note}">`)}
-        ${priceLines(total)}
+        ${priceLines(total)}<p class="notice">${t.approvalNote}</p>
         <div data-problem role="alert"></div>
         <button class="btn wide">${t.place}</button>
         <p class="small muted">${t.shareNote}</p>

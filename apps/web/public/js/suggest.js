@@ -9,6 +9,12 @@ export function mountSuggest(form, go) {
   const input = form.elements.q,
     list = form.querySelector('.suggest');
   let at = -1;
+  const choose = option => {
+    const value = input.value.trim();
+    const url = new URL(option.dataset.to, location.origin);
+    if (url.searchParams.has('kind') && /\s/.test(value)) url.searchParams.set('q', value);
+    go(url.pathname + url.search);
+  };
   const options = () => [...list.children];
   const mark = i => {
     at = i;
@@ -43,13 +49,13 @@ export function mountSuggest(form, go) {
     if (at < 0) return show([]);
     e.preventDefault();
     e.stopImmediatePropagation();
-    go(options()[at].dataset.to);
+    choose(options()[at]);
   });
   // Pressing an option must not take the focus first: that would close the list under the finger.
   list.addEventListener('pointerdown', e => e.preventDefault());
   list.addEventListener('click', e => {
     const o = e.target.closest('[data-to]');
-    if (o) go(o.dataset.to);
+    if (o) choose(o);
   });
   form.addEventListener('focusout', e => form.contains(e.relatedTarget) || show([]));
 }

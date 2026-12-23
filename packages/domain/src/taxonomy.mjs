@@ -20,13 +20,26 @@ export const kinds = Object.freeze({
     zone: 'brakes',
     ar: 'كوليهات بريك',
     en: 'Brake pads',
-    aliases: ['فرامات', 'فحمات', 'كوليه', 'كوليهات', 'كوليات', 'فحمه', 'بريك قدام', 'plaquettes', 'pads'],
+    aliases: [
+      'فرامات',
+      'فحمات',
+      'كوليه',
+      'كوليهات',
+      'كوليات',
+      'فحمه',
+      'بريك قدام',
+      'plaquettes',
+      'plaquette',
+      'koulier',
+      'بلاكات',
+      'pads',
+    ],
   },
   brake_disc: {
     zone: 'brakes',
     ar: 'ديسك بريك',
     en: 'Brake disc',
-    aliases: ['ديسكات', 'ديسك', 'disque', 'disc', 'rotor'],
+    aliases: ['ديسكات', 'ديسك', 'disque', 'disques', 'disc', 'rotor'],
   },
   brake_caliper: {
     zone: 'brakes',
@@ -608,7 +621,8 @@ export function heard(term, among = spoken) {
  * read as the one it sounds like, and counts for less than a word that was typed as we know it.
  */
 export function matchKinds(query) {
-  const asked = normalizeTerm(query);
+  // The generic French suffix otherwise outscores the actual part noun.
+  const asked = normalizeTerm(query).replace(/\b(plaquettes?|disques?)\s+de\s+freins?\b/g, '$1');
   if (notPartNames.has(asked)) return [];
   const terms = asked
     .split(/\s+/)

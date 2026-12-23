@@ -104,6 +104,27 @@ const weak = await (async () => {
   };
 })();
 try {
+  const searcher = await open();
+  await searcher.goto(base);
+  await searcher.locator('[data-symptoms]').click();
+  await searcher.locator('[data-options] a').first().waitFor();
+  await searcher.locator('.finder input').fill('كوليات كورولا 2016');
+  await searcher.locator('.suggest [role=option]').first().click();
+  await searcher.locator('.search-car a').waitFor();
+  await snap(searcher, 'car-suggestion');
+  await searcher.locator('.search-car a').click();
+  await searcher.locator('#nick').waitFor();
+  await searcher.locator('form .btn').click();
+  await searcher.locator('.mine .mycar').waitFor();
+  assert.equal(await searcher.locator('.finder input').inputValue(), 'كوليات كورولا 2016');
+  assert.match(await searcher.locator('.mine').innerText(), /2016/);
+  await searcher.goto(base + '/parts?q=' + encodeURIComponent('مراية يمين'));
+  await searcher.locator('a[href*="side=any"]').first().click();
+  await searcher.waitForURL('**/*side=any*');
+  await searcher.goto(base + '/roadside');
+  await searcher.locator('.calls').waitFor();
+  assert.equal(await searcher.locator('[data-locate],[data-send]').count(), 0);
+  await searcher.context().close();
   const buyer = await open();
   await buyer.goto(base);
   await buyer.locator('.spots').waitFor();

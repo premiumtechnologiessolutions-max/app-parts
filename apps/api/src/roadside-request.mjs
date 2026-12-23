@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { ServiceError } from './service-error.mjs';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function createRoadsideRequest(client) {
+export function createRoadsideRequest(client, { dispatchAvailable = false } = {}) {
   return async (ctx, input) => {
+    if (!dispatchAvailable) throw new ServiceError('dispatch_unavailable', 503);
     if (ctx?.status !== 'active' || !uuid.test(ctx.accountId ?? ''))
       throw new ServiceError('unauthorized', 401);
     if (

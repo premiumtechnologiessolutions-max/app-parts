@@ -179,7 +179,11 @@ export async function addCar({ query, go }) {
             const c = await api.addCar(car.id, { nickname: nick.value.trim(), engine: engine?.value });
             await refreshMe();
             store.car = c.id;
-            await go('/', { replace: true });
+            const search = query.get('search')?.slice(0, 80);
+            const kind = query.get('partKind');
+            await go(search ? '/parts?' + new URLSearchParams({ q: search, ...(kind && { kind }) }) : '/', {
+              replace: true,
+            });
             toast(t.carSaved);
           } catch (err) {
             fail(err);

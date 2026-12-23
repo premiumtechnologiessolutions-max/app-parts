@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = new URL('../../../', import.meta.url);
 const file = p => fileURLToPath(new URL(p, root));
 const imports = path =>
   [...readFileSync(path, 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*'(\.\.?\/[^']+)'/g)].map(m =>
-    fileURLToPath(new URL(m[1], 'file://' + path)),
+    fileURLToPath(new URL(m[1], pathToFileURL(path))),
   );
 /** Everything that is loaded when `entries` run. */
 function reach(entries) {
@@ -38,12 +38,14 @@ test('every module of the server runs, and every module of the app can be opened
   );
 });
 test('nothing that runs leans on what does not, and the browser never reaches into the server', () => {
-  for (const f of [...server, ...browser]) assert.doesNotMatch(f, /packages\/later|prototypes/, f);
-  for (const f of browser) assert.match(f, /apps\/web\/public\/js\//, f);
+  for (const f of [...server, ...browser])
+    assert.doesNotMatch(f.replaceAll('\\', '/'), /packages\/later|prototypes/, f);
+  for (const f of browser) assert.match(f.replaceAll('\\', '/'), /apps\/web\/public\/js\//, f);
 });
 test('the domain knows nothing of servers, databases or screens', () => {
   for (const f of all('packages/domain/src'))
-    for (const to of imports(f)) assert.match(to, /packages\/domain\/src\//, `${f} imports ${to}`);
+    for (const to of imports(f))
+      assert.match(to.replaceAll('\\', '/'), /packages\/domain\/src\//, `${f} imports ${to}`);
   for (const f of all('packages/domain/src'))
     assert.doesNotMatch(
       readFileSync(f, 'utf8'),

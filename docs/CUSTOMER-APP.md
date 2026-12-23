@@ -149,6 +149,11 @@ A part card shows the lowest price for each condition, new first, and the part p
 
 A lock screen is public, so a notice carries the part, quantity and total and never the customer's name, phone or address. The server posts only to the push services browsers use. Keep the keys: new ones cut off every device until it opens the app again.
 
+## Searching with a car or side
+A single model name and year can suggest a car. The driver explicitly saves or selects it before the fit labels change. Make and model come from the listed catalogue. If the requested year is missing the driver must choose an available year. The search resumes after saving. Side filters apply to mirrors and front/rear lamps. They match words in supplier descriptions, before pagination. A mention of a side is not proof of compatibility. All sides removes this restriction.
+
+Use `LOOK_WORKERS=2 npm run test:look` on a small machine. It checks the same screens with less concurrency.
+
 ## Before real customers
 - Reviewed fitment evidence and real suppliers. The cars are real; every seeded part, price and supplier is invented.
 - A mechanic who reads `guide.mjs` and `warning-lights.mjs` and puts their name in `reviewedBy`.
@@ -158,6 +163,6 @@ A lock screen is public, so a notice carries the part, quantity and total and ne
 - Someone who goes through `/admin` every day: suppliers' parts, fit claims and suggested services wait there, and so do orders nobody answers.
 - A new part needs a part number and one of the kinds in `taxonomy.mjs`.
 - The owner's WhatsApp Business account, to send phone codes. The code is written and tested against a stand-in for Meta, never against Meta itself. Until it is on, numbers are checked for shape, not ownership.
-- Orders a supplier never answers hold stock until someone declines, cancels or closes them. They are listed under `/admin/orders`, and nobody is notified about them yet.
+- Orders a supplier never answers hold stock until someone declines, cancels or closes them. They are listed under `/admin/orders`, and after four hours the buyer sees an overdue notice and can cancel. The admin overview counts unanswered late orders placed in the last seven days and reports median and p90 time to confirmation for orders confirmed in that cohort. The late queue covers older orders too. Staff must still monitor it, contact the shop and close unresolved orders. No automatic expiry or outbound escalation.
 - A privacy notice and a retention period for addresses, roadside locations, car books and the numbers drivers keep.
-- Roadside requests are recorded, but no provider is connected. The screen says so; keep that text until it stops being true.
+- Dispatch is unavailable. The app opens direct calls before configuration or directory responses. Saved contacts and previous requests load independently. New roadside submissions return 503 without storing location. Keep dispatch off until a provider, coverage, escalation and consent flow have been verified.

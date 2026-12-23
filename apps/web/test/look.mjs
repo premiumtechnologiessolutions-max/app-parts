@@ -308,16 +308,27 @@ async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
 let shop;
 try {
   shop = await openShop();
-  await Promise.all([
-    ...['ar', 'en'].flatMap(lang =>
-      [320, 390, 1280].flatMap(width => [check(lang, width), check(lang, width, { shop })]),
-    ),
-    // Colours are the same in both languages and at every width, so the dark ones are judged once.
-    check('ar', 390, { dark: true }),
-    check('ar', 390, { dark: true, shop }),
-    check('en', 320, { hasCar: false }),
-    check('ar', 390, { hasCar: false }),
-  ]);
+  // Keep the same matrix on small development machines without starving a browser tab.
+  const checks = [];
+  for (const language of ['ar', 'en'])
+    for (const width of [320, 390, 1280]) {
+      checks.push(
+        () => check(language, width),
+        () => check(language, width, { shop }),
+      );
+    }
+  checks.push(
+    () => check('ar', 390, { dark: true }),
+    () => check('ar', 390, { dark: true, shop }),
+    () => check('en', 320, { hasCar: false }),
+    () => check('ar', 390, { hasCar: false }),
+  );
+  const workers = Math.max(1, Math.min(checks.length, Number(process.env.LOOK_WORKERS) || 4));
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      while (checks.length) await checks.shift()();
+    }),
+  );
   assert.deepEqual(problems, []);
   console.log(
     `${screens.length + shop.screens.length} screens pass at 3 widths in 2 languages, and in the dark`,

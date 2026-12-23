@@ -223,12 +223,14 @@ async function render({ keepScroll = false, restore = false } = {}) {
     }
   }, 180);
   try {
-    await booted().catch(e => {
+    const ready = booted().catch(e => {
       if (!hit?.[0].alone) throw e;
     });
+    if (hit?.[0].view !== roadside) await ready;
     chrome(hit?.[0].tab);
     page = hit
       ? await hit[0].view({
+          ready,
           params: { ...hit[1].groups },
           query: new URLSearchParams(location.search),
           go,

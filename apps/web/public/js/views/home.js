@@ -17,19 +17,26 @@ export async function home({ go }) {
   return {
     title: brand,
     body: html`<div class="wrap">
- <section class="hero"><div><h1>${t.ask}</h1><p class="muted">${t.askSub}</p>${finder('', true)}</div>
+ <section class="hero"><div><h1>${t.ask}</h1><p class="muted">${t.askSub}</p>${finder('', true)}
+  <div class="quick-help"><button type="button" data-symptoms>${icon('search')}${t.symptomsTitle}${icon('next')}</button>
+  <div hidden data-options><p class="muted small">${t.symptomsSub}</p><ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?zone=${s.zone}">${partPhoto(faces[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></div>
+  ${helpRows()}</div></div>
   <div class="bay">${car ? html`<a class="mycar" href="/garage">${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}
-   ${carSpots(car, z => '/parts?zone=' + z)}
-   ${car ? '' : html`<a class="btn wide" href="/garage/add">${t.addCar}</a><p class="small muted hint">${t.addCarHint}</p>`}</div></section>
- ${open ? html`<section class="section"><div class="head"><h2>${t.openOrder}</h2><a class="textlink" href="/orders/${open.id}">${t.orderDetails}</a></div><div class="receipt stack"><div class="now">${partPhoto(open.kind)}<div><h3>${pick(open.name)}</h3><p class="small muted">${t.stepNote[currentStep(open)]}</p></div></div>${trip(open)}</div></section>` : ''}
+   ${car ? '' : html`<a class="btn wide" href="/garage/add">${t.addCar}</a><p class="small muted hint">${t.addCarHint}</p>`}${carSpots(car, z => '/parts?zone=' + z)}</div></section>
+ ${open ? html`<section class="section"><div class="head"><h2>${t.openOrder}</h2><a class="textlink" href="/orders/${open.id}">${t.orderDetails}</a></div><div class="receipt stack"><div class="now">${partPhoto(open.kind)}<div><h3>${pick(open.name)}</h3><p class="small muted">${open.replyLate ? t.replyLate : t.stepNote[currentStep(open)]}</p></div></div>${trip(open)}</div></section>` : ''}
  ${book ? book.bookCard(car) : ''}
  <section class="section" data-offer hidden></section>
  <section class="section"><div class="head"><h2>${t.sections}</h2><a class="textlink" href="/parts">${t.allParts}</a></div>
   ${sectionTiles()}</section>
- <section class="section">${helpRows()}</section>
- <section class="section"><h2>${t.symptomsTitle}</h2><p class="muted small">${t.symptomsSub}</p><br>
-  <ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?zone=${s.zone}">${partPhoto(faces[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></section></div>`,
+</div>`,
     mount(root) {
+      const toggle = root.querySelector('[data-symptoms]'),
+        choices = root.querySelector('[data-options]');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.addEventListener('click', () => {
+        choices.hidden = !choices.hidden;
+        toggle.setAttribute('aria-expanded', String(!choices.hidden));
+      });
       const stop = watchSpots(root);
       book?.mountBookCard(root, car, go);
       mountSuggest(root.querySelector('.finder'), go);

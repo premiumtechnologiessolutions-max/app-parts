@@ -78,6 +78,8 @@ export const weekFigures = w =>
     [a.stats.delivered, w.delivered],
     [a.stats.stopped, w.stopped],
     [a.stats.answer, spell(w.answerMinutes)],
+    [a.stats.unanswered, w.unanswered],
+    [a.stats.p90, spell(w.p90Minutes ?? null)],
   ]);
 export const supplierFigures = s =>
   figures([

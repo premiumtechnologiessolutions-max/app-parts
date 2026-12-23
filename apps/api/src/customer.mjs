@@ -8,7 +8,9 @@ import { carNow } from './car-book.mjs';
 import { engines } from '../../../packages/domain/src/engine.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 
+import { patience } from '../../../packages/domain/src/admin.mjs';
 const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
+  (o.state='processing' AND c.confirmed_at IS NULL AND (SELECT max(ev.created_at) FROM cod_order_events ev WHERE ev.order_id=o.id)<now()-interval '${patience.placed} hours') AS "replyLate",
   c.agreed_at IS NOT NULL AS agreed,c.delivery_minor::text AS "deliveryMinor",(l.quantity*l.unit_minor+coalesce(c.delivery_minor,0))::text AS "dueMinor",
   CASE WHEN c.confirmed_at IS NOT NULL THEN s.phone END AS "supplierPhone",
   CASE WHEN x.id IS NOT NULL THEN jsonb_build_object('make',x.make,'makeAr',x.make_ar,'model',x.model,'modelAr',x.model_ar,'year',x.model_year,'engine',coalesce(nullif(x.engine_code,''),c.engine_said)) END AS car,

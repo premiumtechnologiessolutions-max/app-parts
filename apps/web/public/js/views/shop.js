@@ -24,7 +24,7 @@ export async function partPage({ params, query, go }) {
     title: pick(p.name),
     body: html`<div class="wrap split">
   <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit)}<div class="named"><h1>${pick(p.name)}</h1><button class="iconbtn" type="button" data-send aria-label="${t.sendPart}">${icon('send')}</button></div>
-   <div data-advice>${fitAdvice(car, first?.fit ?? p.fit)}</div>
+   <p class="muted small">${t.photoOnly}</p><div data-advice>${fitAdvice(car, first?.fit ?? p.fit)}</div>
    <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd>${partNo(p)}</dd><dt>${t.guide.match}</dt><dd>${pick(guide[p.kind].match)}</dd></dl>${guideNote()}</div>
   ${
     p.offers.length

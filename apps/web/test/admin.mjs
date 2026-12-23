@@ -169,6 +169,11 @@ try {
   await db.query("UPDATE cod_order_events SET created_at=now()-interval '9 hours' WHERE order_id=$1", [
     order.id,
   ]);
+  await driver.goto(base + '/orders/' + order.id);
+  await driver.locator('[data-late] [data-cancel]').waitFor();
+  assert.equal(await driver.locator('[data-cancel]').count(), 1);
+  const overview = await call(boss, 'GET', '/v1/admin');
+  assert.ok(overview.week.unanswered >= 1);
   await boss.goto(base + '/admin/orders');
   const row = boss.locator(`[data-order="${order.id}"]`);
   await row.waitFor();

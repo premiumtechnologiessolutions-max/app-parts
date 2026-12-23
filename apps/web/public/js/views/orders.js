@@ -47,6 +47,7 @@ export async function orderPage({ params, go, reload, refresh }) {
     title: t.orderDetails,
     body: html`<div class="wrap narrow stack"><h1>${t.step[step]}</h1><p class="muted">${t.stepNote[step]}</p>
   ${dead ? '' : trip(o, from)}
+  ${step === 'placed' && o.replyLate ? html`<div class="notice stack" role="status" data-late><p>${t.replyLate}</p><button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button></div>` : ''}
   ${
     asked
       ? html`<section class="panel stack"><h2>${t.agreeTitle}</h2>${priceLines(o.totalMinor, o.deliveryMinor)}
@@ -61,7 +62,7 @@ export async function orderPage({ params, go, reload, refresh }) {
   <ol class="log rows">${o.events.map(e => html`<li><strong>${t.step[e.step]}</strong><time class="muted small" datetime="${e.at}">${when(e.at)} <span class="ltr">${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></time></li>`)}</ol>
   ${step === 'delivered' && carOf(o) ? html`<button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>` : ''}
   ${alerts === 'off' ? html`<button class="btn plain" type="button" data-tell>${icon('bell')}${t.tellMe}</button>` : ''}
-  ${step === 'placed' ? html`<button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button>` : ''}${dead ? html`<a class="btn" href="/parts/${o.partId}">${t.pickOffer}</a>` : ''}</div>`,
+  ${step === 'placed' && !o.replyLate ? html`<button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button>` : ''}${dead ? html`<a class="btn" href="/parts/${o.partId}">${t.pickOffer}</a>` : ''}</div>`,
     mount(root) {
       const book = $('[data-book]', root);
       book?.addEventListener('click', () =>
@@ -124,7 +125,7 @@ export async function orderPage({ params, go, reload, refresh }) {
         // Someone typing a code or a number is not interrupted; the next look is soon enough.
         if (document.hidden || document.querySelector('dialog, [data-proof] :focus')) return;
         const next = await api.order(o.id).catch(() => null);
-        if (next && next.version !== o.version) refresh();
+        if (next && (next.version !== o.version || next.replyLate !== o.replyLate)) refresh();
       }, 15000);
       return () => {
         clearInterval(poll);

@@ -115,6 +115,8 @@ export function createAdmin(client) {
           (SELECT count(*)::int FROM organizations WHERE status='active') AS suppliers`),
         rows(`SELECT count(*)::int AS placed,count(*) FILTER (WHERE o.state='delivered')::int AS delivered,
           count(*) FILTER (WHERE o.state='cancelled')::int AS stopped,
+          count(*) FILTER (WHERE o.state='processing' AND c.confirmed_at IS NULL AND ${since}<${limit('placed')})::int AS unanswered,
+          (percentile_cont(0.9) WITHIN GROUP (ORDER BY extract(epoch FROM c.confirmed_at-c.placed_at)/60) FILTER (WHERE c.confirmed_at IS NOT NULL))::int AS "p90Minutes",
           (percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM c.confirmed_at-c.placed_at)/60) FILTER (WHERE c.confirmed_at IS NOT NULL))::int AS "answerMinutes"
          FROM cod_orders c JOIN orders o ON o.id=c.order_id WHERE c.placed_at>now()-interval '7 days'`),
         who(ctx),

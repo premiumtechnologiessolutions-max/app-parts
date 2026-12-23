@@ -109,6 +109,8 @@ test('part filters are checked before the database is asked', async t => {
     'fit=mine',
     'fit=verified&variant=' + offer,
     'sort=price',
+    'side=other',
+    'side=right&side=left',
   ])
     assert.equal((await call('/v1/shop/parts?' + q)).status, 400, q);
 });

@@ -10,13 +10,14 @@ import { $, confirmBox, toast, fail, busy } from '../ui.js';
 import { carLabel, codeCard, empty, field, otherPhone, picks } from '../components.js';
 export async function garage({ reload }) {
   const cars = store.garage;
+  const book = cars.length ? await import('../book-card.js') : null;
   return {
     title: t.garage,
     body: html`<div class="wrap narrow"><div class="head"><h1>${t.yourGarage}</h1>${cars.length ? html`<a class="btn sm" href="/garage/add">${t.addCar}</a>` : ''}</div>
   ${
     cars.length
       ? html`<ul class="cars">${cars.map(
-          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c)}<a class="btn plain wide" href="/garage/${c.id}">${icon('pen')}${t.history}</a><div class="actions">
+          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c)}${book.spendLink(c)}<a class="btn plain wide" href="/garage/${c.id}">${icon('pen')}${t.history}</a><div class="actions">
    ${store.car?.id === c.id ? html`<span class="fit verified">${icon('check')}${t.active}</span>` : html`<button class="textlink" type="button" data-use="${c.id}">${t.use}</button>`}<button class="textlink" type="button" data-remove="${c.id}">${t.remove}</button></div></li>`,
         )}</ul><p class="small muted section">${t.photoNote}</p>`
       : empty(

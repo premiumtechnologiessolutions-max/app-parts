@@ -13,6 +13,7 @@ export const shared = [
   'engine.mjs',
   'admin.mjs',
   'car-book.mjs',
+  'expenses.mjs',
   'car-photo.mjs',
   'services.mjs',
   'warning-lights.mjs',

@@ -30,6 +30,12 @@ const routes = [
   ['/orders', orders, 'orders', 'rows'],
   ['/orders/:id', orderPage, 'orders', 'order'],
   ['/garage', garage, 'garage', 'cars'],
+  [
+    '/garage/:id/expenses',
+    async ctx => (await import('./views/expenses.js')).expenses(ctx),
+    'garage',
+    'rows',
+  ],
   ['/garage/add', addCar, 'garage', wizardShape],
   ['/garage/:id', async ctx => (await import('./views/book.js')).book(ctx), 'garage', 'form'],
   // A long press on the app's picture opens the book of the car in use, whichever that is.
@@ -146,6 +152,7 @@ let turn = 0,
   settled = false; // false while a page is still loading, when there is nothing worth keeping
 
 function chrome(tab) {
+  document.documentElement.classList.toggle('large-type', store.large);
   const en = store.lang === 'en';
   Object.assign(document.documentElement, { lang: store.lang, dir: en ? 'ltr' : 'rtl' });
   $('.skip').textContent = t.skip;
@@ -351,6 +358,14 @@ export function go(to, { replace = false } = {}) {
 }
 
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-type]')) {
+    store.large = !store.large;
+    document.documentElement.classList.toggle('large-type', store.large);
+    const button = e.target.closest('[data-type]');
+    button.setAttribute('aria-pressed', String(store.large));
+    window.dispatchEvent(new Event('resize'));
+    return;
+  }
   if (e.target.closest('.lang')) {
     keepHere();
     store.lang = store.lang === 'en' ? 'ar' : 'en';

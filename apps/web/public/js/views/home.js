@@ -17,9 +17,9 @@ export async function home({ go }) {
   return {
     title: brand,
     body: html`<div class="wrap">
- <section class="hero"><div><h1>${t.ask}</h1><p class="muted">${t.askSub}</p>${finder('', true)}
+ <div class="type-choice"><button class="textlink" type="button" data-type aria-pressed="${String(store.large)}"><bdi>A+</bdi> ${t.largeType} ${icon('check')}</button></div>${book ? book.overview(car) : ''}<section class="hero"><div>${book ? html`<h2>${t.ask}</h2>` : html`<h1>${t.ask}</h1>`}<p class="muted">${t.askSub}</p>${finder('', true)}
   <div class="quick-help"><button type="button" data-symptoms>${icon('search')}${t.symptomsTitle}${icon('next')}</button>
-  <div hidden data-options><p class="muted small">${t.symptomsSub}</p><ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?zone=${s.zone}">${partPhoto(faces[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></div>
+  <div hidden data-options><p class="muted small">${t.symptomsSub}</p><ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?q=${encodeURIComponent(pick(s))}">${partPhoto(faces[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></div>
   ${helpRows()}</div></div>
   <div class="bay">${car ? html`<a class="mycar" href="/garage">${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}
    ${car ? '' : html`<a class="btn wide" href="/garage/add">${t.addCar}</a><p class="small muted hint">${t.addCarHint}</p>`}${carSpots(car, z => '/parts?zone=' + z)}</div></section>

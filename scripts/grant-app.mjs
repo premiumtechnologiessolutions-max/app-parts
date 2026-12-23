@@ -50,6 +50,7 @@ export const rights = {
   supplier_offers: change,
   vehicle_variants: read,
   vehicles: change,
+  vehicle_expenses: 'SELECT,INSERT,DELETE',
 };
 const password = process.env.APP_DB_PASSWORD;
 if (!/^[A-Za-z0-9_-]{24,}$/.test(password ?? '')) {

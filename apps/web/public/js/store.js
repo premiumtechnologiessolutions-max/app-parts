@@ -33,6 +33,12 @@ export const store = {
   set sound(on) {
     write('sound', on ? 'on' : 'off');
   },
+  get large() {
+    return read('large', '0') === '1';
+  },
+  set large(v) {
+    write('large', v ? '1' : '0');
+  },
   get lang() {
     return read('lang', 'ar') === 'en' ? 'en' : 'ar';
   },

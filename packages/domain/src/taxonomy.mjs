@@ -99,7 +99,7 @@ export const kinds = Object.freeze({
     zone: 'service',
     ar: 'زيت موتور',
     en: 'Engine oil',
-    aliases: ['زيت', 'زيوت', 'غيار زيت', 'huile moteur', '5w30', '5w40', '10w40', 'motor oil'],
+    aliases: ['زيت', 'زيوت', 'زيت محرك', 'غيار زيت', 'huile moteur', '5w30', '5w40', '10w40', 'motor oil'],
   },
   spark_plug: {
     zone: 'engine',
@@ -240,13 +240,13 @@ export const kinds = Object.freeze({
     zone: 'lights',
     ar: 'ضو أمامي',
     en: 'Headlamp',
-    aliases: ['فنار', 'ضو قدام', 'ضواو', 'فنارات', 'phare', 'headlight'],
+    aliases: ['فنار', 'ضو قدام', 'ضواو', 'فنارات', 'phare', 'headlight', 'front light'],
   },
   tail_lamp: {
     zone: 'lights',
     ar: 'ضو خلفي',
     en: 'Tail lamp',
-    aliases: ['ضو ورا', 'ستوب', 'feu arrière', 'stop', 'tail light', 'feu arriere'],
+    aliases: ['ضو ورا', 'ستوب', 'feu arrière', 'stop', 'tail light', 'rear light'],
   },
   fog_lamp: {
     zone: 'lights',
@@ -460,7 +460,7 @@ const sectionWords = {
   tyres: ['wheels'],
   body: ['هيكل', 'بودي', 'حدادة', 'body', 'carrosserie'],
 };
-// Shortcuts into the catalogue, never a diagnosis.
+// These shortcuts open a next step rather than assuming that a part has failed.
 export const symptoms = Object.freeze([
   { id: 'squeal', zone: 'brakes', ar: 'بتصفّر لما إكبس بريك', en: 'It squeals when I brake' },
   { id: 'no_start', zone: 'electrics', ar: 'ما عم تدوّر الصبح', en: 'It won’t start in the morning' },
@@ -476,6 +476,7 @@ export function normalizeTerm(text) {
   return text
     .toLowerCase()
     .normalize('NFKC')
+    .replace(/\p{Script=Latin}/gu, c => c.normalize('NFD').replace(/\p{M}/gu, ''))
     .replace(/[\u064B-\u0652\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
@@ -483,6 +484,91 @@ export function normalizeTerm(text) {
     .replace(/ؤ/g, 'و')
     .replace(/ئ/g, 'ي')
     .trim();
+}
+// Recognise reported problems before fuzzy matching. These are routing rules only.
+// No observed symptom establishes which component (if any) a driver should buy.
+const shortcutRoutes = {
+  squeal: 'critical',
+  no_start: 'no-start',
+  hot: 'critical',
+  bumps: 'inspection',
+  no_cold: 'inspection',
+  heavy: 'critical',
+  dim: 'inspection',
+  loud: 'inspection',
+  service: 'oil-change',
+};
+const phrases = text =>
+  normalizeTerm(text)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+const shortcuts = new Map(symptoms.flatMap(s => [s.ar, s.en].map(x => [phrases(x), shortcutRoutes[s.id]])));
+export function searchIntent(input) {
+  const q = phrases(input);
+  if (shortcuts.has(q)) return shortcuts.get(q);
+  const fuel = /بنزين|مازوت|وقود|\b(?:gas|gasoline|fuel|diesel|petrol|essence|benzine?)\b/u.test(q);
+  if (
+    /دخان|دخنه|حريق|عم تحترق|ولعانه|\b(?:smoke|smoking|fire|flames?|fumee|incendie|dokhan|dekhan)\b/u.test(
+      q,
+    ) ||
+    (fuel && /ريح[هت]|تسرب|تسريب|ينقط|يسرب|smell|leak|odeur|fuite|ri7a/u.test(q))
+  )
+    return 'hazard';
+  if (/حراره .*(?:تطلع|عاليه|ارتفع|طالعه)|عم تسخن|عم تغلي|سخنت|overheat|running hot|surchauff/u.test(q))
+    return 'critical';
+  if (/عم ترج(?: |$)|عم تهز|رجه|\b(?:shakes?|shaking|vibrat\w*|tremble\w*|terej|trej)\b/u.test(q))
+    return 'critical';
+  const control =
+    /(?:فرام|فرامل|بريك|ستيرنغ|دركسيون|مقود|\b(?:brak\w*|steering|frein\w*|direction|frem|fren|brek)\b)/u.test(
+      q,
+    );
+  const sound =
+    /(?:صوت|صفير|تصفر|بتخبط|طقطقه|صرير|\b(?:noise\w*|squeal\w*|squeak\w*|grind\w*|sound\w*|bruit\w*|sot|sawt)\b)/u.test(
+      q,
+    );
+  if (
+    control &&
+    (sound ||
+      /(?:تقيل|ضعيف|ما عم|ما في|ما ب|عطل|خرب|فلت|لعب|مش عم|بكبس|fail|no |not |don t|doesn t|lost|stiff|hard|heavy|loose|weak|soft|broken|ne .*pas|panne|ma 3am)/u.test(
+        q,
+      ))
+  )
+    return 'critical';
+  if (
+    /ضو التابلو|ضويت|ضوا عالتابلو|لمبه .*(?:تابلو|ضوت|ضويت|ولعت|زيت|بطاريه|حراره|بريك)|voyant|warning light|dashboard light|check engine/u.test(
+      q,
+    )
+  )
+    return 'warning';
+  if (
+    /(?:ما (?:عم )?(?:ب?تدور|بتشتغل|تشتغل)|ma (?:3am )?t[ei]?d(?:ou|o|u)r|(?:won t|wont|doesn t|doesnt|not|no) start|demarre pas)/u.test(
+      q,
+    )
+  )
+    return 'no-start';
+  if (
+    sound ||
+    /(?:ما عم يبرد|ما عم تبرد|no cooling|isn t cold|stopped cooling|not cooling|ne refroidit pas)/u.test(q)
+  )
+    return 'inspection';
+  if (
+    /(?:غير (?:ال)?زيت|تغيير (?:ال)?زيت|غيار (?:ال)?زيت|oil change|change (?:the |my )?oil|vidange)/u.test(
+      q,
+    ) &&
+    !/(?:فرام|بريك|فيتاس|جير|علبه|gear|transmission|boite|brake|frein|فلتر|filtr|filter)/u.test(q)
+  )
+    return 'oil-change';
+  return null;
+}
+
+/** Search hints for descriptions only. Both sides mentioned means no unilateral filter. */
+export function searchSide(input) {
+  const words = phrases(input).split(' ');
+  const left = words.some(w =>
+    /^(?:left|lh|gauche|chmel|shmel|shemel|chamal|(?:عال|ال)?(?:شمال|يسار))$/.test(w),
+  );
+  const right = words.some(w => /^(?:right|rh|droite?|yamin|yaminne|yameen|ymin|(?:عال|ال)?يمين)$/.test(w));
+  return left === right ? '' : left ? 'left' : 'right';
 }
 // The first two words of each row are the kind's own names.
 const index = Object.entries(kinds).map(([kind, k]) => [kind, [k.ar, k.en, ...k.aliases].map(normalizeTerm)]);
@@ -621,6 +707,7 @@ export function heard(term, among = spoken) {
  * read as the one it sounds like, and counts for less than a word that was typed as we know it.
  */
 export function matchKinds(query) {
+  if (searchIntent(query)) return [];
   // The generic French suffix otherwise outscores the actual part noun.
   const asked = normalizeTerm(query).replace(/\b(plaquettes?|disques?)\s+de\s+freins?\b/g, '$1');
   if (notPartNames.has(asked)) return [];
@@ -679,6 +766,12 @@ function finish(start) {
  * A word that has only begun is finished first, "batar" as بطارية, and read as a misspelling only if none fits.
  */
 export function suggest(query, most = 6) {
+  if (searchIntent(query)) return [];
+  // A completed position is a filter, not the beginning of another part name.
+  if (searchSide(query)) {
+    const matches = matchKinds(query);
+    if (matches.length === 1) return [{ kind: matches[0] }].slice(0, most);
+  }
   const words = normalizeTerm(query).slice(0, 80).split(/\s+/),
     last = words.pop(),
     start = last.length > 4 ? last.replace(/^ال/, '') : last,

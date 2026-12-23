@@ -43,12 +43,13 @@ export async function act(button, { ask, yes, stop = true, work, said, reload })
   await busy(button, async () => {
     try {
       await work();
-      toast(said);
     } catch (e) {
       fail(e);
-      if (e.status !== 409 && e.status !== 404) return;
+      if (e.status === 409 || e.status === 404) await reload();
+      return;
     }
     await reload();
+    toast(said);
   });
 }
 

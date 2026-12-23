@@ -214,6 +214,13 @@ export function createAppRoutes({
       },
       ...[
         ['GET', '', ({ ctx, params }) => book.book(ctx, params.id)],
+        ['GET', '/expenses', ({ ctx, params, query }) => book.expenses(ctx, params.id, query)],
+        ['POST', '/expenses', ({ ctx, params, body }) => book.addExpense(ctx, params.id, body)],
+        [
+          'DELETE',
+          '/expenses/:expense',
+          ({ ctx, params }) => book.removeExpense(ctx, params.id, params.expense),
+        ],
         ['POST', '/entries', ({ ctx, params, body }) => book.addEntry(ctx, params.id, body)],
         ['PUT', '/reminders', ({ ctx, params, body }) => book.setReminder(ctx, params.id, body)],
         ['PUT', '/odometer', ({ ctx, params, body }) => book.setOdometer(ctx, params.id, body)],

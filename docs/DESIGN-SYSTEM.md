@@ -55,3 +55,11 @@ It opens on what waits, as four large numbers, and a number of zero is said quie
 - An error page says what happened and what to do, and opens by itself when the connection returns. A refresh that fails leaves the page as it was and says so.
 - An empty screen shows a picture, what is missing and the way on.
 - A new part kind needs an entry in `taxonomy.mjs` and a photo named after it. The tests enforce it.
+
+## Returning driver and expenses
+
+Lead with the selected car and one next action. Keep the photo secondary to the driver's chosen name and the model year. Use the existing car illustration for orientation, not as evidence of a trim. Bring the actual last odometer reading above the search fold. Preserve the active order and existing interactive diagram. Show other reminders and the service editor below. A garage without an active car still opens on search and help. “Larger text” is a local preference for primary content, independent of browser zoom. Test the compact header and fixed navigation at 320px with text enlargement and verify real assistive devices separately.
+
+Use the existing ink surface for original-currency totals. Always write USD or LBP with isolated left-to-right numbers. Use Arabic or English month names, never a fee estimate. Distinguish a booked payment, an owner-entered reminder and a shop quote by text. Explain where the expense came from and where it can be corrected. Every deletion needs confirmation. Each configuration must retain direct roadside access, focus order and reduced motion.
+
+The symptom flow uses a small set of reviewed-by-engineering patterns with bilingual copy. It is pending external mechanic review. Use a direct call path in a possible emergency. Only a service request such as an oil change can offer related products within these help panels. Colour is never the sole signal. French automotive keywords are accepted in search. No full French interface is offered yet.

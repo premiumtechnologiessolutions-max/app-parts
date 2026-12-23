@@ -1,0 +1,29 @@
+# Implementation and handoff • 23 December 2026
+
+Work branch codex/garage-first, based on codex/driver-first at e446683 ([PR 14](https://github.com/premiumtechnologiessolutions-max/app-parts/pull/14)). Review the stacked changes against that parent. The parent is unmerged. Keep main unchanged. Before publishing either branch, refresh the comparison and re-run all gates against the intended target. Never deploy demo records.
+
+## Baseline and scope
+
+The existing modular monolith already supports device sessions, a vehicle book, driver-selected reminders, public history links, warning symbols, services, supplier stock, reviewed fitment, staged COD approval, admin operations and limited-role deployment. The older prototype and packages/later are outside the live API. We reviewed the tracked tree, service boundaries, module entry points, migrations and journeys, not every line of generated art or unused proposals. See [baseline test evidence](testing-strategy.md). Independently re-ran 328 tests on a clean PR 14 worktree. Reviewed GitHub workflow results including database, deployment and restoration. No production data or real operator accounts used.
+
+## Delivered on this branch
+
+- Phase 0 desk research, benchmark and operational gap register with local sources and no live fee claims. See [research](research.md).
+- Phase 1 home overview for a returning owner. Last reading, next user reminder, recorded month spend, editable mileage and car context. Enlarged text switch, Arabic and English labels, same direct calls for guests. Existing account-less browsing and map retained.
+- Phase 2 initial ledger. Additional expenses use original USD or LBP. Existing service costs remain USD. Month and annual summary, category source, CSV summary, explicit deletion, per-car comparison from the garage. See [API and rollback](ARCHITECTURE.md). No silent conversion or OCR. New expense entries have no attached documents or notes. An independent expense does not assert maintenance was performed.
+- Phase 2 reminder correction. Over 60 days since a reading is a product freshness rule, not a mechanical service interval. Stop extrapolating new mileage thresholds from it. Keep a known overdue reading and calendar trigger. The book confirmation now uses calendar months rather than an average day count.
+- Early Phase 3 and 4 slice. Local symptom routing in Arabic and English, matching French and Arabizi terms, redirects recognized risks away from shopping. Unknown or conflicting car/year prompts for confirmation. These are language rules, not a diagnostic model. Require professional review. No photo recognition or new licensed fitment data.
+- Fixed the timing of admin success messages. The confirmation now follows the refreshed screen. A local supplier suspension test previously saw the toast before the new state was rendered. The original assertion is unchanged and passed after the fix.
+
+## Milestone verification
+
+Node suite expanded to 336 tests. Chromium exercised the customer/supplier order, administrator, book, expense and direct-call paths. Limited web-role app verified on a local PostgreSQL upgrade from 55 through 56 migrations, second application a no-op. Browser tests include parallel identical payment submissions, mixed currencies, refusal of a fractional pound, language switching, annual download, other-account isolation, public-share exclusion, deletion and text enlargement at 320 CSS pixels. Visual suite reports 49 screens at three widths in Arabic and English plus dark samples. The admin, book and layout checks were rerun after their final changes. Local runs did not send push or WhatsApp notifications. See the PR checks for independent Linux runs and the latest release status.
+
+On the same Windows host, three fresh Chromium guest contexts per branch at 360 by 760, 4x CPU throttle, 120 ms latency, 200,000 bytes/s down and 80,000 up. Time from navigation through document fonts ready and car image decoded was 3400/3324/3551 ms before and 3485/3321/3511 ms after. Median resource transferSize at that point was 204,933 vs 209,011 bytes. No sideways overflow in these samples. The 85 ms increase is a small-sample observation, not proof of equivalent performance or a Core Web Vitals result. Profile imports and repeat on real budget Android and iOS devices. Browser captures in the handoff use synthetic data. No physical device or older-user sessions occurred.
+
+## Continue here
+
+1. Recheck the stacked PR and CI. Run npm ci, migrations, grants, seed only in a disposable environment and exercise the journeys in .github/workflows/checks.yml. Review the 320px large-print captures, actual device reflow, drawer focus, offline recovery and SMS or push delivery with consent. No production rollout.
+2. Add owner corrections with versioned audit, cross-reload duplicate handling and notification of clock or sync drift. Implement receipts only after establishing retention, deletion, access and recovery. Add cost per km only for a measured interval with aligned expense coverage. Test high-volume garage reads and historical exports with multiple currencies. Reconcile annual USD book totals separately from combined spend.
+3. Validate vocabulary and risk escalation with mechanics and drivers in multiple regions, resolve uncertain cases in the source register, complete human French localization, then test the assisted workflow. Do not claim ease of use for older adults until observed.
+4. Follow [phase gates](product-roadmap.md). Outstanding external work includes authenticated account recovery, fleet/family consent, data licensing, merchant coverage, booking, real notification channels, provider and government authorization, legal review and field evidence. Live dispatch stays disabled. The demo inventory is synthetic and cannot support public claims.

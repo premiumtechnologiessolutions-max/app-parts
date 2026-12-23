@@ -52,3 +52,6 @@ lists what must be true before real customers use it.
 GitHub Actions runs every test on every pull request and installs, updates and restores a whole
 server, on Intel and ARM. All pictures are illustrative; no affiliation with vehicle
 manufacturers is implied.
+
+## Ownership programme
+Read the [product roadmap](docs/product-roadmap.md), [milestone and next steps](docs/implementation-progress.md), [Lebanese research](docs/research.md), [data sources](docs/data-sources.md), [privacy review](docs/security-and-privacy.md) and [acceptance strategy](docs/testing-strategy.md). This branch extends the unmerged driver-first work. It remains a development build.

@@ -1,7 +1,7 @@
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
-import { t, pick } from '../i18n.js';
+import { t, pick, carName } from '../i18n.js';
 import {
   mine,
   finder,
@@ -16,7 +16,7 @@ import {
 } from '../components.js';
 import { carHint } from '../car-answers.js';
 import { conditions } from '../vocabulary.js';
-import { kinds, zones, kindsInZone, matchKinds } from '../domain/taxonomy.mjs';
+import { kinds, zones, kindsInZone, matchKinds, searchIntent, searchSide } from '../domain/taxonomy.mjs';
 import { mountSuggest } from '../suggest.js';
 
 const link = ([href, words, on]) =>
@@ -34,37 +34,93 @@ const kindChips = kind => {
   ];
 };
 
+function mountSearch(root, go) {
+  const form = root.querySelector('.finder');
+  mountSuggest(form, go);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = e.target.q.value.trim();
+    go(v ? '/parts?' + new URLSearchParams({ q: v }) : '/parts');
+  });
+}
+
+// Handle descriptions locally, even when an old search URL includes a product kind.
+// Never send a recognised symptom to inventory or missed-search reporting.
+function assistance(intent, q, go) {
+  const words = t.searchHelp,
+    [title, note] = words[intent];
+  const urgent = intent === 'critical' || intent === 'hazard';
+  const oil = intent === 'oil-change';
+  const primary = oil
+    ? ['/services?kind=oil', words.oilShop]
+    : intent === 'warning'
+      ? ['/lights', words.symbol]
+      : urgent || intent === 'no-start'
+        ? ['/roadside', words.call]
+        : ['/services?kind=mechanic', words.mechanic];
+  const secondary = oil
+    ? ['/parts?kind=engine_oil', words.oilParts]
+    : primary[0] === '/roadside'
+      ? ['/services?kind=mechanic', words.mechanic]
+      : ['/roadside', words.call];
+  return {
+    title,
+    body: html`<div class="wrap narrow stack" data-intent="${intent}">
+      <h1>${title}</h1>
+      <p class="notice ${urgent ? 'bad' : ''}">${note}</p>
+      <a class="btn wide" href="${primary[0]}">${primary[1]}</a>
+      <a class="btn plain wide" href="${secondary[0]}">${secondary[1]}</a>
+      ${oil ? html`<a class="textlink" href="${store.car ? '/garage/' + store.car.id : '/garage/add'}">${store.car ? t.toBook : t.addCar}</a>` : html`<p class="muted small">${words.limit}</p>`}
+      ${finder(q, true)}
+    </div>`,
+    mount: root => mountSearch(root, go),
+  };
+}
+
 /**
  * The catalogue narrows in one direction: every section, the kinds of a section, the parts of a kind. A search
  * lands on whichever of those it means: one kind, a choice of kinds, or parts by number or maker.
  */
 export async function catalogue({ query, go }) {
-  const q = query.get('q')?.trim() ?? '',
-    meant = q ? matchKinds(q) : [],
+  const q = query.get('q')?.trim() ?? '';
+  const intent = q && searchIntent(q);
+  if (intent) return assistance(intent, q, go);
+  const meant = q ? matchKinds(q) : [],
     zone = zones.includes(query.get('zone')) ? query.get('zone') : '',
     kind = Object.hasOwn(kinds, query.get('kind') ?? '')
       ? query.get('kind')
       : meant.length === 1
         ? meant[0]
         : '';
-  const hint = q && /[0-9٠-٩]{4}/.test(q) && kind ? carHint(await api.vehicles().catch(() => []), q) : null;
+  const hasYear = kind && /(?:^|[^\p{L}\p{N}])(?:19|20|١٩|٢٠)[0-9٠-٩]{2}(?![\p{L}\p{N}])/u.test(q);
+  const hint = hasYear ? carHint(await api.vehicles().catch(() => []), q) : null;
   const active = store.car;
   const candidate =
     hint && !(active?.make === hint.make && active.model === hint.model && String(active.year) === hint.year);
   const saved =
     candidate &&
     store.garage.filter(c => c.make === hint.make && c.model === hint.model && String(c.year) === hint.year);
-  const carPrompt = candidate
-    ? html`<aside class="search-car"><b>${t.suggestCar} <bdi>${hint.make} ${hint.model} ${hint.year}</bdi></b><p class="small">${active ? t.currentSearch : t.generalSearch}</p>
-  ${saved.length ? saved.map(c => html`<button class="btn plain" type="button" data-select-car="${c.id}">${t.use} · ${c.nickname || c.model} ${c.engine || ''}</button>`) : html`<a class="btn plain" href="/garage/add?${new URLSearchParams({ search: q, partKind: kind, ...hint })}">${t.confirmCar}</a>`}</aside>`
+  // Do not show fit badges for a different car when the user supplied a year.
+  const clarify = hasYear && (!hint || candidate);
+  const resume = new URLSearchParams(query);
+  resume.delete('q');
+  resume.set('kind', kind);
+  if (!resume.has('side') && searchSide(q)) resume.set('side', searchSide(q));
+  const carPrompt = clarify
+    ? html`<aside class="search-car"><b>${hint ? html`${t.suggestCar} <bdi>${hint.make} ${hint.model} ${hint.year}</bdi>` : t.unmatchedCar}</b><p class="small">${active ? t.currentSearch : t.generalSearch}</p>
+  ${saved?.length ? saved.map(c => html`<button class="btn plain" type="button" data-select-car="${c.id}">${t.use} · ${c.nickname || c.model} ${c.engine || ''}</button>`) : html`<a class="btn plain" href="/garage/add?${new URLSearchParams({ search: q, partKind: kind, ...hint })}">${t.confirmCar}</a>`}
+  ${active ? html`<a class="textlink" href="/parts?${resume}">${t.use} · <bdi>${carName(active)} ${active.year}</bdi></a>` : ''}</aside>`
     : '';
-  const page = kind
-    ? await partsOfKind(kind, query)
-    : zone || meant.length
-      ? await chooseKind(zone, meant)
-      : q
-        ? await partsNamed(q, query)
-        : await everything();
+  const page =
+    active && clarify
+      ? { title: pick(kinds[kind]), chips: [], body: '' }
+      : kind
+        ? await partsOfKind(kind, query)
+        : zone || meant.length
+          ? await chooseKind(zone, meant)
+          : q
+            ? await partsNamed(q, query)
+            : await everything();
   return {
     title: page.title,
     body: html`<div class="wrap">
@@ -73,7 +129,7 @@ export async function catalogue({ query, go }) {
       <br />
       ${finder(q, true)}
       <nav class="chips" aria-label="${t.sections}">${(page.chips ?? zoneChips(zone)).map(link)}</nav>
-      ${carPrompt} ${candidate && !active ? '' : mine(active)} ${page.body}
+      ${carPrompt} ${clarify ? '' : mine(active)} ${page.body}
     </div>`,
     mount(root) {
       root.querySelector('.chips [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -83,12 +139,7 @@ export async function catalogue({ query, go }) {
           go('/parts?' + query, { replace: true });
         }),
       );
-      mountSuggest(root.querySelector('.finder'), go);
-      root.querySelector('.finder').addEventListener('submit', e => {
-        e.preventDefault();
-        const v = e.target.q.value.trim();
-        go(v ? '/parts?' + new URLSearchParams({ q: v }) : '/parts');
-      });
+      mountSearch(root, go);
     },
   };
 }
@@ -152,10 +203,7 @@ async function forSale(find, query, show) {
 }
 function sideOf(query) {
   if (query.has('side')) return ['left', 'right'].includes(query.get('side')) ? query.get('side') : '';
-  const words = (query.get('q') || '').toLowerCase().split(/[^\p{L}]+/u);
-  const left = words.some(w => /^(?:left|gauche|chmel|shmel|(?:ال)?(?:شمال|يسار))$/.test(w));
-  const right = words.some(w => /^(?:right|droite?|yamin|yaminne|(?:ال)?يمين)$/.test(w));
-  return left === right ? '' : left ? 'left' : 'right';
+  return searchSide(query.get('q') || '');
 }
 async function partsOfKind(kind, query) {
   const { zone } = kinds[kind],

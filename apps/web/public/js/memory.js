@@ -25,7 +25,11 @@ const write = (k, v) => {
 
 export const newKey = () => crypto.randomUUID().slice(0, 8);
 // A one-time code is worth nothing later, and putting it back would send it again.
-const inputs = root => [...root.querySelectorAll('form [name]:not([autocomplete=one-time-code])')];
+const inputs = root => [
+  ...root.querySelectorAll(
+    'form:not([data-expense]):not([data-period]) [name]:not([autocomplete=one-time-code])',
+  ),
+];
 const ticked = e => e.type === 'radio' || e.type === 'checkbox';
 const label = e => e.name + (ticked(e) ? '=' + e.value : '');
 

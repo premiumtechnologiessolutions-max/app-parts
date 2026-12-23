@@ -65,3 +65,16 @@ This is one machine asking itself. It says nothing about Lebanese mobile network
 - **One machine.** If it is lost, the last nightly backup is what remains, and only if it was copied elsewhere. An update stops the site for a few seconds.
 - **Ten connections to the database** (`bootstrap.mjs`). More people wait their turn; the load test shows for how long.
 - **No staging site.** The demo is one, once it is on a server of its own.
+
+## Vehicle ownership milestone
+
+The owner garage read includes this month's recorded totals. The existing owner-only vehicle query supplies the scope. No wallet is returned on a shared car link, supplier order or admin record. The new route /garage/:id/expenses is lazy-loaded, and /v1/me/cars/:id/expenses is authenticated through the existing personal route middleware. API and browser share expense validation in packages/domain/src/expenses.mjs.
+
+- GET accepts month YYYY-MM and a zero-based page. It selects a single year in Beirut local dates. One statement produces totals grouped by month, category, source and currency plus 25 payments for the selected month. LIMIT applies only to payment rows. A second page may shift if the owner changes the records concurrently. Scope is active, owned vehicles only.
+- POST accepts a UUID id, on, category, currency and amount as a decimal string. Validate dates against Beirut today. USD uses integer cents and LBP uses whole pounds. No quotes, rates or conversions. Retrying the same payload with the same id while it exists returns the existing row. A reused id with different data never overwrites it. Keep the draft and ID in memory during language switches. Reloading starts a new draft, so check the ledger before re-entering a payment after a lost response. Never enqueue a payment offline.
+- DELETE /:expense requires an explicit user action, confirmation and owner match. It affects only the standalone expense. Source book events must be changed in the book. There is no automatic matching between a separately entered receipt and a book expense. Warn users against double entry.
+- The CSV export is an annual aggregate, generated in the browser from the selected year's summary. No vehicle ID, names, attached receipts or free-form descriptions. Existing historical expenses remain in maintenance_records and are counted by service day. The monthly summary is the sum of both sources, not a second copy. SQL emits totals as strings and JavaScript sums with BigInt.
+
+### Migration and recovery
+
+Apply 0056_vehicle_expenses.sql using scripts/migrate.mjs then rerun scripts/grant-app.mjs before starting the new build. Only the new table and index are created. No existing columns are changed. The web role receives SELECT, INSERT and DELETE there. Back up before rollout. To roll back, revert application code to e446683 and leave the additive table intact. Its rows will be invisible in the older application. Reapply the current grants on upgrade and reconcile by vehicle, month and currency. Do not drop owner data. Benchmark monthly aggregation with representative multi-vehicle histories before expansion.

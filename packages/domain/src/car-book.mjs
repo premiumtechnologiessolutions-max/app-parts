@@ -219,9 +219,16 @@ export function estimateKm(odometer, day) {
  * How close something is. `left` counts what will run out first, `ratio` is how much of the way is gone, and `on` is
  * the day it is expected, which is only a guess (`about`) when it comes from kilometres.
  */
+export const staleReading = (odometer, day) => !!odometer && daysBetween(odometer.readOn, day) > 60;
 export function dueState(reminder, odometer, day) {
-  const now = estimateKm(odometer, day),
-    pace = odometer?.perDay || null;
+  // An old reading only proves a threshold already reached. Calendar dates still count.
+  const stale = staleReading(odometer, day);
+  const now = stale
+      ? reminder.dueKm !== null && odometer.km >= reminder.dueKm
+        ? odometer
+        : null
+      : estimateKm(odometer, day),
+    pace = stale ? null : odometer?.perDay || null;
   const kmLeft = reminder.dueKm === null || !now ? null : reminder.dueKm - now.km,
     daysLeft = reminder.dueOn === null ? null : daysBetween(day, reminder.dueOn);
   const kmDays = kmLeft === null || !pace ? null : Math.ceil(kmLeft / pace);

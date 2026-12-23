@@ -1,9 +1,43 @@
 export const en = {
+  searchHelp: {
+    hazard: [
+      'Possible hazard. Get clear of the car',
+      'Pull over safely and switch off the engine. Move everyone away from the vehicle and traffic. Call emergency services from a safe place. Do not return to the car or open the hood if you suspect fire.',
+    ],
+    critical: [
+      'Stop somewhere safe',
+      'Do not keep driving. Once safely stopped, switch off the engine and request help. Call emergency services for immediate danger or injury.',
+    ],
+    inspection: [
+      'Talk to a mechanic before buying',
+      'Describe when the problem started and what happens. For trouble with braking, steering or overheating, stop safely and do not drive further.',
+    ],
+    'no-start': [
+      'Car won’t start?',
+      'What did you hear when you tried to start it? Tell a mechanic if there was a click, cranking or silence. Several causes are possible.',
+    ],
+    warning: [
+      'Which light came on?',
+      'Stop safely before comparing symbols. Check your vehicle handbook. If in danger or unsure, do not drive further and seek help.',
+    ],
+    'oil-change': [
+      'Changing the engine oil?',
+      'Choose a shop or browse oil. Confirm the specification in your handbook before buying. Already changed it? Record the service in your car book.',
+    ],
+    oilShop: 'Find an oil change shop',
+    oilParts: 'Browse engine oil',
+    symbol: 'Compare dashboard symbols',
+    call: 'Emergency and roadside numbers',
+    mechanic: 'Find a mechanic',
+    limit:
+      'General guidance based on your words. An inspection is needed for diagnosis. This app does not dispatch help automatically.',
+  },
   replyLate:
     'The shop is late replying. Your order is still open. Wait or cancel before choosing another offer.',
   suggestCar: 'Did you mean',
   generalSearch: 'These results are general. Confirm your car to check fit.',
-  currentSearch: 'Fit still refers to the selected car below.',
+  currentSearch: 'Choose a car before checking fit. Use your saved car only if that’s the one you meant.',
+  unmatchedCar: 'We couldn’t identify a specific vehicle from this search.',
   confirmCar: 'Review car and resume search',
   sideLeft: 'Description mentions the left side',
   sideRight: 'Description mentions the right side',
@@ -12,6 +46,7 @@ export const en = {
   photoOnly:
     'Illustration only. For used parts, ask the shop for photos of the actual item, defects and return terms before agreeing.',
   approvalNote: 'The shop confirms stock and adds delivery. Nothing ships until you approve the total.',
+  largeType: 'Larger text',
   home: 'Home',
   parts: 'Parts',
   services: 'Services',

@@ -1,73 +1,35 @@
 import { html, raw } from './html.js';
 import { t } from './i18n.js';
-import { photos } from './photos.js';
-import { photoOf } from './domain/car-photo.mjs';
-
-export function carPhoto(car, { eager = false, cls = '' } = {}) {
-  const key = photoOf(car),
-    p = photos[key];
-  return html`<img class="car ${cls}" src="/img/cars/${key}.webp" width="${p.w}" height="${p.h}" alt="" ${eager ? html`fetchpriority="high"` : html`loading="lazy"`}>`;
+import { ownerPhoto } from './owner-photo.js';
+import { models } from './model-images.js';
+export const markKey = make =>
+  make
+    .toLowerCase()
+    .replaceAll('ë', 'e')
+    .replace(/[^a-z0-9]/g, '');
+export const makeLogo = make =>
+  html`<img class="make-mark" alt="" width="54" height="42" loading="lazy" src="/img/makes/${markKey(make)}.png">`;
+export const modelId = c => (c ? models[c.make + '|' + c.model] : 'Q914069');
+export function carPhoto(car, { eager = false, cls = '', personal = false } = {}) {
+  if (personal && car?.id) {
+    const photo = ownerPhoto(car.id);
+    if (photo) return html`<img class="car real" src="${photo}" alt="">`;
+  }
+  const id = modelId(car);
+  return id
+    ? html`<img class="car real ${cls}" src="/img/models/${id}.jpg" alt="" ${eager ? html`fetchpriority="high"` : html`loading="lazy"`}>`
+    : makeLogo(car.make);
 }
 export const partPhoto = (kind, cls = '') =>
   html`<span class="shot ${cls}"><img src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy"></span>`;
 
-// Four things you can point at from outside the car. Positions come with each photo.
-const spots = [
-  ['engine', 'hood', 'up'],
-  ['lights', 'lamp', 'up'],
-  ['brakes', 'front', 'down'],
-  ['tyres', 'rear', 'down'],
-];
-export const carSpots = (car, href) =>
-  html`<div class="spots" role="group" aria-label="${t.carMap}">${carPhoto(car, { eager: true })}${spots.map(
-    ([zone, at, way]) => {
-      const [x, y] = photos[photoOf(car)][at];
-      return html`<a class="spot ${way}" data-zone="${zone}" data-x="${x}" data-y="${y}" href="${href(zone)}"><span>${t.zone[zone]}</span></a>`;
-    },
-  )}</div>`;
-const AIR = 8; // px kept free around every label
-const near = (a, b) => a.left < b.right + AIR && b.left < a.right + AIR;
-
-/**
- * Pins the labels to the photograph, then keeps them apart: where two would touch, the outer one gets a
- * longer line, and the frame grows to hold it. The CSP forbids inline styles, so this goes through the CSSOM.
- */
-export function placeSpots(root) {
-  const frame = root.querySelector('.spots');
-  if (!frame) return;
-  const all = [...frame.querySelectorAll('.spot')];
-  const box = s => s.querySelector('span').getBoundingClientRect();
-  for (const s of all) {
-    s.style.left = s.dataset.x + '%';
-    s.style.top = s.dataset.y + '%';
-    s.style.removeProperty('--reach');
-  }
-  for (const way of ['up', 'down']) {
-    const [inner, outer] = all
-      .filter(s => s.classList.contains(way))
-      .sort((a, b) => (way === 'up' ? box(b).top - box(a).top : box(a).top - box(b).top));
-    const i = box(inner),
-      o = box(outer),
-      short = AIR + (way === 'up' ? o.bottom - i.top : i.bottom - o.top);
-    if (near(i, o) && short > 0) {
-      const reach = parseFloat(getComputedStyle(outer).getPropertyValue('--reach'));
-      outer.style.setProperty('--reach', `${Math.ceil(reach + short)}px`);
-    }
-  }
-  const f = frame.getBoundingClientRect(),
-    labels = all.map(box);
-  frame.style.marginTop = `${Math.max(0, Math.ceil(f.top - Math.min(...labels.map(l => l.top)))) + 2 * AIR}px`;
-  frame.style.marginBottom = `${Math.max(0, Math.ceil(Math.max(...labels.map(l => l.bottom)) - f.bottom)) + 2 * AIR}px`;
-}
-/** Places the labels now, and again whenever the frame changes width or the typeface arrives. */
-export function watchSpots(root) {
-  const again = new ResizeObserver(() => placeSpots(root));
-  again.observe(root.querySelector('.spots'));
-  document.fonts.ready.then(() => placeSpots(root));
-  placeSpots(root);
-  return () => again.disconnect();
-}
-
+// A different angle for each model makes fixed hotspots misleading. Use labelled part shortcuts.
+export const carSpots = (
+  car,
+  href,
+) => html`<div class="spots road-photo">${carPhoto(car, { eager: true, personal: true })}
+${modelId(car) && !(car?.id && ownerPhoto(car.id)) ? html`<a class="credit" href="/photos?car=${modelId(car)}" aria-label="${t.photoNote}">©</a>` : ''}</div>
+<div class="zones" role="group" aria-label="${t.carMap}">${['engine', 'lights', 'brakes', 'tyres'].map((zone, i) => html`<a data-zone="${zone}" href="${href(zone)}">${partPhoto(['engine', 'headlamp', 'brake_pads', 'tyre'][i])}<span>${t.zone[zone]}</span></a>`)}</div>`;
 const icons = {
   home: '<path d="M4 16v-3.2c0-1 .7-1.800 1.700-2L7.500 10.500l1.700-3.100A2.500 2.500 0 0 1 11.400 6h3.200c.9 0 1.700.5 2.200 1.200l1.900 3.300 1 .3c.8.2 1.300.9 1.300 1.700V16h-2M9.500 16h5"/><circle cx="7" cy="16.500" r="2"/><circle cx="17" cy="16.500" r="2"/>',
   services:

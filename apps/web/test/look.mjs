@@ -40,6 +40,7 @@ const screens = [
   '/garage/add?make=Toyota&model=Corolla&year=2016',
   '/garage/{car}',
   '/car/{shared}',
+  '/insurance',
   '/services',
   '/services/suggest',
   '/lights',
@@ -52,32 +53,24 @@ const problems = [];
 
 /** Lays the four labels out on every car photograph we have, and reports the ones that touch or leave the frame. */
 const labelClashes = async () => {
-  const { photos } = await import('/js/photos.js');
-  const { placeSpots } = await import('/js/visuals.js');
-  const img = document.querySelector('.spots .car');
-  const out = [];
-  for (const [name, p] of Object.entries(photos)) {
-    img.width = p.w;
-    img.height = p.h;
-    img.src = `/img/cars/${name}.webp`;
-    await img.decode();
-    const at = { engine: 'hood', lights: 'lamp', brakes: 'front', tyres: 'rear' };
-    const boxes = [...document.querySelectorAll('.spot')].map(s => {
-      [s.dataset.x, s.dataset.y] = p[at[s.dataset.zone]];
-      return s.querySelector('span');
-    });
-    placeSpots(document);
-    const r = boxes.map(b => b.getBoundingClientRect());
-    const bay = document.querySelector('.bay').getBoundingClientRect();
-    r.forEach((m, i) => {
-      if (m.left < 0 || m.right > innerWidth || m.top < bay.top || m.bottom > bay.bottom)
-        out.push(`${name}: a label leaves its frame`);
-      for (const n of r.slice(i + 1))
-        if (m.left < n.right && n.left < m.right && m.top < n.bottom && n.top < m.bottom)
-          out.push(`${name}: labels touch`);
-    });
+  const links = Array.from(document.querySelectorAll('.zones a'));
+  const errors = [];
+  if (links.length !== 4) errors.push('missing car shortcuts');
+  for (const el of links) {
+    const r = el.getBoundingClientRect();
+    if (
+      r.width < 44 ||
+      r.height < 44 ||
+      r.left < 0 ||
+      r.right > innerWidth ||
+      el.scrollWidth > el.clientWidth + 1
+    )
+      errors.push('clipped car control ' + el.textContent);
   }
-  return out;
+  const img = document.querySelector('.road-photo img');
+  if (img) await img.decode().catch(() => {});
+  if (!img?.naturalWidth) errors.push('missing car image');
+  return errors;
 };
 
 /** One device that both buys and sells, with an order at every stage. The orders are declined at the end. */
@@ -106,10 +99,10 @@ async function openShop() {
       quantity: 1,
       version: offer.version,
       variantId: corolla.id,
-      fullName: 'زبون تجربة',
+      fullName: 'Ø²Ø¨ÙˆÙ† ØªØ¬Ø±Ø¨Ø©',
       phone: phones[orders.length],
       governorate: 'bekaa',
-      address: 'زحلة، عنوان تجربة',
+      address: 'Ø²Ø­Ù„Ø©ØŒ Ø¹Ù†ÙˆØ§Ù† ØªØ¬Ø±Ø¨Ø©',
     });
     orders.push(placed.id);
     if (orders.length <= 2) {
@@ -128,7 +121,7 @@ async function openShop() {
     }
   }
   // The same device also runs the site, which is the most crowded its menu can be.
-  const link = execFileSync(process.execPath, ['scripts/invite-admin.mjs', 'تجربة', base], {
+  const link = execFileSync(process.execPath, ['scripts/invite-admin.mjs', 'ØªØ¬Ø±Ø¨Ø©', base], {
     encoding: 'utf8',
   });
   await call('POST', '/v1/admin/redeem', { token: link.trim().split('=')[1] });
@@ -207,9 +200,15 @@ async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
     };
     const day = today(),
       done = (topic, ago, more) => ask('POST', '/entries', { topic, on: addDays(day, -ago), ...more });
-    await done('oil', 200, { km: 78000, cost: '45', everyKm: 5000, everyMonths: 6, note: 'زيت 5W-30، Demo' });
+    await done('oil', 200, {
+      km: 78000,
+      cost: '45',
+      everyKm: 5000,
+      everyMonths: 6,
+      note: 'Ø²ÙŠØª 5W-30ØŒ Demo',
+    });
     await done('tyres', 100, { km: 80500, cost: '240', everyKm: 40000 });
-    await done('other', 10, { label: 'مراية اليمين', cost: '25' });
+    await done('other', 10, { label: 'Ù…Ø±Ø§ÙŠØ© Ø§Ù„ÙŠÙ…ÙŠÙ†', cost: '25' });
     await ask('PUT', '/odometer', { km: 82600 });
     await ask('PUT', '/reminders', { topic: 'insurance', dueOn: addDays(day, 9) });
     shared = (await ask('POST', '/share')).token;
@@ -297,7 +296,7 @@ async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
     // The shop's count belongs to the shop, also while the same device looks at the admin's side.
     if (path === '/admin/log') {
       await page.locator('.count').first().waitFor({ state: 'attached' });
-      if (await page.locator('.desktabs .count').count()) found.push('the shop wrote on the admin’s tabs');
+      if (await page.locator('.desktabs .count').count()) found.push('the shop wrote on the adminâ€™s tabs');
     }
     // Last, because it swaps the photograph under the labels.
     if (path === '/') found.push(...(await page.evaluate(labelClashes)));
@@ -308,16 +307,17 @@ async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
 let shop;
 try {
   shop = await openShop();
-  await Promise.all([
+  const checks = [
     ...['ar', 'en'].flatMap(lang =>
-      [320, 390, 1280].flatMap(width => [check(lang, width), check(lang, width, { shop })]),
+      [320, 390, 1280].flatMap(width => [() => check(lang, width), () => check(lang, width, { shop })]),
     ),
     // Colours are the same in both languages and at every width, so the dark ones are judged once.
-    check('ar', 390, { dark: true }),
-    check('ar', 390, { dark: true, shop }),
-    check('en', 320, { hasCar: false }),
-    check('ar', 390, { hasCar: false }),
-  ]);
+    () => check('ar', 390, { dark: true }),
+    () => check('ar', 390, { dark: true, shop }),
+    () => check('en', 320, { hasCar: false }),
+    () => check('ar', 390, { hasCar: false }),
+  ];
+  for (let i = 0; i < checks.length; i += 4) await Promise.all(checks.slice(i, i + 4).map(check => check()));
   assert.deepEqual(problems, []);
   console.log(
     `${screens.length + shop.screens.length} screens pass at 3 widths in 2 languages, and in the dark`,

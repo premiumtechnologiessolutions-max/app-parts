@@ -1,9 +1,10 @@
+import { ownerPhoto } from '../owner-photo.js';
 import { brand } from '../brand.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { t, pick } from '../i18n.js';
-import { carSpots, watchSpots, partPhoto, icon } from '../visuals.js';
+import { carSpots, makeLogo, partPhoto, icon } from '../visuals.js';
 import { carLabel, currentStep, trip, finder, helpRows, sectionTiles, installCard } from '../components.js';
 import { faces } from '../vocabulary.js';
 import { mountSuggest } from '../suggest.js';
@@ -11,16 +12,28 @@ import { install, installState } from '../install.js';
 import { toast } from '../ui.js';
 import { symptoms } from '../domain/taxonomy.mjs';
 export async function home({ go }) {
-  const car = store.car;
+  const car = store.car,
+    ar = store.lang === 'ar';
+  const shortcuts = [
+    ['admin', '/insurance', 'التأمين', 'Insurance'],
+    ['services', '/services', 'خدمات', 'Services'],
+    ['light', '/lights', 'لمبات', 'Lights'],
+    ['pen', car ? '/garage/' + car.id : '/garage/add', 'الصيانة', 'Car book'],
+  ];
   // The car's book comes with its own code, and only to a driver who has a car.
   const [open, book] = await Promise.all([api.openOrder(), car && import('../book-card.js')]);
   return {
     title: brand,
-    body: html`<div class="wrap">
- <section class="hero"><div><h1>${t.ask}</h1><p class="muted">${t.askSub}</p>${finder('', true)}</div>
-  <div class="bay">${car ? html`<a class="mycar" href="/garage">${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}
-   ${carSpots(car, z => '/parts?zone=' + z)}
-   ${car ? '' : html`<a class="btn wide" href="/garage/add">${t.addCar}</a><p class="small muted hint">${t.addCarHint}</p>`}</div></section>
+    body: html`<div class="wrap driver">
+ <section class="hero"><div class="welcome"><div class="eyebrow"><svg aria-hidden="true" width="25" height="17" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><path stroke="#df211b" stroke-width="5" d="M0 2.5h30M0 17.5h30"/><path fill="#008550" d="M15 4l-4 4h2l-4 3h3l-4 2h6v3h2v-3h6l-4-2h3l-4-3h2z"/></svg>${ar ? 'لبنان' : 'LEBANON'}</div>
+ <h1>${car ? (ar ? 'شو بدّك اليوم؟' : 'What do you need today?') : t.ask}</h1>
+ <p class="muted">${car ? html`<bdi>${car.nickname || car.make + ' ' + car.model} · ${car.year}</bdi>` : ar ? 'فتّش باسم القطعة · رقمها أو ماركتها.' : 'Search by part, number or brand.'}</p>
+ ${finder('', true)}
+ <nav class="quick" aria-label="${ar ? 'خدمات سريعة' : 'Shortcuts'}">${shortcuts.map(([ic, to, a, e]) => html`<a href="${to}">${icon(ic)}<span>${ar ? a : e}</span></a>`)}</nav></div>
+ <div class="bay">${car ? html`<a class="mycar" href="/garage">${makeLogo(car.make)}${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}
+ ${carSpots(car, z => '/parts?zone=' + z)}
+ ${car ? html`<p class="small muted hint">${ownerPhoto(car.id) ? (ar ? 'صورتك · عَ هالجهاز بس' : 'Your photo · this device only') : ar ? 'صورة للموديل · السنة والشكل ممكن يختلفوا' : 'Model illustration · year and trim may differ'}</p>` : html`<a class="btn wide primary-car" href="/garage/add">${icon('plus')}${t.addCar}</a>`}</div></section>
+ <a href="/insurance" class="ins-banner"><span class="shield">${icon('admin')}</span><span><b>${ar ? 'قدّيش بيكلّف تأمينك؟' : 'How much is your cover?'}</b><small>${ar ? 'قارن التغطيات وشوف تقييمات السائقين' : 'Compare cover and driver ratings'}</small></span>${icon('next')}</a>
  ${open ? html`<section class="section"><div class="head"><h2>${t.openOrder}</h2><a class="textlink" href="/orders/${open.id}">${t.orderDetails}</a></div><div class="receipt stack"><div class="now">${partPhoto(open.kind)}<div><h3>${pick(open.name)}</h3><p class="small muted">${t.stepNote[currentStep(open)]}</p></div></div>${trip(open)}</div></section>` : ''}
  ${book ? book.bookCard(car) : ''}
  <section class="section" data-offer hidden></section>
@@ -30,7 +43,6 @@ export async function home({ go }) {
  <section class="section"><h2>${t.symptomsTitle}</h2><p class="muted small">${t.symptomsSub}</p><br>
   <ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?zone=${s.zone}">${partPhoto(faces[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></section></div>`,
     mount(root) {
-      const stop = watchSpots(root);
       book?.mountBookCard(root, car, go);
       mountSuggest(root.querySelector('.finder'), go);
       root.querySelector('.finder').addEventListener('submit', e => {
@@ -55,7 +67,6 @@ export async function home({ go }) {
       addEventListener('installable', offer);
       offer();
       return () => {
-        stop();
         removeEventListener('installable', offer);
       };
     },

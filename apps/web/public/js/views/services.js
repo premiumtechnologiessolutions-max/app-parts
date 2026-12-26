@@ -99,7 +99,7 @@ export async function servicesPage({ query, go, reload }) {
     title: v.title,
     body: html`<div class="wrap split">
       <div class="stack">
-        <h1>${v.title}</h1>
+        <h1>${v.title}</h1><a class="insurance-link" href="/insurance">${icon('admin')}${store.lang === 'ar' ? 'قارن تأمين سيّارتك' : 'Compare car insurance'}${icon('next')}</a>
         <p class="muted">${v.sub}</p>
         ${people.length ? html`<section><h2>${v.mine}</h2><ul class="rows">${people.map(c.personRow)}</ul></section>` : ''}
         <div class="field">

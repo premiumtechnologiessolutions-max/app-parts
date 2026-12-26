@@ -1,0 +1,34 @@
+// Private to this browser. Only the resized pixels are kept, not the original file or its GPS tags.
+const key = id => 'ap.owner.photo.' + id;
+export function ownerPhoto(id) {
+  try {
+    const value = localStorage.getItem(key(id));
+    return value?.startsWith('data:image/jpeg;base64,') ? value : null;
+  } catch {
+    return null;
+  }
+}
+export function clearPhoto(id) {
+  try {
+    localStorage.removeItem(key(id));
+  } catch {
+    return false;
+  }
+  return true;
+}
+export async function keepPhoto(id, file) {
+  if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12000000)
+    throw Error('file');
+  const frame = await createImageBitmap(file);
+  try {
+    const area = document.createElement('canvas'),
+      scale = Math.min(1, 880 / Math.max(frame.width, frame.height));
+    area.width = Math.max(1, Math.round(frame.width * scale));
+    area.height = Math.max(1, Math.round(frame.height * scale));
+    const ctx = area.getContext('2d');
+    ctx.drawImage(frame, 0, 0, area.width, area.height);
+    localStorage.setItem(key(id), area.toDataURL('image/jpeg', 0.83));
+  } finally {
+    frame.close();
+  }
+}

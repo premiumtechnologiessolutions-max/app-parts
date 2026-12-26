@@ -10,6 +10,7 @@ const read = 'SELECT',
   all = 'SELECT,INSERT,UPDATE,DELETE';
 export const rights = {
   accounts: change,
+  insurer_scores: all,
   admin_actions: add,
   admin_invites: 'SELECT,UPDATE',
   admins: change,

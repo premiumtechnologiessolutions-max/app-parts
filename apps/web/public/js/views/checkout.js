@@ -20,6 +20,11 @@ export async function checkout({ params, query, go }) {
   const car = store.car,
     p = await api.part(query.get('part') ?? '', car?.variantId),
     o = p.offers.find(x => x.id === params.offer);
+  if (o?.fit === 'incompatible' || p.fit === 'incompatible')
+    return {
+      title: t.checkout,
+      body: html`<div class="wrap narrow"><h1>${t.never}</h1><p>${t.neverAsk}</p><a class="btn" href="/parts">${t.allParts}</a></div>`,
+    };
   if (!o)
     return {
       title: t.checkout,
@@ -49,7 +54,7 @@ export async function checkout({ params, query, go }) {
         ${field('governorate', t.governorate, html`<select class="input" id="governorate" name="governorate" aria-describedby="${told('governorate')}"><option value="">${t.choose}</option>${Object.entries(t.gov).map(([k, v]) => html`<option value="${k}" ${saved.governorate === k ? html`selected` : ''}>${v}</option>`)}</select>`)}
         ${field('address', t.address, html`<textarea class="input" id="address" name="address" maxlength="300" autocomplete="street-address" aria-describedby="${told('address', true)}">${saved.address}</textarea>`, t.addressHint)}
         ${field('note', t.note, html`<input class="input" id="note" name="note" maxlength="500" aria-describedby="${told('note')}" value="${saved.note}">`)}
-        ${priceLines(total)}
+        <label class="remember"><input type="checkbox" data-remember ${saved.phone && store.contact.phone ? html`checked` : ''}> ${store.lang === 'ar' ? 'احفظ معلومات التوصيل عَ هالجهاز' : 'Remember delivery details on this device'}</label>${priceLines(total)}
         <div data-problem role="alert"></div>
         <button class="btn wide">${t.place}</button>
         <p class="small muted">${t.shareNote}</p>
@@ -79,11 +84,13 @@ export async function checkout({ params, query, go }) {
                 offerId: o.id,
                 quantity: n,
                 version: o.version,
-                ...(car && { variantId: car.variantId }),
+                ...(car && { variantId: car.variantId, vehicleId: car.id }),
                 ...v,
               });
               const { fullName, phone, governorate, address } = v;
-              store.contact = { fullName, phone, governorate, address };
+              store.contact = form.querySelector('[data-remember]').checked
+                ? { fullName, phone, governorate, address }
+                : {};
               draft.clear();
               await go('/orders/' + id, { replace: true });
             } catch (err) {

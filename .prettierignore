@@ -2,7 +2,7 @@ node_modules
 package-lock.json
 prototypes
 packages/assets
-apps/web/public/js/photos.js
+apps/web/test/legacy-photos.js
 apps/web/public/css/tokens.css
 database
 docs

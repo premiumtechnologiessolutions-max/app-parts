@@ -4,6 +4,7 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const shared = [
+  'market.mjs',
   'phone.mjs',
   'contact.mjs',
   'money.mjs',
@@ -13,7 +14,7 @@ export const shared = [
   'engine.mjs',
   'admin.mjs',
   'car-book.mjs',
-  'car-photo.mjs',
+
   'services.mjs',
   'warning-lights.mjs',
 ].map(f => [

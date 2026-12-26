@@ -138,6 +138,7 @@ export function createCustomer(client, { codes = false } = {}) {
           'quantity',
           'version',
           'variantId',
+          'vehicleId',
           'fullName',
           'phone',
           'governorate',
@@ -146,6 +147,7 @@ export function createCustomer(client, { codes = false } = {}) {
         ]) ||
         !isUuid(input.requestId) ||
         !isUuid(input.offerId) ||
+        (input.vehicleId !== undefined && (!isUuid(input.vehicleId) || !input.variantId)) ||
         (input.variantId !== undefined && !isUuid(input.variantId)) ||
         !Number.isInteger(input.quantity) ||
         input.quantity < 1 ||
@@ -161,7 +163,7 @@ export function createCustomer(client, { codes = false } = {}) {
       admit();
       try {
         const r = await client.query(
-          'SELECT place_cod_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
+          'SELECT place_cod_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) AS id',
           [
             ctx.accountId,
             input.requestId,
@@ -177,6 +179,7 @@ export function createCustomer(client, { codes = false } = {}) {
             value.address,
             value.note,
             input.variantId ?? null,
+            input.vehicleId ?? null,
           ],
         );
         return { id: r.rows[0].id };
@@ -187,6 +190,8 @@ export function createCustomer(client, { codes = false } = {}) {
           23503: ['OFFER_UNAVAILABLE', 404],
           40001: ['OFFER_CHANGED', 409],
           54000: ['TOO_MANY_OPEN_ORDERS', 409],
+          P0961: ['WRONG_FIT', 409],
+          P0962: ['PICK_CAR', 409],
         });
       }
     },

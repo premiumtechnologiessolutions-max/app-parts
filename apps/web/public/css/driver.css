@@ -1,0 +1,447 @@
+/* Lebanon */
+.driver,
+.cover-page {
+  padding-top: 18px;
+}
+.driver .hero {
+  gap: clamp(var(--space-5), 4vw, var(--space-9));
+  align-items: center;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  color: var(--color-soft);
+  margin-bottom: 8px;
+}
+.eyebrow svg {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--color-flag-shadow);
+}
+.driver .welcome h1,
+.cover-page h1 {
+  font-size: clamp(26px, 3.1vw, 44px);
+  line-height: 1.35;
+  margin-bottom: 6px;
+}
+.driver .finder {
+  border: 1px solid var(--color-line);
+  background: var(--color-white);
+  box-shadow: 0 4px 18px var(--color-search-shadow);
+  border-radius: var(--radius-md);
+}
+.quick,
+.zones,
+.policy-types {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: 16px;
+}
+.quick a,
+.zones a,
+.policy-types a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  gap: var(--space-1);
+  min-height: 48px;
+  padding: 8px 1px;
+  overflow-wrap: anywhere;
+}
+.quick a {
+  background: var(--color-mist);
+  min-height: 76px;
+}
+.quick .icon,
+.shield .icon {
+  width: 26px;
+  height: 26px;
+}
+.quick a:first-child,
+.insurance-link {
+  background: var(--color-ok-soft);
+  color: var(--color-ok);
+}
+.quick a:nth-child(3) {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+.quick a:last-child {
+  background: var(--color-blush);
+  color: var(--color-red-press);
+}
+.driver .bay {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 12px 32px var(--color-bay-shadow);
+  background: var(--color-white);
+  padding: 10px;
+  border-radius: var(--radius-lg);
+}
+.driver .bay .mycar {
+  padding: 4px 5px 12px;
+  justify-content: start;
+}
+.driver .mycar .swap {
+  margin-inline-start: auto;
+  background: var(--color-mist);
+}
+.make-mark {
+  object-fit: contain;
+  flex: none;
+  background: white;
+  padding: 5px;
+  border-radius: var(--radius-sm);
+}
+.pick .make-mark {
+  width: 76px;
+  height: 56px;
+  margin: 0 auto 8px;
+  padding: 7px;
+}
+.pick:has(.make-mark) {
+  background: var(--color-logo-tile);
+  color: var(--color-logo-ink);
+  border: 1px solid var(--color-logo-edge);
+}
+.pick:has(.real) {
+  padding: 6px 6px 11px;
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+}
+.car.real {
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+.pick .car.real {
+  aspect-ratio: 1.56;
+  object-fit: contain;
+  background: var(--color-mist);
+}
+.driver .road-photo {
+  margin: 0;
+  position: relative;
+  max-width: none;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  background: var(--color-mist);
+}
+.road-photo .make-mark {
+  width: 150px;
+  height: 120px;
+  margin: 24px;
+}
+.road-photo .real {
+  width: 100%;
+  height: auto;
+  max-height: 330px;
+  object-fit: contain;
+}
+.road-photo .credit {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  bottom: 4px;
+  inset-inline-end: 4px;
+  min-width: 44px;
+  height: 44px;
+  border-radius: var(--radius-lg) %;
+  font-size: var(--text-lg);
+  color: white;
+  background: var(--color-credit);
+  text-decoration: none;
+}
+.zones {
+  margin: 8px 0;
+  gap: var(--space-1);
+}
+.zones a {
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  gap: var(--space-1);
+}
+.zones .shot {
+  width: 46px;
+  height: 44px;
+  background: transparent;
+}
+.bay .hint {
+  margin-block: 4px;
+}
+.ins-banner,
+.insurance-link,
+.my-policy,
+.issuer,
+.photo-source {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  text-decoration: none;
+}
+.ins-banner,
+.insurance-link,
+.my-policy {
+  padding: 18px;
+  border-radius: var(--radius-lg);
+}
+.ins-banner {
+  background:
+    linear-gradient(90deg, var(--color-coast), var(--color-coast-middle) 35%, var(--color-coast)),
+    url(/img/raouche.webp) center 56% / cover;
+  color: white;
+  margin-top: 22px;
+}
+.ins-banner .icon-next,
+.my-policy .icon-next,
+.insurance-link .icon-next {
+  margin-inline-start: auto;
+  flex: none;
+}
+.ins-banner small,
+.my-policy small {
+  display: block;
+  font-size: var(--text-sm);
+  margin-top: 3px;
+  font-weight: var(--weight-regular);
+}
+.ins-banner small {
+  color: var(--color-banner-note);
+}
+.shield,
+.issuer > span {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  background: var(--color-shield);
+  border: 1px solid var(--color-shield-edge);
+  border-radius: var(--radius-md);
+  flex: none;
+}
+.photo-source {
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--color-line);
+  padding-top: 16px;
+}
+.photo-source img {
+  width: 35%;
+  border-radius: var(--radius-sm);
+}
+.photo-note {
+  margin-top: 16px;
+}
+.cover-top {
+  background:
+    linear-gradient(90deg, var(--color-coast), var(--color-coast-middle) 55%, var(--color-coast-fade)),
+    url('/img/raouche.webp') center/cover;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: clamp(18px, 4vw, 44px);
+  border-radius: var(--radius-lg);
+  color: white;
+}
+[dir='rtl'] .cover-top {
+  background-image:
+    linear-gradient(270deg, var(--color-coast), var(--color-coast-middle) 55%, var(--color-coast-fade)),
+    url('/img/raouche.webp');
+}
+.cover-top .eyebrow {
+  color: var(--color-coast-text);
+}
+.my-policy {
+  background: white;
+  color: var(--color-policy-ink);
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+.policy-types {
+  background: var(--color-mist);
+  border-radius: var(--radius-md);
+  padding: 5px;
+  margin: 22px 0 14px;
+}
+.policy-types a[aria-current] {
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+.policy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.policy,
+.comparison,
+.quote-letter {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: 0 5px 18px var(--color-policy-shadow);
+}
+.policy h2 {
+  font-size: var(--text-lg);
+}
+.issuer > span {
+  width: 78px;
+  background: var(--color-logo-tile);
+  padding: 6px;
+  border: 1px solid var(--color-line);
+}
+.issuer img {
+  max-width: 100%;
+  max-height: 36px;
+  object-fit: contain;
+}
+.policy[data-company='adir'] .issuer > span {
+  background: var(--color-company-blue);
+}
+.policy > p,
+.tariff,
+.policy form,
+.quote-letter p {
+  margin-top: 14px;
+}
+.tariff,
+.comparison {
+  background: var(--color-ok-soft);
+  color: var(--color-ok);
+  padding: 14px;
+  border-radius: var(--radius-sm);
+}
+.tariff strong {
+  font-size: var(--text-lg);
+}
+.comparison,
+.quote-letter {
+  margin: 18px 0;
+}
+.comparison p {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0;
+}
+.policy summary,
+.quote-letter summary,
+.remember {
+  cursor: pointer;
+  min-height: 46px;
+  padding: 12px 0;
+  font-weight: var(--weight-strong);
+}
+.policy details {
+  border-top: 1px solid var(--color-line);
+  margin-top: 10px;
+}
+.policy form .input,
+.quote-letter button {
+  margin: 10px 0;
+}
+.policy form button {
+  margin-inline-end: 12px;
+}
+.quote-letter {
+  padding-block: 5px;
+}
+.quick a:hover,
+.policy-types a:hover,
+.zones a:hover,
+.pick:hover {
+  outline: 2px solid var(--color-edge);
+  outline-offset: 1px;
+}
+.your-photo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: 8px 16px;
+}
+.your-photo small {
+  font-size: var(--text-xs);
+}
+@media (max-width: 760px) {
+  .bay .primary-car {
+    order: -1;
+    margin-bottom: 10px;
+  }
+  .driver .road-photo .real {
+    max-height: 245px;
+  }
+  .driver .hero .welcome {
+    position: relative;
+  }
+
+  .cover-top {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .quick,
+  .policy-types {
+    gap: var(--space-1);
+  }
+  .quick a,
+  .policy-types a {
+    font-size: var(--text-xs);
+  }
+  .driver .bay {
+    margin-top: 16px;
+  }
+  .driver .welcome .eyebrow {
+    margin-bottom: 4px;
+  }
+  .driver .finder {
+    margin-top: 12px;
+  }
+  .ins-banner {
+    padding: 15px;
+    gap: var(--space-2);
+  }
+  .ins-banner small {
+    font-size: var(--text-xs);
+  }
+  .policy {
+    padding: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .policy-types {
+    grid-template-columns: 1fr 1fr;
+  }
+  .quick a {
+    font-size: var(--text-xs);
+  }
+  .mycar .make-mark {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quick a,
+  .zones a {
+    transition: transform var(--duration-fast) ease;
+  }
+  .quick a:hover,
+  .zones a:hover {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .quick a:last-child {
+    color: var(--color-ink);
+  }
+}

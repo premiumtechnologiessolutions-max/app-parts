@@ -64,7 +64,7 @@ export function mountPhoneProof(root, order, { second, reload }) {
       }
       try {
         await api.changePhone(order.id, phone, order.version);
-        store.contact = { ...store.contact, phone };
+        if (store.contact.phone) store.contact = { ...store.contact, phone };
         toast(t.proof.saved);
       } catch (e) {
         fail(e);

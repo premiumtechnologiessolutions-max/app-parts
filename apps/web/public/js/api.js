@@ -59,6 +59,8 @@ async function owned(path, body) {
   }
 }
 export const api = {
+  ratings: () => call('GET', '/v1/shop/ratings'),
+  rate: (insurer, stars) => owned('/v1/me/ratings', { insurer, stars }),
   async config() {
     const c = await call('GET', '/v1/shop/config');
     known = !!c.me;

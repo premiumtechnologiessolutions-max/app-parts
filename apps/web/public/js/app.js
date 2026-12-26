@@ -40,6 +40,8 @@ const routes = [
     'form',
   ],
   ['/car/:token', async ctx => (await import('./views/car-history.js')).carHistory(ctx), '', 'rows'],
+  ['/photos', async ctx => (await import('./views/credits.js')).photoPage(ctx), 'garage', 'rows'],
+  ['/insurance', async ctx => (await import('./views/insurance.js')).insurancePage(ctx), 'services', 'rows'],
   ['/services', async ctx => (await import('./views/services.js')).servicesPage(ctx), 'services', 'rows'],
   [
     '/services/suggest',
@@ -223,12 +225,20 @@ async function render({ keepScroll = false, restore = false } = {}) {
     }
   }, 180);
   try {
-    await booted().catch(e => {
-      if (!hit?.[0].alone) throw e;
-    });
+    if (location.pathname === '/roadside')
+      booted()
+        .then(() => {
+          if (location.pathname === '/roadside') chrome('');
+        })
+        .catch(() => {});
+    else
+      await booted().catch(e => {
+        if (!hit?.[0].alone) throw e;
+      });
     chrome(hit?.[0].tab);
     page = hit
       ? await hit[0].view({
+          initialized: booted,
           params: { ...hit[1].groups },
           query: new URLSearchParams(location.search),
           go,

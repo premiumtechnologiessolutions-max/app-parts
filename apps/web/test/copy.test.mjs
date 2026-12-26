@@ -12,7 +12,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { brand } from '../public/js/brand.js';
 import { logo } from '../public/js/visuals.js';
 import { faces } from '../public/js/vocabulary.js';
-import { photos } from '../public/js/photos.js';
+import { photos } from './legacy-photos.js';
 import { generations } from '../../../packages/domain/src/car-photo.mjs';
 import * as domain from '../../../packages/domain/src/taxonomy.mjs';
 import { governorates } from '../../../packages/domain/src/contact.mjs';

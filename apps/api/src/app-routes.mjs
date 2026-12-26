@@ -1,5 +1,6 @@
 import { asFile, createRoutes, withHeaders } from './http-routes.mjs';
 import { createShop } from './shop.mjs';
+import { insurance } from './insurance.mjs';
 import { createCustomer } from './customer.mjs';
 import { createRoadsideRequest } from './roadside-request.mjs';
 import { createSupplierDesk } from './supplier-desk.mjs';
@@ -35,6 +36,7 @@ export function createAppRoutes({
   heads,
   originOf,
 }) {
+  const insurers = insurance(client);
   const me = createCustomer(client, { codes: !!codes }),
     phones = createPhoneCodes(client, { send: codes, logger }),
     places = createPlaces(client),
@@ -92,6 +94,19 @@ export function createAppRoutes({
         limit: browse,
         handle: async ({ req }) =>
           asFile('application/xml; charset=utf-8', await heads.sitemap(originOf(req))),
+      },
+      {
+        method: 'GET',
+        path: '/v1/shop/ratings',
+        auth: false,
+        limit: browse,
+        handle: async ({ req }) => insurers.ratings(await sessions.resolve(req.headers.cookie)),
+      },
+      {
+        method: 'POST',
+        path: '/v1/me/ratings',
+        limit: scarce,
+        handle: ({ ctx, body }) => insurers.rate(ctx, body),
       },
       { method: 'GET', path: '/v1/shop/vehicles', auth: false, limit: browse, handle: () => shop.vehicles() },
       {

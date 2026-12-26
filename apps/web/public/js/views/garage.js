@@ -1,3 +1,4 @@
+import { ownerPhoto, keepPhoto, clearPhoto } from '../owner-photo.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -16,7 +17,10 @@ export async function garage({ reload }) {
   ${
     cars.length
       ? html`<ul class="cars">${cars.map(
-          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c)}<a class="btn plain wide" href="/garage/${c.id}">${icon('pen')}${t.history}</a><div class="actions">
+          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c, { personal: true })}<div class="your-photo"><button type="button" class="textlink" data-pick-photo="${c.id}">${store.lang === 'ar' ? 'حطّ صورة سيّارتك' : 'Use your own photo'}</button>
+<input hidden type="file" accept="image/jpeg,image/png,image/webp" data-file="${c.id}">
+${ownerPhoto(c.id) ? html`<button class="textlink" type="button" data-clear-photo="${c.id}">${store.lang === 'ar' ? 'امحِ الصورة' : 'Remove photo'}</button>` : ''}
+<small class="muted">${store.lang === 'ar' ? 'بتنحفظ عَ هالجهاز بس' : 'Only on this device'}</small></div><a class="btn plain wide" href="/garage/${c.id}">${icon('pen')}${t.history}</a><div class="actions">
    ${store.car?.id === c.id ? html`<span class="fit verified">${icon('check')}${t.active}</span>` : html`<button class="textlink" type="button" data-use="${c.id}">${t.use}</button>`}<button class="textlink" type="button" data-remove="${c.id}">${t.remove}</button></div></li>`,
         )}</ul><p class="small muted section">${t.photoNote}</p>`
       : empty(
@@ -32,7 +36,27 @@ export async function garage({ reload }) {
       : html`<div class="section">${otherPhone(cars.length > 0)}</div>`
   }</div>`,
     mount(root) {
+      for (const input of root.querySelectorAll('[data-file]')) {
+        input.onchange = async () => {
+          if (!input.files.length) return;
+          try {
+            await keepPhoto(input.dataset.file, input.files[0]);
+            reload();
+          } catch {
+            toast(
+              store.lang === 'ar' ? 'جرّب صورة JPG أصغر أو فضّي مساحة' : 'Try a smaller JPEG or free up space',
+            );
+          }
+        };
+      }
       const click = async e => {
+        const pick = e.target.closest('[data-pick-photo]'),
+          clear = e.target.closest('[data-clear-photo]');
+        if (pick) return pick.parentElement.querySelector('input').click();
+        if (clear) {
+          clearPhoto(clear.dataset.clearPhoto);
+          return reload();
+        }
         const use = e.target.closest('[data-use]'),
           rm = e.target.closest('[data-remove]');
         if (use) {
@@ -42,6 +66,7 @@ export async function garage({ reload }) {
         if (rm && (await confirmBox(t.removeSure, t.remove))) {
           try {
             await api.removeCar(rm.dataset.remove);
+            clearPhoto(rm.dataset.remove);
             await refreshMe();
             toast(t.removed);
             reload();
@@ -106,7 +131,7 @@ export async function addCar({ query, go }) {
   const makeName = m => name(m.make, m.makeAr),
     modelName = m => name(m.model, m.modelAr);
   const [title, body] = !make
-    ? [t.make, picks(makes.map(m => [step({ make: m.make }), makeName(m)]).sort(byName))]
+    ? [t.make, picks(makes.map(m => [step({ make: m.make }), makeName(m), null, m.make]).sort(byName))]
     : !model
       ? [
           t.model,
@@ -140,7 +165,7 @@ export async function addCar({ query, go }) {
               ${icon('search')}<input class="input" type="search" data-find maxlength="40" autocomplete="off" aria-label="${t.findCar}" placeholder="${t.findCar}" />
             </div>`
       }
-      <div data-picks>${body}</div>
+      <div data-picks>${body}</div><a class="textlink photo-note" href="/photos">${store.lang === 'ar' ? 'صور الموديلات ومصادرها · السنة والشكل ممكن يختلفوا' : 'Model photo credits · years and trims may differ'}</a>
       ${
         query.size
           ? html`<a class="textlink" href="${undo()}" data-undo>${t.back}</a>`
@@ -163,7 +188,7 @@ export async function addCar({ query, go }) {
                 `${makeName(m)} ${modelName(x)}`,
                 { make: m.make, ...x },
               ]
-            : [step({ make: m.make }), makeName(m)],
+            : [step({ make: m.make }), makeName(m), null, m.make],
         );
         $('[data-picks]', root).innerHTML = !e.target.value.trim()
           ? body.s

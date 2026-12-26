@@ -2,7 +2,7 @@
 // All states are on show at /library when the app runs with demo data.
 import { html } from './html.js';
 import { t, pick, describe, money, carName } from './i18n.js';
-import { partPhoto, carPhoto, icon } from './visuals.js';
+import { partPhoto, carPhoto, makeLogo, icon } from './visuals.js';
 import { conditions, faces } from './vocabulary.js';
 import { kinds } from './domain/taxonomy.mjs';
 import { guide, guideSource } from './domain/guide.mjs';
@@ -187,7 +187,7 @@ export const guideCard = kind =>
 /** Answers to one question of the car wizard: [address, words, car to show]. */
 export const picks = (list, cls = '') =>
   html`<div class="pickgrid ${cls}">
-    ${list.map(([href, words, car]) => html`<a class="pick" href="${href}">${car ? carPhoto(car) : ''}${words}</a>`)}
+    ${list.map(([href, words, car, make]) => html`<a class="pick" href="${href}">${car ? carPhoto(car) : make ? makeLogo(make) : ''}${words}</a>`)}
   </div>`;
 
 /** What is being ordered, from whom, and for how much. */

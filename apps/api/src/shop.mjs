@@ -16,7 +16,8 @@ export const isUuid = v => typeof v === 'string' && uuid.test(v);
 /** How a car is named wherever it is listed; `v` is vehicle_variants. */
 export const carFields =
   'v.id,v.make,v.make_ar AS "makeAr",v.model,v.model_ar AS "modelAr",v.model_year AS year,v.engine_code AS engine,v.body';
-const CURRENCY = 'USD';
+import { market } from '../../../packages/domain/src/market.mjs';
+const CURRENCY = market.currency;
 const PAGE = 60;
 const fitRank = { verified: 0, claimed: 1, unknown: 2, incompatible: 3 };
 

@@ -397,6 +397,8 @@ export const en = {
     INVALID_GOVERNORATE: 'Choose a governorate.',
     INVALID_ADDRESS: 'Enter a clearer address so they can find you.',
     INVALID_NOTE: 'The note is too long.',
+    WRONG_FIT: 'This part does not fit your car. Choose another part.',
+    PICK_CAR: 'Select your car again in the garage.',
     OFFER_CHANGED: 'The price or stock changed. Check the new offer. Your details are saved.',
     OFFER_UNAVAILABLE: 'This offer is no longer available. Choose another. Your details are saved.',
     TOO_MANY_OPEN_ORDERS: 'You have 5 orders waiting for confirmation. Wait for the suppliers or cancel one.',

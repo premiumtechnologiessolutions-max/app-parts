@@ -46,6 +46,7 @@ export const rights = {
   supplier_offers: change,
   vehicle_variants: read,
   vehicles: change,
+  vehicle_expenses: 'SELECT,INSERT,DELETE',
 };
 export async function grantTables(db, code, role) {
   if (!/^[a-z][a-z0-9_]{1,50}$/.test(role)) throw Error('Invalid database role');

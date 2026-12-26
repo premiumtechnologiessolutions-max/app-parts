@@ -2,12 +2,14 @@
 import { html } from './html.js';
 import { store } from './store.js';
 import { t, money, when } from './i18n.js';
+import { w } from './expense-words.js';
 import { b } from './book-words.js';
 import { icon, partPhoto } from './visuals.js';
 import { field, notice } from './components.js';
 import {
   byUrgency,
   estimateKm,
+  staleReading,
   isPaper,
   nameOfTopic,
   papers,
@@ -214,12 +216,13 @@ export const entryForm = (d, km) => {
 
 /** Where the odometer is, or a word about why we ask. */
 export const odometerCard = odometer => {
-  const now = estimateKm(odometer, today());
+  const stale = staleReading(odometer, today()),
+    now = stale ? null : estimateKm(odometer, today());
   return html`<section class="odo panel">
     <div>
       <h2>${b.odometer}</h2>
-      <p class="kms">${now ? kmNow(now) : ''}</p>
-      <p class="small muted">${now ? html`${b.odometerHow(odometer.perDay)}<br />${b.readOn(dayWords(odometer.readOn))}` : b.odometerNone}</p>
+      <p class="kms">${stale ? b.km(odometer.km) : now ? kmNow(now) : ''}</p>
+      <p class="small muted">${stale ? html`${b.readOn(dayWords(odometer.readOn))} · ${w.stale}` : now ? html`${b.odometerHow(odometer.perDay)}<br />${b.readOn(dayWords(odometer.readOn))}` : b.odometerNone}</p>
     </div>
     <button class="btn plain sm" type="button" data-odo>${b.update}</button>
   </section>`;

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { checkEntry, checkReminder, parseKm, today } from '../../../packages/domain/src/car-book.mjs';
+import { expenseMethods } from './expenses.mjs';
 import { calendar } from './car-calendar.mjs';
 
 const lebanon = `AT TIME ZONE 'Asia/Beirut'`;
@@ -56,6 +57,7 @@ export function createCarBook(client) {
     return row;
   };
   return {
+    ...expenseMethods(ask, mustBe),
     async book(ctx, id) {
       const { odometer, reminders } = await car(ctx, id);
       const [entries, spent, [shared]] = await Promise.all([
@@ -66,13 +68,19 @@ export function createCarBook(client) {
           [id],
         ),
         ask(
-          `SELECT extract(year FROM performed_at ${lebanon})::int AS year,topic,sum(cost_minor)::int AS cost
+          `SELECT extract(year FROM performed_at ${lebanon})::int AS year,topic,sum(cost_minor)::bigint AS cost
            FROM maintenance_records WHERE vehicle_id=$1 AND cost_minor>0 GROUP BY 1,2 ORDER BY 1 DESC,3 DESC`,
           [id],
         ),
         ask('SELECT token FROM car_shares WHERE vehicle_id=$1', [id]),
       ]);
-      return { odometer, reminders, entries, spent, share: shared?.token ?? null };
+      return {
+        odometer,
+        reminders,
+        entries,
+        spent: spent.map(x => ({ ...x, cost: Number(x.cost) })),
+        share: shared?.token ?? null,
+      };
     },
     async addEntry(ctx, id, input) {
       const { value: v, errors } = checkEntry(input ?? {}, today());

@@ -168,7 +168,17 @@ test('a search that found nothing is counted, unless it may be about a person or
   for (const q of ['04465-02220', '  Turbo   XL ', 'تيربو']) await miss({ q });
   await miss({ q: 'zzz', variant: id });
   assert.deepEqual(noted, ['04465-02220', 'turbo xl', 'تيربو', 'zzz']);
-  for (const q of ['70 123 456', '+961 3 123456', 'a@b.com', 'x', 'z'.repeat(41), 'fren']) await miss({ q });
+  for (const q of [
+    '70 123 456',
+    '+961 3 123456',
+    'a@b.com',
+    'smell gas',
+    'ريحة بنزين',
+    'x',
+    'z'.repeat(41),
+    'fren',
+  ])
+    await miss({ q });
   await miss({ q: 'zzz', condition: 'used' });
   await miss({});
   assert.equal(noted.length, 4);

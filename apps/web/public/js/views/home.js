@@ -36,7 +36,7 @@ export async function home({ go }) {
  ${car ? html`<p class="small muted hint">${ownerPhoto(car.id) ? (ar ? 'صورتك · عَ هالجهاز بس' : 'Your photo · this device only') : ar ? 'صورة للموديل · السنة والشكل ممكن يختلفوا' : 'Model photo · year and trim may differ'}</p>` : html`<a class="btn wide primary-car" href="/garage/add">${icon('plus')}${t.addCar}</a>`}</div></section>
  <a href="/insurance" class="ins-banner"><span class="shield">${icon('admin')}</span><span><b>${ar ? 'قدّيش بيكلّف تأمينك؟' : 'How much is your cover?'}</b><small>${ar ? 'قارن التغطيات وشوف تقييمات السائقين' : 'Compare cover and driver ratings'}</small></span>${icon('next')}</a>
  <div data-order aria-live="polite"></div>
- ${book ? book.bookCard(car) : ''}
+ ${book ? book.bookCard(car) : ''}<div class="type-choice"><button class="textlink" type="button" data-type aria-pressed="${String(store.large)}"><bdi>A+</bdi> ${t.largeType} ${icon('check')}</button></div>
  <section class="section" data-offer hidden></section>
  <section class="section"><div class="head"><h2>${t.sections}</h2><a class="textlink" href="/parts">${t.allParts}</a></div>
   ${sectionTiles()}</section>

@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { refreshMe } from '../app.js';
 import { t } from '../i18n.js';
+import { w } from '../expense-words.js';
 import { b } from '../book-words.js';
 import { carPhoto } from '../visuals.js';
 import { $, busy, confirmBox, fail, toast } from '../ui.js';
@@ -11,12 +12,13 @@ import { watchForm } from '../form.js';
 import { pushOn, pushState } from '../push.js';
 import * as c from '../book-components.js';
 import {
-  addDays,
   byUrgency,
   checkEntry,
   checkReminder,
   dueState,
   estimateKm,
+  staleReading,
+  addMonths,
   isPaper,
   papers,
   parseKm,
@@ -53,13 +55,13 @@ const wordOf = err =>
     ? b.backwards(Number(err.fields.nearKm), c.dayWords(err.fields.nearOn))
     : '';
 
-export async function book({ params, reload }) {
+export async function book({ params, query, reload }) {
   const car = store.garage.find(x => x.id === params.id);
   if (!car) throw Object.assign(new Error('missing'), { code: 'NOT_FOUND', status: 404 });
   const [data, alerts] = await Promise.all([api.book(car.id), pushState().catch(() => 'unsupported')]);
   const { odometer, reminders, entries, spent } = data,
     day = today(),
-    km = estimateKm(odometer, day)?.km ?? null,
+    km = staleReading(odometer, day) ? null : (estimateKm(odometer, day)?.km ?? null),
     dated = reminders.some(r => dueState(r, odometer, day).on),
     missing = Object.keys(papers).filter(k => !reminders.some(r => r.topic === k)),
     [year] = [...new Set(spent.map(x => x.year))],
@@ -72,10 +74,10 @@ export async function book({ params, reload }) {
           <div><p class="muted">${b.title}</p><h1>${carLabel(car)}</h1></div>
           ${carPhoto(car, { eager: true })}
         </div>
-        ${c.quickLine()} ${c.topicChips()}
+        <a class="textlink" href="/garage/${car.id}/expenses">${w.title}</a>${c.quickLine()} ${c.topicChips()}
         <div data-writing></div>
         <section class="section">
-          <h2>${b.next}</h2>
+          <h2>${b.next}</h2><p class="small muted">${w.personal}</p>
           ${
             reminders.length
               ? c.dueList(byUrgency(reminders, odometer, day), odometer)
@@ -307,6 +309,11 @@ export async function book({ params, reload }) {
           });
         });
       }
+      if (query.get('odometer') === '1') {
+        history.replaceState(history.state, '', location.pathname);
+        askKm();
+        requestAnimationFrame(() => root.querySelector('#newKm')?.scrollIntoView({ block: 'center' }));
+      }
       // Started on another screen, or open before the language changed.
       if (writing?.car === car.id && (writing.key === null || writing.key === key))
         write(writing.draft, { still: writing.key === key });
@@ -316,7 +323,7 @@ export async function book({ params, reload }) {
 }
 /** What the driver is told after saving: the day to expect us, when there is one. */
 function sayWhen(v, odometer) {
-  const dueOn = v.dueOn ?? (v.everyMonths ? addDays(v.on, Math.round(v.everyMonths * 30.4)) : null),
+  const dueOn = v.dueOn ?? (v.everyMonths ? addMonths(v.on, v.everyMonths) : null),
     dueKm = v.everyKm && v.km !== null ? v.km + v.everyKm : null;
   if (!dueOn && !dueKm) return b.saved;
   const { on } = dueState(

@@ -9,6 +9,7 @@ import {
   kindsInZone,
   matchKinds,
   normalizeTerm,
+  searchIntent,
 } from '../../../packages/domain/src/taxonomy.mjs';
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -123,7 +124,8 @@ export function createShop(client, { memo = createMemo() } = {}) {
       return { ...Object.fromEntries(same), ...(await lowest(other, variant)) };
     },
     async parts(query) {
-      const f = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit', 'page']);
+      const f = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit', 'side', 'page']);
+      if (f.side && !['left', 'right'].includes(f.side)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.zone && !zones.includes(f.zone)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.kind && !Object.hasOwn(kinds, f.kind)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.condition && !conditions.includes(f.condition)) throw new ServiceError('INVALID_FILTER', 400);
@@ -148,7 +150,7 @@ export function createShop(client, { memo = createMemo() } = {}) {
     LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition,f.part_id IS NOT NULL AS claimed
       FROM ${live} ${claims('$4')}
       WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
-    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${text ? ` AND p.id IN ${named(7)}` : ''}
+    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${f.side ? ' AND p.description ~* $' + (text ? 8 : 7) : ''}${text ? ` AND p.id IN ${named(7)}` : ''}
      AND ($4::uuid IS NULL OR NOT ${evidence('incompatible')})
      AND (NOT $2::boolean OR ${evidence('verified')} OR o.claimed)
     GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
@@ -163,6 +165,13 @@ export function createShop(client, { memo = createMemo() } = {}) {
           f.condition ?? null,
           (page - 1) * PAGE,
           ...(text ? [piece(text)] : []),
+          ...(f.side
+            ? [
+                f.side === 'left'
+                  ? '(?:^|[^[:alnum:]])(left|lh|gauche|شمال|يسار|الشمال|اليسار)(?:$|[^[:alnum:]])'
+                  : '(?:^|[^[:alnum:]])(right|rh|droite?|يمين|اليمين)(?:$|[^[:alnum:]])',
+              ]
+            : []),
         ],
       );
       return {
@@ -186,12 +195,22 @@ export function createShop(client, { memo = createMemo() } = {}) {
      * and not those that could be about a person. `admit` may refuse.
      */
     async noteMiss(query, admit = () => {}) {
-      const { q, ...rest } = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit', 'page']);
+      const { q, ...rest } = filters(query, [
+        'zone',
+        'kind',
+        'q',
+        'variant',
+        'condition',
+        'fit',
+        'side',
+        'page',
+      ]);
       const term = normalizeTerm(q ?? '').replace(/\s+/g, ' ');
       if (
         Object.keys(rest).some(k => k !== 'variant') ||
         term.length < 2 ||
         term.length > 40 ||
+        searchIntent(term) ||
         matchKinds(term).length
       )
         return;

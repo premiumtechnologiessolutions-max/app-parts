@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -5,8 +6,16 @@ import { market } from '../domain/market.mjs';
 import { icon, makeLogo } from '../visuals.js';
 import { toast, fail, busy } from '../ui.js';
 const txt = (a, e) => (store.lang === 'ar' ? a : e);
-import { plans, example, validAmount, readQuotes, saveQuote, checkedRatings } from '../insurance-data.js';
-import { parseDollars } from '../domain/money.mjs';
+import {
+  plans,
+  example,
+  readPolicies,
+  savePolicy,
+  decimal,
+  parseLimit,
+  checkedRatings,
+} from '../insurance-data.js';
+
 import { quoteKey } from '../quote-storage.js';
 
 const ratingLabel = (ratings, r) =>
@@ -60,7 +69,8 @@ export async function insurancePage({ query }) {
       '. What is the annual premium with fees, deductible, exclusions and towing coverage?',
     );
   const key = quoteKey(car?.id, kind);
-  let amounts = readQuotes(key);
+  let quotes = readPolicies(key);
+  const words = t.quoteTerms;
   const locale = store.lang === 'ar' ? 'ar-LB' : 'en-GB';
   const dollars = amount => amount.toLocaleString(locale);
   const link = (href, label) =>
@@ -87,8 +97,12 @@ export async function insurancePage({ query }) {
  }
  ${link(url, txt('التغطية والتواصل', 'Plans & contact'))}
  <details data-remember-open="${scope}"><summary>${txt('سجّل عرض أو قيّم الشركة', 'Save a quote or rate')}<span class="sr"> ${name}</span></summary>
- <form data-quote data-draft="${scope}.quote" novalidate><label>${txt('عرضك السنوي بالدولار', 'Your annual quote in USD')}<input class="input" dir="ltr" type="text" required maxlength="20" aria-describedby="error-${k}" inputmode="decimal" name="premium" value="${amounts[k] ?? ''}"></label>
- <p class="error" id="error-${k}" hidden role="alert"></p><button class="btn sm">${txt('احفظ', 'Save')}</button><button type="button" class="textlink" data-clear>${txt('امحِ', 'Clear')}</button></form>
+ <form data-quote data-draft="${scope}.quote" novalidate><label>${txt('عرضك السنوي بالدولار', 'Your annual quote in USD')}<input class="input" dir="ltr" type="text" required maxlength="20" aria-describedby="error-${k}" inputmode="decimal" name="premium" value="${decimal(quotes[k]?.premium)}"></label>
+ <p class="small muted">${words.hint}</p>
+ ${['deductible', 'limit'].map(f => html`<label>${words[f]}<input class="input" dir="ltr" inputmode="decimal" maxlength="20" aria-describedby="error-${k}" name="${f}" value="${decimal(quotes[k]?.[f])}"></label>`)}
+ <label>${words.exclusions}<textarea class="input" name="exclusions" maxlength="200" dir="auto">${quotes[k]?.exclusions ?? ''}</textarea></label>
+ <p class="small muted">${words.local}</p>
+ <p class="error" id="error-${k}" hidden role="alert"></p><button class="btn sm">${txt('احفظ', 'Save')}</button><button type="button" class="textlink" data-clear>${txt('امحِ', 'Clear')}</button><button type="button" class="textlink" data-request ${quotes[k] ? html`hidden` : ''}>${words.mark}</button></form>
  ${car || r?.mine ? html`<form data-rate data-draft="${scope}.rating"><label>${txt('كيف كانت تجربتك؟', 'How was your experience?')}<select class="input" name="stars" required><option value="">${txt('اختار تقييم', 'Select rating')}</option>${[5, 4, 3, 2, 1, 0].map(n => html`<option value="${n}" ${r?.mine === n ? html`selected` : ''}>${n ? n + ' / 5 ' + '★'.repeat(n) : txt('احذف تقييمي', 'Remove my rating')}</option>`)}</select></label><button class="btn sm">${txt('ثبّت تقييمي', 'Submit rating')}</button></form>` : html`<a class="textlink" href="/garage/add">${txt('زيد سيّارتك لتقيّم', 'Add your car to rate')}</a>`}</details>
  </article>`;
   };
@@ -103,10 +117,15 @@ export async function insurancePage({ query }) {
  <p class="small muted section">${txt('دليل مختصر. منعرض بس التغطيات اللي لقيناها بالمصادر. التقييمات آراء مستخدمين بالتطبيق. ما تحقّقنا من البوالص. تقييم واحد لكل حساب ولكل شركة. عروضك الشخصية بتنحفظ محلياً.', 'Selected providers and documented plans only. One community rating per account and provider. Policy ownership is unverified. Personal quotes stay on this device.')}</p></div>`,
     mount(root) {
       const summary = () => {
-        const sorted = list.filter(k => +amounts[k] > 0).sort((x, y) => amounts[x] - amounts[y]);
-        root.querySelector('[data-summary]').innerHTML = sorted.length
-          ? html`<section class="comparison"><h2>${txt('عروضك من الأرخص', 'Your quotes by price')}</h2>${sorted.map(k => html`<p><bdi>${plans[k].name}</bdi><bdi>USD ${amounts[k]}</bdi></p>`)}<small>${txt('قارن سقف التغطية والتحمّل كمان.', 'Check limits and deductibles too.')}</small></section>`
-              .s
+        const saved = market.insurers.filter(k => list.includes(k) && quotes[k]);
+        root.querySelector('[data-summary]').innerHTML = saved.length
+          ? html`<section class="comparison"><h2>${words.title}</h2>
+        <div class="terms-grid">${saved.map(k => {
+          const q = quotes[k];
+          return html`<section><h3>${plans[k].name}</h3>
+        ${q.state === 'requested' ? html`<strong>${words.pending}</strong>` : html`<dl>${['premium', 'deductible', 'limit', 'exclusions'].map(f => html`<dt>${words[f]}</dt><dd dir="auto">${f === 'exclusions' ? q.exclusions || words.unknown : q[f] == null ? words.unknown : html`<bdi>USD ${decimal(q[f])}</bdi>`}</dd>`)}</dl>`}
+        ${q.recorded ? html`<small>${words.date} · ${new Date(q.recorded).toLocaleDateString(locale, { timeZone: market.zone })}</small>` : ''}</section>`;
+        })}</div><small>${words.local}</small></section>`.s
           : '';
       };
       summary();
@@ -124,38 +143,74 @@ export async function insurancePage({ query }) {
           rate = el.querySelector('[data-rate]');
         const field = q.elements.premium,
           error = q.querySelector('.error');
-        const warn = message => {
+        const pending = q.querySelector('[data-request]');
+        const warn = (message, input) => {
           error.textContent = message;
           error.hidden = !message;
-          if (message) field.setAttribute('aria-invalid', 'true');
-          else field.removeAttribute('aria-invalid');
+          for (const e of q.elements) e.removeAttribute('aria-invalid');
+          if (input) {
+            input.setAttribute('aria-invalid', 'true');
+            input.focus();
+          }
         };
-        field.oninput = () => warn('');
-        const save = amount => {
+        q.oninput = () => warn('');
+        const save = record => {
           try {
-            amounts = saveQuote(key, k, amount);
-            field.defaultValue = field.value = amount === null ? '' : String(amount);
+            quotes = savePolicy(key, k, record);
+            for (const f of ['premium', 'deductible', 'limit', 'exclusions']) {
+              const input = q.elements[f];
+              input.defaultValue = input.value =
+                f === 'exclusions' ? (record?.exclusions ?? '') : decimal(record?.[f]);
+            }
+            pending.hidden = !!record;
             warn('');
             summary();
-            toast(amount === null ? txt('محينا العرض', 'Quote cleared') : txt('حفظنا العرض', 'Quote saved'));
+            toast(
+              !record
+                ? txt('محينا العرض', 'Quote cleared')
+                : record.state === 'requested'
+                  ? words.pending
+                  : txt('حفظنا العرض', 'Quote saved'),
+            );
           } catch {
             toast(txt('ما قدرنا نحفظ عَ هالجهاز', 'Storage unavailable'), true);
           }
         };
+        pending.onclick = () => {
+          if (!quotes[k] && !Array.from(q.elements).some(e => e.name && e.value))
+            save({
+              state: 'requested',
+              recorded: new Date().toISOString(),
+              premium: null,
+              deductible: null,
+              limit: null,
+              exclusions: '',
+            });
+          else warn(words.hint, field);
+        };
         q.onsubmit = e => {
           e.preventDefault();
-          const amount = parseDollars(field.value) / 100;
-          if (!validAmount(amount)) {
-            warn(
-              txt(
-                'اكتب مبلغ بين ٠٫٠١ و٩٩٩٬٩٩٩ دولار. حطّ خانتين بعد الفاصلة كحدّ أقصى.',
-                'Enter USD 0.01 to 999,999 with up to two decimal places.',
-              ),
+          const premium = parseLimit(field.value);
+          if (!premium || premium > 99999900)
+            return warn(
+              txt('اكتب مبلغ بين ٠٫٠١ و٩٩٩٬٩٩٩ دولار.', 'Enter USD 0.01 to 999,999.') + ' ' + words.error,
+              field,
             );
-            field.focus();
-            return;
+          const record = {
+            premium,
+            state: 'received',
+            recorded: new Date().toISOString(),
+            exclusions: q.elements.exclusions.value.trim(),
+          };
+          for (const f of ['deductible', 'limit']) {
+            const input = q.elements[f],
+              value = input.value.trim(),
+              n = parseLimit(value);
+            if (value && (n === null || (f === 'limit' ? n === 0 : n > 99999999)))
+              return warn(words.error, input);
+            record[f] = n;
           }
-          save(amount);
+          save(record);
         };
         el.querySelector('[data-clear]').onclick = () => save(null);
         if (rate)

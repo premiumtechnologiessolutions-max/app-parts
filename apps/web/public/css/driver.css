@@ -656,3 +656,25 @@
 .market-page {
   padding-top: calc(var(--space-5) + env(safe-area-inset-top));
 }
+
+.terms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-4);
+}
+.terms-grid section {
+  padding: var(--space-4);
+  background: var(--color-raise);
+  color: var(--color-ink);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.terms-grid dt {
+  font-size: var(--text-sm);
+  color: var(--color-soft);
+}
+.terms-grid dd {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--weight-strong);
+}

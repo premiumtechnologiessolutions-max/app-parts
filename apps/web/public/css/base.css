@@ -23,10 +23,12 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 80px;
+  scroll-padding-top: calc(80px + env(safe-area-inset-top));
+  scroll-padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) + var(--space-4));
 }
 body {
   margin: 0;
+  overflow-wrap: anywhere;
   background: var(--color-white);
   color: var(--color-ink);
   font:
@@ -34,6 +36,8 @@ body {
     system-ui,
     sans-serif;
   min-height: 100dvh;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom));
 }
 h1,
@@ -156,7 +160,8 @@ img {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 10px var(--gut);
+  padding: var(--space-2) var(--gut);
+  padding-top: calc(var(--space-2) + env(safe-area-inset-top));
   position: sticky;
   top: 0;
   z-index: 10;
@@ -164,6 +169,9 @@ img {
 }
 .top .home-link {
   margin-inline-end: auto;
+  min-height: 44px;
+  display: grid;
+  align-items: center;
   text-decoration: none;
 }
 .logo {
@@ -203,7 +211,7 @@ img {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 13px 0 13px;
   background: var(--color-blush);
   color: var(--color-red-deep);
@@ -230,12 +238,14 @@ img {
   background: var(--color-white);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--color-line);
   z-index: 10;
 }
 .tabs a {
-  height: 67px;
+  min-height: calc(var(--nav) - 1px);
   display: flex;
   flex-direction: column;
   align-items: center;

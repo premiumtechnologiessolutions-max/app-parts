@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "target": "ES2023",
+    "module": "NodeNext",
+    "types": []
+  },
+  "include": [
+    "apps/web/public/js/quote-storage.js",
+    "apps/web/public/js/insurance-data.js",
+    "packages/domain/src/money.mjs",
+    "packages/domain/src/fitment.mjs"
+  ]
+}

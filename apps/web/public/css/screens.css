@@ -794,7 +794,7 @@ section > .rows + .places {
     display: none;
   }
   .top {
-    padding-block: 14px;
+    padding-block: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-3);
   }
   .top nav {
     display: flex;
@@ -805,10 +805,11 @@ section > .rows + .places {
     margin-inline-end: 0;
   }
   .top nav a {
+    white-space: nowrap;
     text-decoration: none;
     font-weight: var(--weight-medium);
     min-height: 44px;
-    padding: 0 16px;
+    padding: 0 clamp(var(--space-2), 5vw - 42px, var(--space-4));
     display: flex;
     align-items: center;
     border-radius: var(--radius-full);

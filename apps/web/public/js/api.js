@@ -25,7 +25,8 @@ async function call(method, path, body) {
   }
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(json?.error?.code ?? 'UNKNOWN', res.status, json?.error?.fields);
-  return json?.data;
+  if (!json || !Object.hasOwn(json, 'data')) throw new ApiError('INVALID_RESPONSE', res.status);
+  return json.data;
 }
 const query = o => {
   const s = new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
@@ -44,11 +45,16 @@ const mine = (path, none) =>
       })
     : Promise.resolve(none);
 // A session starts with the first thing worth remembering. If this one has ended, start another and ask again.
+let starting;
+const start = () =>
+  (starting ??= call('POST', '/v1/session')
+    .then(() => {
+      known = true;
+    })
+    .finally(() => {
+      starting = null;
+    }));
 async function owned(path, body) {
-  const start = async () => {
-    await call('POST', '/v1/session');
-    known = true;
-  };
   if (!known) await start();
   try {
     return await call('POST', path, body);
@@ -63,6 +69,12 @@ export const api = {
   rate: (insurer, stars) => owned('/v1/me/ratings', { insurer, stars }),
   async config() {
     const c = await call('GET', '/v1/shop/config');
+    if (
+      !c ||
+      typeof c.demo !== 'boolean' ||
+      (c.me !== null && (!Array.isArray(c.me?.garage) || !Array.isArray(c.me?.suppliers)))
+    )
+      throw new ApiError('INVALID_RESPONSE', 200);
     known = !!c.me;
     ordering = !!c.me?.ordering;
     return { ...c, me: c.me ?? nobody };
@@ -87,7 +99,8 @@ export const api = {
   },
   stock: variant => call('GET', '/v1/shop/stock' + query({ variant })),
   parts: f => call('GET', '/v1/shop/parts' + query(f)),
-  part: (id, variant) => call('GET', `/v1/shop/parts/${id}` + query({ variant })),
+  part: (id, variant, { condition, offer, page } = {}) =>
+    call('GET', `/v1/shop/parts/${encodeURIComponent(id)}` + query({ variant, condition, offer, page })),
   me: () => mine('/v1/me', nobody),
   /** The order to show on the home screen, if there is one. Most visits have none and ask nothing. */
   openOrder: async () =>

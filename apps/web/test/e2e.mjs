@@ -515,6 +515,11 @@ try {
   });
   assert.equal(releases.length, 1);
   await again.context().setOffline(true);
+  await again.goto(weak.address + 'lights');
+  await again.locator('main h1').waitFor();
+  await again.goto(weak.address + 'roadside');
+  await again.locator('a[href="tel:140"]').waitFor();
+  await again.goto(weak.address);
   await again.reload();
   await again.locator('[role=alert] [data-retry]').waitFor(); // our own page, not the browser's
   await again.context().setOffline(false);

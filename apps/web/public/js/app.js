@@ -148,6 +148,8 @@ let turn = 0,
   settled = false; // false while a page is still loading, when there is nothing worth keeping
 
 function chrome(tab) {
+  const active = document.activeElement;
+  const previous = active?.closest('.top,.tabs');
   const en = store.lang === 'en';
   Object.assign(document.documentElement, { lang: store.lang, dir: en ? 'ltr' : 'rtl' });
   $('.skip').textContent = t.skip;
@@ -157,9 +159,17 @@ function chrome(tab) {
         html`<a href="${href}" ${k === tab ? html`aria-current="page"` : ''}>${withIcon ? icon(k) : ''}${t[k]}${count(k)}</a>`,
     );
   $('.top').innerHTML =
-    html`<a class="home-link" href="/">${logo}</a><nav>${links(false)}</nav><button class="lang" type="button" lang="${en ? 'ar' : 'en'}">${t.language}</button><a class="stuck" href="/roadside">${icon('triangle')}${t.roadside}</a>`.s;
+    html`<a class="home-link" href="/">${logo}</a><nav aria-label="${t.mainNav}">${links(false)}</nav><button class="lang" type="button" lang="${en ? 'ar' : 'en'}">${t.language}</button><a class="stuck" href="/roadside">${icon('triangle')}${t.roadside}</a>`.s;
+  $('.tabs').setAttribute('aria-label', t.mainNav);
   $('.tabs').innerHTML = links(true).join('');
   $('.tabs').className = 'tabs ' + ({ 5: 'five', 6: 'six' }[myTabs().length] ?? '');
+  // A supplier poll may update badges while a keyboard user is in the navigation.
+  if (previous) {
+    const same = [...previous.querySelectorAll('a,button')].find(
+      el => el.tagName === active.tagName && el.getAttribute('href') === active.getAttribute('href'),
+    );
+    same?.focus({ preventScroll: true });
+  }
   // Added to a home screen from here, the app opens on the shop instead of the garage.
   $('link[rel=manifest]').href = tab === 'shop' ? '/shop.webmanifest' : '/app.webmanifest';
   const demo = $('.demo');
@@ -214,6 +224,7 @@ async function render({ keepScroll = false, restore = false } = {}) {
   const slow = setTimeout(() => {
     if (mine !== turn) return;
     waited = true;
+    main.setAttribute('aria-busy', 'true');
     // A refresh keeps what is on screen; a new screen shows its own outline instead of the old page.
     if (keepScroll) main.insertAdjacentHTML('beforeend', '<div class="wait"></div>');
     else {
@@ -225,16 +236,14 @@ async function render({ keepScroll = false, restore = false } = {}) {
     }
   }, 180);
   try {
-    if (location.pathname === '/roadside')
+    if (hit?.[0].alone) {
       booted()
         .then(() => {
-          if (location.pathname === '/roadside') chrome('');
+          if (mine === turn) chrome(hit[0].tab);
         })
         .catch(() => {});
-    else
-      await booted().catch(e => {
-        if (!hit?.[0].alone) throw e;
-      });
+    } else await booted();
+    if (mine !== turn) return;
     chrome(hit?.[0].tab);
     page = hit
       ? await hit[0].view({
@@ -269,6 +278,7 @@ async function render({ keepScroll = false, restore = false } = {}) {
     };
   } finally {
     clearTimeout(slow);
+    if (mine === turn) main.removeAttribute('aria-busy');
   }
   if (mine !== turn) return; // a newer navigation won
   depart();
@@ -296,7 +306,9 @@ async function render({ keepScroll = false, restore = false } = {}) {
     settled = true;
     if (!keepScroll) {
       scrollTo(0, y);
-      if (started) main.focus({ preventScroll: true });
+      const target = !restore && page.focusOnArrival && main.querySelector(page.focusOnArrival);
+      if (target) target.focus();
+      else if (started) main.focus({ preventScroll: true });
     }
     started = true;
     idle(warm);
@@ -358,11 +370,35 @@ export function go(to, { replace = false } = {}) {
   return render();
 }
 
+// Browsers sometimes stop scrolling as soon as a control is partly in view.
+// Allow room for sticky actions, including when the keyboard follows an error link.
+document.addEventListener('focusin', ({ target }) => {
+  if (!target.closest('main') || target.matches('main') || target.closest('.buybar')) return;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target || !target.matches(':focus-visible')) return;
+    const box = target.closest('.segment,.offer') ?? target;
+    const rect = box.getBoundingClientRect();
+    const top = Math.max(0, $('.top').getBoundingClientRect().bottom);
+    let bottom = innerHeight;
+    for (const bar of [$('.tabs'), $('.buybar')]) {
+      if (bar?.offsetHeight && ['sticky', 'fixed'].includes(getComputedStyle(bar).position))
+        bottom = Math.min(bottom, bar.getBoundingClientRect().top);
+    }
+    if (rect.top < top + 4 || rect.bottom > bottom - 4)
+      box.scrollIntoView({ block: 'center', inline: 'nearest' });
+  });
+});
+
 document.addEventListener('click', e => {
   if (e.target.closest('.lang')) {
     keepHere();
     store.lang = store.lang === 'en' ? 'ar' : 'en';
-    render({ keepScroll: true, restore: true });
+    const change = render({ keepScroll: true, restore: true });
+    const current = turn;
+    change.then(() => {
+      if (current === turn && document.activeElement === document.body)
+        $('.lang').focus({ preventScroll: true });
+    });
     return;
   }
   const jump = e.target.closest('[data-focus]');

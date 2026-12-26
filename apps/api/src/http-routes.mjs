@@ -59,7 +59,7 @@ export function createRoutes({ authenticate, limit = () => true, routes }) {
       const file = out?.[Symbol.for('file')];
       if (file) return { status: 200, headers: { 'Content-Type': file.type }, text: file.text };
       const headers = out?.[Symbol.for('headers')];
-      return { status: route.status ?? 200, headers, body: { data: headers ? out.data : out } };
+      return { status: route.status ?? 200, headers, body: { data: (headers ? out.data : out) ?? null } };
     } catch (e) {
       if (e instanceof ServiceError) return fail(e.status, e.code, extra[e.status], e.fields);
       throw e;

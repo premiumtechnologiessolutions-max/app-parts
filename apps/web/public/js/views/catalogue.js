@@ -7,6 +7,8 @@ import {
   finder,
   filters,
   partCards,
+  pageFrom,
+  pager,
   partGroups,
   sectionTiles,
   kindTiles,
@@ -108,12 +110,21 @@ async function forSale(find, query, show) {
     here = change =>
       '/parts?' +
       new URLSearchParams(Object.entries({ ...find, fit, condition, ...change }).filter(([, v]) => v));
-  const { items } = await api.parts({ ...find, condition, fit, variant: car?.variantId });
+  const page = pageFrom(query);
+  const { items, truncated } = await api.parts({
+    ...find,
+    condition,
+    fit,
+    variant: car?.variantId,
+    page: page > 1 ? page : null,
+  });
+  if (!items.length && page > 1)
+    return empty(t.pageGone, '', html`<a class="btn" href="${here({})}">${t.firstPage}</a>`);
   if (!items.length && !fit && !condition) return null;
   return html`${filters({ car, fit, condition, here })}
   ${
     items.length
-      ? show(items, condition)
+      ? html`${show(items, condition)}${pager({ page, truncated }, n => here({ page: n > 1 ? n : null }))}`
       : empty(
           t.filteredOut,
           t.filteredOutBody,

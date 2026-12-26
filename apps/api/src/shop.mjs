@@ -19,13 +19,19 @@ export const carFields =
 import { market } from '../../../packages/domain/src/market.mjs';
 const CURRENCY = market.currency;
 const PAGE = 60;
-const fitRank = { verified: 0, claimed: 1, unknown: 2, incompatible: 3 };
+const OFFER_PAGE = 50;
+function pageNumber(value = '1') {
+  if (!/^[1-9][0-9]{0,7}$/.test(value)) throw new ServiceError('INVALID_FILTER', 400);
+  return Number(value);
+}
 
 function filters(query, allowed) {
-  const out = {};
+  const out = {},
+    seen = new Set();
   for (const [k, v] of query) {
-    if (!allowed.includes(k) || k in out) throw new ServiceError('INVALID_FILTER', 400);
-    if (v !== '') out[k] = v;
+    if (!allowed.includes(k) || seen.has(k)) throw new ServiceError('INVALID_FILTER', 400);
+    seen.add(k);
+    if (v !== '') out[k] = k === 'variant' ? v.toLowerCase() : v;
   }
   if (out.variant && !isUuid(out.variant)) throw new ServiceError('INVALID_FILTER', 400);
   return out;
@@ -44,7 +50,9 @@ const present = row => ({
 const live = `supplier_offers o JOIN inventory i ON i.offer_id=o.id AND i.on_hand>i.reserved JOIN organizations s ON s.id=o.organization_id AND s.status='active' AND o.status='active'`;
 const evidence = (status, car = '$4') =>
   `EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=${car} AND x.active AND x.reviewed AND x.status='${status}')`;
-const claim = `EXISTS(SELECT 1 FROM ${live} JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id WHERE o.part_id=p.id AND o.currency=$3 AND f.variant_id=$4)`;
+// A claim belongs to a supplier and part. Join it to each live offer before filtering and pricing.
+const claims = variant =>
+  `LEFT JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id AND f.variant_id=${variant}`;
 
 /** Parts whose number, maker or description holds what was typed. `$n` is the pattern from `piece`. */
 const named = n =>
@@ -56,25 +64,6 @@ export function createShop(client, { memo = createMemo() } = {}) {
   // The same question gets the same answer for a few seconds, whatever order its parts were written in.
   const once = (name, query, work) =>
     memo.get(name + '?' + new URLSearchParams([...query].sort()).toString(), work);
-  /** Answers `fit(partId, offerId)`: without an offer, the best that any supplier selling it now says. */
-  async function fitment(ids, variant) {
-    if (!variant || !ids.length) return () => null;
-    const [e, said] = await Promise.all([
-      client.query(
-        'SELECT part_id AS "partId",variant_id AS "variantId",source,revision,status,active,reviewed FROM fitment_evidence WHERE part_id=ANY($1::uuid[]) AND variant_id=$2 AND active AND reviewed',
-        [ids, variant],
-      ),
-      client.query(
-        `SELECT o.part_id AS "partId",o.id AS "offerId" FROM ${live} JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id AND f.variant_id=$2 WHERE o.part_id=ANY($1::uuid[]) AND o.currency=$3`,
-        [ids, variant, CURRENCY],
-      ),
-    ]);
-    return (id, offer) =>
-      fitWithClaim(
-        resolveFitment(id, variant, e.rows),
-        said.rows.some(s => s.partId === id && (!offer || s.offerId === offer)),
-      );
-  }
   const lowest = async (list, variant = null) => {
     const r = await client.query(
       `SELECT p.kind,min(o.unit_minor)::text AS "fromMinor" FROM ${live} JOIN parts p ON p.id=o.part_id
@@ -134,12 +123,13 @@ export function createShop(client, { memo = createMemo() } = {}) {
       return { ...Object.fromEntries(same), ...(await lowest(other, variant)) };
     },
     async parts(query) {
-      const f = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit']);
+      const f = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit', 'page']);
       if (f.zone && !zones.includes(f.zone)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.kind && !Object.hasOwn(kinds, f.kind)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.condition && !conditions.includes(f.condition)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.fit && (f.fit !== 'mine' || !f.variant)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.q && f.q.length > 80) throw new ServiceError('INVALID_FILTER', 400);
+      const page = pageNumber(f.page);
       let wanted = f.kind ? [f.kind] : f.zone ? kindsInZone(f.zone) : Object.keys(kinds);
       const matched = f.q ? matchKinds(f.q) : null;
       // A recognised word narrows by kind; anything else is treated as a part number or maker.
@@ -148,35 +138,46 @@ export function createShop(client, { memo = createMemo() } = {}) {
       const r = await client.query(
         `SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer,
      count(o.id)::int AS offers,min(o.unit_minor)::text AS "fromMinor",
-     jsonb_strip_nulls(jsonb_build_object(${conditions.map(c => `'${c}',(min(o.unit_minor) FILTER (WHERE o.condition='${c}'))::text`).join()})) AS prices
+     jsonb_strip_nulls(jsonb_build_object(${conditions.map(c => `'${c}',(min(o.unit_minor) FILTER (WHERE o.condition='${c}'))::text`).join()})) AS prices,
+     CASE WHEN $4::uuid IS NULL THEN NULL WHEN ${evidence('verified')} THEN 'verified'
+          WHEN bool_or(o.claimed) THEN 'claimed' ELSE 'unknown' END AS fit,
+     (array_agg(o.id ORDER BY o.unit_minor,o.id) FILTER (WHERE o.claimed))[1] AS "claimedOffer",
+     min(o.unit_minor) FILTER (WHERE o.claimed) AS "claimedMinor",
+     (array_agg(o.condition ORDER BY o.unit_minor,o.id) FILTER (WHERE o.claimed))[1] AS "claimedCondition"
     FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
-    LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition FROM ${live}
+    LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition,f.part_id IS NOT NULL AS claimed
+      FROM ${live} ${claims('$4')}
       WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
-    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${text ? ` AND p.id IN ${named(6)}` : ''}
+    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${text ? ` AND p.id IN ${named(7)}` : ''}
      AND ($4::uuid IS NULL OR NOT ${evidence('incompatible')})
-     AND (NOT $2::boolean OR ${evidence('verified')} OR ${claim})
+     AND (NOT $2::boolean OR ${evidence('verified')} OR o.claimed)
     GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
-    ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 WHEN ${evidence('verified')} THEN 0 WHEN ${claim} THEN 1 ELSE 2 END,count(o.id)>0 DESC,min(o.unit_minor),p.id
-    LIMIT ${PAGE + 1}`,
-        [wanted, !!f.fit, CURRENCY, f.variant ?? null, f.condition ?? null, ...(text ? [piece(text)] : [])],
+    ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 WHEN ${evidence('verified')} THEN 0 WHEN bool_or(o.claimed) THEN 1 ELSE 2 END,
+      count(o.id)>0 DESC,min(o.unit_minor),p.id
+    LIMIT ${PAGE + 1} OFFSET $6`,
+        [
+          wanted,
+          !!f.fit,
+          CURRENCY,
+          f.variant ?? null,
+          f.condition ?? null,
+          (page - 1) * PAGE,
+          ...(text ? [piece(text)] : []),
+        ],
       );
-      const rows = r.rows.slice(0, PAGE);
-      const fit = await fitment(
-        rows.map(x => x.id),
-        f.variant,
-      );
-      const items = rows.map(x => ({
-        ...present(x),
-        offers: x.offers,
-        fromMinor: x.fromMinor,
-        prices: x.prices ?? {},
-        currency: CURRENCY,
-        fit: fit(x.id),
-      }));
       return {
-        items: items
-          .filter(x => !f.fit || ['verified', 'claimed'].includes(x.fit)) // conflicting evidence resolves to unknown
-          .sort((a, b) => (fitRank[a.fit] ?? 0) - (fitRank[b.fit] ?? 0)),
+        items: r.rows.slice(0, PAGE).map(x => ({
+          ...present(x),
+          offers: x.offers,
+          fromMinor: x.fromMinor,
+          prices: x.prices ?? {},
+          currency: CURRENCY,
+          fit: x.fit,
+          ...(x.fit === 'claimed' && {
+            claim: { offer: x.claimedOffer, condition: x.claimedCondition, unitMinor: x.claimedMinor },
+          }),
+        })),
+        page,
         truncated: r.rows.length > PAGE,
       };
     },
@@ -185,7 +186,7 @@ export function createShop(client, { memo = createMemo() } = {}) {
      * and not those that could be about a person. `admit` may refuse.
      */
     async noteMiss(query, admit = () => {}) {
-      const { q, ...rest } = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit']);
+      const { q, ...rest } = filters(query, ['zone', 'kind', 'q', 'variant', 'condition', 'fit', 'page']);
       const term = normalizeTerm(q ?? '').replace(/\s+/g, ' ');
       if (
         Object.keys(rest).some(k => k !== 'variant') ||
@@ -203,21 +204,69 @@ export function createShop(client, { memo = createMemo() } = {}) {
       );
     },
     async part(id, query) {
-      const f = filters(query, ['variant']);
+      const f = filters(query, ['variant', 'offer', 'page', 'condition']);
+      const page = pageNumber(f.page);
+      if (
+        (f.condition && !conditions.includes(f.condition)) ||
+        (f.offer && !isUuid(f.offer)) ||
+        (page > 1 && !f.condition)
+      )
+        throw new ServiceError('INVALID_FILTER', 400);
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       const p = await client.query(
         'SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=$1 AND p.kind IS NOT NULL AND p.hidden_at IS NULL',
         [id],
       );
       if (!p.rows[0] || !kinds[p.rows[0].kind]) throw new ServiceError('NOT_FOUND', 404);
-      const fit = await fitment([id], f.variant);
-      const o = await client.query(
-        'SELECT o.id,o.version,o.condition,o.currency,o.unit_minor::text AS "unitMinor",s.name AS supplier,LEAST(i.on_hand-i.reserved,100)::int AS available FROM ' +
-          live +
-          ' WHERE o.part_id=$1 AND o.currency=$2 ORDER BY o.unit_minor,o.id LIMIT 50',
-        [id, CURRENCY],
+      const part = p.rows[0];
+      // Page per condition so even a single expensive new offer remains discoverable.
+      // Resolve a selected id against today's ranking, also on reload and checkout.
+      const [review, o] = await Promise.all([
+        f.variant
+          ? client.query(
+              'SELECT part_id AS "partId",variant_id AS "variantId",source,revision,status,active,reviewed FROM fitment_evidence WHERE part_id=$1 AND variant_id=$2 AND active AND reviewed',
+              [id, f.variant],
+            )
+          : null,
+        client.query(
+          `WITH ranked AS (
+          SELECT o.id,o.version,o.condition,o.currency,o.unit_minor,s.name AS supplier,
+            LEAST(i.on_hand-i.reserved,100)::int AS available,f.part_id IS NOT NULL AS claimed,
+            ((row_number() OVER (PARTITION BY o.condition ORDER BY o.unit_minor,o.id)-1)/${OFFER_PAGE}+1)::int AS page,
+            count(*) OVER (PARTITION BY o.condition)::int AS total,
+            min(o.unit_minor) OVER (PARTITION BY o.condition)::text AS low,
+            max(o.unit_minor) OVER ()::text AS high, bool_or(f.part_id IS NOT NULL) OVER () AS any_claim
+          FROM ${live} ${claims('$3')} WHERE o.part_id=$1 AND o.currency=$2
+        ), pages AS (
+          SELECT *,coalesce(max(page) FILTER (WHERE id=$4) OVER (PARTITION BY condition),
+            CASE WHEN condition=$5 AND ($6::bigint-1)*${OFFER_PAGE}<total THEN $6 ELSE 1 END) AS wanted FROM ranked
+        ) SELECT id,version,condition,currency,unit_minor::text AS "unitMinor",supplier,available,claimed,
+          page,total,low,high,any_claim FROM pages WHERE page=wanted ORDER BY unit_minor,id`,
+          [id, CURRENCY, f.variant ?? null, f.offer ?? null, f.condition ?? null, page],
+        ),
+      ]);
+      const resolved = review && resolveFitment(part.id, f.variant, review.rows);
+      const fit = claimed => (resolved ? fitWithClaim(resolved, claimed) : null);
+      const groups = {};
+      const offers = o.rows.map(
+        ({ page, total, low, claimed, id, version, condition, currency, unitMinor, supplier, available }) => {
+          groups[condition] ??= {
+            condition,
+            fromMinor: low,
+            offers: total,
+            page,
+            truncated: page * OFFER_PAGE < total,
+          };
+          return { id, version, condition, currency, unitMinor, supplier, available, fit: fit(claimed) };
+        },
       );
-      return { ...present(p.rows[0]), fit: fit(id), offers: o.rows.map(x => ({ ...x, fit: fit(id, x.id) })) };
+      return {
+        ...present(part),
+        fit: fit(o.rows[0]?.any_claim),
+        offers,
+        groups,
+        highMinor: o.rows[0]?.high ?? null,
+      };
     },
   };
   return {

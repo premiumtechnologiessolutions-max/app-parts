@@ -27,6 +27,10 @@
     "test:e2e": "node apps/web/test/e2e.mjs",
     "test:admin": "node apps/web/test/admin.mjs",
     "test:book": "node apps/web/test/book.mjs",
+    "typecheck": "tsc --project jsconfig.json",
+    "test:catalogue": "node apps/api/test/catalogue.mjs",
+    "test:resilience": "node apps/web/test/resilience.mjs",
+    "test:driver": "node apps/web/test/driver.mjs",
     "test:look": "node apps/web/test/look.mjs",
     "tokens": "node scripts/build-tokens.mjs",
     "share": "node scripts/share-domain.mjs",
@@ -37,6 +41,7 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
   }
 }

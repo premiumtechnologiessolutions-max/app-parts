@@ -1,3 +1,5 @@
+import { forgetSessionForms } from '../memory.js';
+import { removeQuotes } from '../quote-storage.js';
 import { ownerPhoto, keepPhoto, clearPhoto } from '../owner-photo.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
@@ -67,6 +69,7 @@ ${ownerPhoto(c.id) ? html`<button class="textlink" type="button" data-clear-phot
           try {
             await api.removeCar(rm.dataset.remove);
             clearPhoto(rm.dataset.remove);
+            removeQuotes(rm.dataset.remove);
             await refreshMe();
             toast(t.removed);
             reload();
@@ -102,6 +105,9 @@ function mountOtherPhone(box) {
     busy($('.btn:not([data-make])', form), async () => {
       try {
         await api.join(form.code.value.trim().slice(0, 60));
+        forgetSessionForms();
+        store.contact = {};
+        store.people = [];
         store.car = null;
         location.assign('/garage'); // everything this page knows is about someone else now
       } catch (err) {

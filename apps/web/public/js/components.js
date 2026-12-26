@@ -228,15 +228,27 @@ export const priceLines = (totalMinor, deliveryMinor = null, due = t.pay) =>
     </div>
   </dl>`;
 
+export const pageFrom = query =>
+  /^[1-9][0-9]{0,7}$/.test(query.get('page')) ? Number(query.get('page')) : 1;
+export function pager({ page = 1, truncated }, href) {
+  if (page === 1 && !truncated) return '';
+  return html`<nav class="pager" aria-label="${t.pageNav}">
+    ${page > 1 ? html`<a rel="prev" class="btn sm plain" href="${href(page - 1)}">${t.prevPage}</a>` : ''}
+    <span aria-current="page">${t.pageLabel} ${page}</span>
+    ${truncated ? html`<a rel="next" class="btn sm plain" href="${href(page + 1)}">${t.nextPage}</a>` : ''}
+  </nav>`;
+}
+
 /** Maker and number lead, because every part of one kind shares a name and a photograph. */
 export const partCard = (p, condition) =>
   html`<li>
-    <a class="partcard" href="/parts/${p.id}${condition ? '?condition=' + condition : ''}"
+    <a class="partcard" href="/parts/${p.id}${p.claim ? '?offer=' + p.claim.offer : condition ? '?condition=' + condition : ''}"
       >${partPhoto(p.kind)}
       <div>
         <h3>${p.manufacturer}</h3>
         <p class="small muted">${describe(p.description)}<br />${partNo(p)}</p>
         ${fitTag(p.fit)}
+        ${p.claim ? html`<p class="small">${t.condition[p.claim.condition]} · <bdi>${money(p.claim.unitMinor)}</bdi></p>` : ''}
         ${p.offers ? priceTags(p.prices) : html`<p class="small muted">${t.noOffers}</p>`}
       </div></a
     >

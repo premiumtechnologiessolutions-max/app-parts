@@ -1,4 +1,12 @@
 export const en = {
+  prevPage: 'Previous',
+  nextPage: 'Next',
+  pageLabel: 'Page',
+  pageNav: 'Browse results',
+  pageGone: 'No more results on this page',
+  firstPage: 'Back to first page',
+  orderUnavailable: 'Latest order unavailable',
+  mainNav: 'Main navigation',
   home: 'My car',
   parts: 'Parts',
   services: 'Services',

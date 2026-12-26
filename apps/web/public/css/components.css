@@ -668,6 +668,7 @@ select.input {
   animation-direction: reverse;
 }
 .toast {
+  pointer-events: none;
   position: fixed;
   inset-inline: 16px;
   bottom: calc(var(--nav) + env(safe-area-inset-bottom) + var(--space-4));
@@ -682,9 +683,13 @@ select.input {
   box-shadow: var(--shadow-float);
 }
 .toast.bad {
+  color: var(--color-on-fill);
   background: var(--color-red-press);
 }
 dialog {
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--space-7));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 0;
   border-radius: var(--radius-lg);
   padding: 24px;
@@ -697,10 +702,11 @@ dialog::backdrop {
 dialog .actions {
   margin-top: 20px;
   gap: var(--space-2);
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 dialog .btn {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: normal;
 }
 dialog p {
   font-weight: var(--weight-strong);
@@ -1232,4 +1238,38 @@ section > .reach {
 ::view-transition-new(photo) {
   height: 100%;
   object-fit: contain;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-5);
+  font-size: var(--text-sm);
+}
+.pager [aria-current] {
+  color: var(--color-soft);
+}
+.offer:has(:focus-visible) {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+.chips a:focus-visible,
+.tabs a:focus-visible {
+  outline-offset: -3px;
+}
+.chips a[aria-current]:focus-visible {
+  outline-color: var(--color-white);
+}
+.chips.filters a[aria-current]:focus-visible {
+  outline-color: var(--color-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wait,
+  .bone,
+  .btn[aria-busy]::after {
+    animation: none;
+  }
 }

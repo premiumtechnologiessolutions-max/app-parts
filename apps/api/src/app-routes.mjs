@@ -130,7 +130,7 @@ export function createAppRoutes({
         limit: browse,
         handle: async ({ query, guard }) => {
           const found = await shop.parts(query);
-          if (!found.items.length)
+          if (!found.items.length && found.page === 1)
             // The count is for us. A customer's search never fails or changes because of it.
             await shop
               .noteMiss(query, () => guard(newMiss))

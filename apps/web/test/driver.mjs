@@ -12,6 +12,7 @@ try {
   });
   const p = await c.newPage(),
     errors = [];
+  p.setDefaultTimeout(12000);
   p.on('pageerror', e => errors.push(e.message));
   const headers = { 'X-App-Parts': '1' };
   await c.request.post(base + '/v1/session', { headers });
@@ -38,24 +39,52 @@ try {
   await p.reload();
   await p.locator('.comparison').waitFor();
   assert.match(await p.locator('.comparison').textContent(), /USD 55/);
+  const second = p.locator('[data-company="adir"]');
+  await second.locator('summary').click();
+  await second.locator('[name=premium]').fill('٥١٫٢٥');
+  await second.locator('select').selectOption('3');
+  await quote.locator('select').selectOption('4');
+  await p.locator('.lang').click();
+  await p.locator('html[lang=en] .policy details[open]').first().waitFor();
+  assert.equal(await second.locator('[name=premium]').inputValue(), '٥١٫٢٥');
+  assert.equal(await quote.locator('[name=premium]').inputValue(), '55');
+  assert.equal(await second.locator('select').inputValue(), '3');
+  assert.equal(await quote.locator('select').inputValue(), '4');
+  await second.locator('[data-quote] .btn').click();
+  assert.match(await p.locator('.comparison').textContent(), /USD 51.25.*USD 55/s);
+  await second.locator('[name=premium]').fill('-2');
+  await second.locator('[data-quote] .btn').click();
+  await second.locator('[aria-invalid=true]').waitFor();
+  assert.match(await p.locator('.comparison').textContent(), /USD 51.25/);
+  await second.locator('[data-clear]').click();
+  assert.doesNotMatch(await p.locator('.comparison').textContent(), /USD 51.25/);
   for (const stars of [4, 5, 0]) {
-    await quote.locator('summary').click();
     await quote.locator('select').selectOption(String(stars));
     const result = p.waitForResponse(r => r.url().endsWith('/v1/me/ratings'));
     await quote.locator('[data-rate] .btn').click();
     const response = await result;
     assert.equal(response.status(), 200);
     assert.equal((await response.json()).data.find(x => x.insurer === 'medgulf')?.mine ?? 0, stars);
-    await quote.locator('details:not([open])').waitFor({ state: 'attached' });
+    await quote.locator('[data-rate] button:enabled').waitFor();
+    assert.equal(await quote.locator('details').evaluate(d => d.open), true);
+    assert.equal(await quote.locator('select').inputValue(), stars ? String(stars) : '');
+    assert.equal(await second.locator('select').inputValue(), '3');
+    assert.equal(await quote.locator('[data-rate] button').evaluate(b => document.activeElement === b), true);
   }
   await p.locator('a[href="/insurance?type=m"]').click();
   await p.locator('[aria-current=page][href="/insurance?type=m"]').waitFor();
   assert.equal(await p.locator('.comparison').count(), 0);
+  await p.goBack();
+  await p.locator('.comparison').waitFor();
+  assert.equal(await second.locator('[name=premium]').inputValue(), '');
+  assert.equal(await quote.locator('[name=premium]').inputValue(), '55');
   await p.route('**/v1/shop/config', r =>
     new Promise(resolve => setTimeout(resolve, 6000)).then(() => r.abort()).catch(() => {}),
   );
   await p.goto(base + '/roadside', { waitUntil: 'commit' });
   await p.locator('a[href="tel:140"]').waitFor({ timeout: 4500 });
+  await p.goto(base + '/lights', { waitUntil: 'commit' });
+  await p.locator('main h1').waitFor({ timeout: 4500 });
   assert.deepEqual(errors, []);
   console.log('Owner photo, annual quote, rating update/removal, filters and emergency links passed');
 } finally {

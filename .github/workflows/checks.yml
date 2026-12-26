@@ -22,6 +22,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
+      - run: npm run typecheck
       - run: shellcheck -x deploy/*.sh
       - run: npm run test:all
 
@@ -45,7 +46,7 @@ jobs:
       - name: Rules that live in the database
         run: for f in database/tests/*.sql; do echo "$f"; psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f" || exit 1; done
       - name: Many people on one offer at once
-        run: npm run seed:demo && npm run test:race
+        run: npm run seed:demo && npm run test:race && npm run test:catalogue
       - name: Many drivers at once, and every answer right
         run: |
           TRUST_PROXY=1 DEMO_DATA=1 npm start &
@@ -61,7 +62,7 @@ jobs:
       matrix:
         include:
           - { what: orders, tests: e2e }
-          - { what: admin and book, tests: admin book }
+          - { what: admin and book, tests: admin book driver resilience }
           - { what: looks, tests: look }
     services: *postgres
     env:

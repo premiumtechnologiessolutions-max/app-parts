@@ -41,6 +41,8 @@ const screens = [
   '/garage/{car}',
   '/car/{shared}',
   '/insurance',
+  '/insurance?type=m',
+  '/photos?car=Q914069',
   '/services',
   '/services/suggest',
   '/lights',
@@ -50,6 +52,19 @@ const screens = [
 ];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const problems = [];
+const expanded = process.env.FULL_LAYOUT === '1';
+const extraSizes = [
+  [360, 740],
+  [430, 932],
+  [600, 960],
+  [768, 1024],
+  [820, 1180],
+  [844, 390],
+  [900, 660],
+  [1024, 768],
+  [1440, 900],
+  [1920, 1080],
+];
 
 /** Lays the four labels out on every car photograph we have, and reports the ones that touch or leave the frame. */
 const labelClashes = async () => {
@@ -218,9 +233,10 @@ async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
   const all = (shop?.screens ?? screens).filter(p => hasCar || !p.includes('{'));
   for (const path of all.map(p => p.replace('{car}', car).replace('{shared}', shared))) {
     const plain = Object.entries(ids).reduce((p, [id, name]) => p.replace(id, name), path);
-    const at = `${plain} ${lang} ${width}${hasCar ? '' : ' without a car'}${dark ? ' dark' : ''}`;
+    const at = `${plain} ${lang}${hasCar ? '' : ' without a car'}${dark ? ' dark' : ''}`;
     // CI refuses to store files with characters such as "?" in their names.
     const name = plain.replace(/\W+/g, '-').replace(/^-/, '') || 'home';
+    await page.setViewportSize({ width, height: 844 });
     await page.goto(base + path);
     await page.locator('main h1, main .empty h2').first().waitFor();
     // A form is judged at its busiest: every field wrong at once.
@@ -240,67 +256,94 @@ async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
       await page.locator('#pickFrom').selectOption('2016');
       await page.locator('[data-add]').click();
     }
-    await page.evaluate(axe);
-    const found = await page.evaluate(async () => {
-      const out = [];
-      const over = document.documentElement.scrollWidth - innerWidth;
-      if (over > 0) out.push(`scrolls sideways by ${over}px`);
-      const seen = e => e.checkVisibility({ opacityProperty: true }) && !e.closest('.sr, .skip');
-      for (const e of document.querySelectorAll('body *')) {
-        const text = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-        if (text && seen(e) && parseFloat(getComputedStyle(e).fontSize) < 12.5)
-          out.push(`small text: ${e.className || e.tagName}`);
-      }
-      for (const e of document.querySelectorAll(
-        'button, .btn, .textlink, .tabs a, .chips a, select, summary',
-      )) {
-        const r = e.getBoundingClientRect();
-        if (seen(e) && r.height < 43.5)
-          out.push(`${Math.round(r.height)}px target: ${e.className || e.tagName}`);
-      }
-      for (const i of document.images) {
-        const r = i.getBoundingClientRect();
-        if (!r.height || !i.naturalHeight || getComputedStyle(i).objectFit !== 'fill') continue;
-        const stretch = r.width / r.height / (i.naturalWidth / i.naturalHeight);
-        if (Math.abs(stretch - 1) > 0.03) out.push(`stretched image: ${i.className || i.src}`);
-      }
-      for (const box of document.querySelectorAll(
-        '.mycar, .brief, .partcard, .fitband, .segment, .btn, .deskorder, .panel, .tabs a',
-      )) {
-        const b = box.getBoundingClientRect();
-        for (const e of box.children) {
-          const r = e.getBoundingClientRect();
-          if (seen(e) && r.width && (r.left < b.left - 1 || r.right > b.right + 1))
-            out.push(`${e.className || e.tagName} sticks out of ${box.className}`);
-        }
-      }
-      // The order button is never half behind the tabs, from the first moment on.
-      const bar = document.querySelector('.buybar'),
-        tabs = document.querySelector('.tabs');
-      if (bar && tabs.checkVisibility()) {
-        scrollTo(0, 0);
-        const over = bar.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top;
-        if (Math.abs(over) > 1) out.push(`the order bar is ${Math.round(over)}px away from the tabs`);
-      }
-      const result = await globalThis.axe.run(document, {
-        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
-      });
-      for (const v of result.violations) out.push(`${v.id}: ${v.nodes.map(n => n.target).join(' ')}`);
-      return [...new Set(out)];
-    });
-    if (shots && hasCar && width !== 320)
-      await page.screenshot({
-        path: `${shots}/${name}-${lang}-${width}${dark ? '-dark' : ''}.png`,
-        fullPage: true,
-      });
-    // The shop's count belongs to the shop, also while the same device looks at the admin's side.
-    if (path === '/admin/log') {
-      await page.locator('.count').first().waitFor({ state: 'attached' });
-      if (await page.locator('.desktabs .count').count()) found.push('the shop wrote on the adminâ€™s tabs');
+    if (path.startsWith('/insurance')) {
+      await page.locator('[data-company] summary').first().click();
+      await page.locator('[data-quote] .btn').first().click();
     }
-    // Last, because it swaps the photograph under the labels.
-    if (path === '/') found.push(...(await page.evaluate(labelClashes)));
-    problems.push(...found.map(f => `${at}: ${f}`));
+    await page.evaluate(axe);
+    const sizes = [[width, 844], ...(expanded && width === 390 && !dark && hasCar ? extraSizes : [])];
+    for (const [w, h] of sizes) {
+      if (w !== width) await page.setViewportSize({ width: w, height: h });
+      const found = await page.evaluate(async () => {
+        const out = [];
+        const over = document.documentElement.scrollWidth - innerWidth;
+        if (over > 0) out.push(`scrolls sideways by ${over}px`);
+        const seen = e => e.checkVisibility({ opacityProperty: true }) && !e.closest('.sr, .skip');
+        for (const e of document.querySelectorAll('body *')) {
+          const text = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+          if (text && seen(e) && parseFloat(getComputedStyle(e).fontSize) < 12.5)
+            out.push(`small text: ${e.className || e.tagName}`);
+        }
+        for (const e of document.querySelectorAll(
+          'button, .btn, .textlink, .tabs a, .chips a, select, summary',
+        )) {
+          const r = e.getBoundingClientRect();
+          if (seen(e) && r.height < 43.5)
+            out.push(`${Math.round(r.height)}px target: ${e.className || e.tagName}`);
+        }
+        for (const i of document.images) {
+          const r = i.getBoundingClientRect();
+          if (!r.height || !i.naturalHeight || getComputedStyle(i).objectFit !== 'fill') continue;
+          const stretch = r.width / r.height / (i.naturalWidth / i.naturalHeight);
+          if (Math.abs(stretch - 1) > 0.03) out.push(`stretched image: ${i.className || i.src}`);
+        }
+        for (const box of document.querySelectorAll(
+          '.mycar, .brief, .partcard, .fitband, .segment, .btn, .deskorder, .panel, .tabs a',
+        )) {
+          const b = box.getBoundingClientRect();
+          for (const e of box.children) {
+            const r = e.getBoundingClientRect();
+            if (seen(e) && r.width && (r.left < b.left - 1 || r.right > b.right + 1))
+              out.push(`${e.className || e.tagName} sticks out of ${box.className}`);
+          }
+        }
+        // The order button is never half behind the tabs, from the first moment on.
+        const bar = document.querySelector('.buybar'),
+          tabs = document.querySelector('.tabs');
+        if (bar && tabs.checkVisibility()) {
+          scrollTo(0, 0);
+          const over = bar.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top;
+          if (Math.abs(over) > 1) out.push(`the order bar is ${Math.round(over)}px away from the tabs`);
+        }
+        const result = await globalThis.axe.run(document, {
+          runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+        });
+        for (const v of result.violations) {
+          for (const node of v.nodes) {
+            // A control can straddle the viewport edge at an arbitrary scroll offset.
+            // Require normal focus to reveal it, a clear centre hit and a new passing axe measurement.
+            const el = v.id === 'target-size' && document.querySelector(node.target[0]);
+            if (el && node.failureSummary?.includes('partially obscured')) {
+              el.focus();
+              await new Promise(requestAnimationFrame);
+              const r = el.getBoundingClientRect();
+              const visible =
+                r.top >= 0 &&
+                r.bottom <= innerHeight &&
+                el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+              const again = await globalThis.axe.run(el, { runOnly: ['target-size'] });
+              if (document.activeElement === el && visible && !again.violations.length) continue;
+            }
+            out.push(`${v.id}: ${node.target} ${node.failureSummary}`);
+          }
+        }
+        return [...new Set(out)];
+      });
+      if (shots && hasCar && width !== 320 && w === width)
+        await page.screenshot({
+          path: `${shots}/${name}-${lang}-${width}${dark ? '-dark' : ''}.png`,
+          fullPage: true,
+        });
+      // The shop's count belongs to the shop, also while the same device looks at the admin's side.
+      if (path === '/admin/log') {
+        await page.locator('.count').first().waitFor({ state: 'attached' });
+        if (await page.locator('.desktabs .count').count())
+          found.push('the shop wrote on the adminâ€™s tabs');
+      }
+      // Last, because it swaps the photograph under the labels.
+      if (path === '/') found.push(...(await page.evaluate(labelClashes)));
+      problems.push(...found.map(f => `${at} at ${w}x${h}: ${f}`));
+    }
   }
   await context.close();
 }
@@ -320,7 +363,7 @@ try {
   for (let i = 0; i < checks.length; i += 4) await Promise.all(checks.slice(i, i + 4).map(check => check()));
   assert.deepEqual(problems, []);
   console.log(
-    `${screens.length + shop.screens.length} screens pass at 3 widths in 2 languages, and in the dark`,
+    `${screens.length + shop.screens.length} screens pass at ${expanded ? 3 + extraSizes.length : 3} widths in 2 languages, and in the dark`,
   );
 } finally {
   await shop?.close();

@@ -82,6 +82,20 @@ export async function loadSite(root) {
         return links.map(p => `    <link rel="modulepreload" href="${base}${p}" />\n`).join('') + script;
       }),
   );
+  // The first install must also work if the idle imports happened before the worker took control.
+  // Include the dependency closure of the offline screens, without preloading it on every online page.
+  const worker = files.get('/sw.js');
+  if (worker) {
+    const offline = [
+      ...new Set(
+        ['/js/views/lights.js', '/js/service-components.js'].flatMap(entry => moduleGraph(files, entry)),
+      ),
+    ];
+    const paths = offline.map(path => base + path);
+    worker.body = Buffer.from(
+      worker.body.toString().replace('/* offline modules */', paths.map(p => JSON.stringify(p)).join(',')),
+    );
+  }
   for (const [path, file] of files) {
     const ext = extname(path);
     file.etag = `"${digest(file.body).slice(0, 22)}"`;

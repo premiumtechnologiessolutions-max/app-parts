@@ -21,7 +21,8 @@ export async function home({ go }) {
     ['pen', car ? '/garage/' + car.id : '/garage/add', 'الصيانة', 'Car book'],
   ];
   // The car's book comes with its own code, and only to a driver who has a car.
-  const [open, book] = await Promise.all([api.openOrder(), car && import('../book-card.js')]);
+  const order = api.openOrder().catch(() => null);
+  const book = car && (await import('../book-card.js').catch(() => null));
   return {
     title: brand,
     body: html`<div class="wrap driver">
@@ -32,9 +33,9 @@ export async function home({ go }) {
  <nav class="quick" aria-label="${ar ? 'خدمات سريعة' : 'Shortcuts'}">${shortcuts.map(([ic, to, a, e]) => html`<a href="${to}">${icon(ic)}<span>${ar ? a : e}</span></a>`)}</nav></div>
  <div class="bay">${car ? html`<a class="mycar" href="/garage">${makeLogo(car.make)}${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}
  ${carSpots(car, z => '/parts?zone=' + z)}
- ${car ? html`<p class="small muted hint">${ownerPhoto(car.id) ? (ar ? 'صورتك · عَ هالجهاز بس' : 'Your photo · this device only') : ar ? 'صورة للموديل · السنة والشكل ممكن يختلفوا' : 'Model illustration · year and trim may differ'}</p>` : html`<a class="btn wide primary-car" href="/garage/add">${icon('plus')}${t.addCar}</a>`}</div></section>
+ ${car ? html`<p class="small muted hint">${ownerPhoto(car.id) ? (ar ? 'صورتك · عَ هالجهاز بس' : 'Your photo · this device only') : ar ? 'صورة للموديل · السنة والشكل ممكن يختلفوا' : 'Model photo · year and trim may differ'}</p>` : html`<a class="btn wide primary-car" href="/garage/add">${icon('plus')}${t.addCar}</a>`}</div></section>
  <a href="/insurance" class="ins-banner"><span class="shield">${icon('admin')}</span><span><b>${ar ? 'قدّيش بيكلّف تأمينك؟' : 'How much is your cover?'}</b><small>${ar ? 'قارن التغطيات وشوف تقييمات السائقين' : 'Compare cover and driver ratings'}</small></span>${icon('next')}</a>
- ${open ? html`<section class="section"><div class="head"><h2>${t.openOrder}</h2><a class="textlink" href="/orders/${open.id}">${t.orderDetails}</a></div><div class="receipt stack"><div class="now">${partPhoto(open.kind)}<div><h3>${pick(open.name)}</h3><p class="small muted">${t.stepNote[currentStep(open)]}</p></div></div>${trip(open)}</div></section>` : ''}
+ <div data-order aria-live="polite"></div>
  ${book ? book.bookCard(car) : ''}
  <section class="section" data-offer hidden></section>
  <section class="section"><div class="head"><h2>${t.sections}</h2><a class="textlink" href="/parts">${t.allParts}</a></div>
@@ -43,6 +44,15 @@ export async function home({ go }) {
  <section class="section"><h2>${t.symptomsTitle}</h2><p class="muted small">${t.symptomsSub}</p><br>
   <ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?zone=${s.zone}">${partPhoto(faces[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></section></div>`,
     mount(root) {
+      const slot = root.querySelector('[data-order]');
+      order.then(open => {
+        if (!slot.isConnected || open === undefined) return;
+        slot.innerHTML = (
+          open
+            ? html`<section class="section"><div class="head"><h2>${t.openOrder}</h2><a class="textlink" href="/orders/${open.id}">${t.orderDetails}</a></div><div class="receipt stack"><div class="now">${partPhoto(open.kind)}<div><h3>${pick(open.name)}</h3><p class="small muted">${t.stepNote[currentStep(open)]}</p></div></div>${trip(open)}</div></section>`
+            : html`<a class="textlink" href="/orders">${t.orderUnavailable} · ${t.orders}</a>`
+        ).s;
+      });
       book?.mountBookCard(root, car, go);
       mountSuggest(root.querySelector('.finder'), go);
       root.querySelector('.finder').addEventListener('submit', e => {

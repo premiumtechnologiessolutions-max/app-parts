@@ -94,8 +94,10 @@ export function createPageHeads({ shop, book }) {
               url: origin + path,
               priceCurrency: low.currency,
               lowPrice: dollars(low.unitMinor),
-              highPrice: dollars(p.offers.at(-1).unitMinor),
-              offerCount: p.offers.length,
+              highPrice: dollars(p.highMinor ?? p.offers.at(-1).unitMinor),
+              offerCount: p.groups
+                ? Object.values(p.groups).reduce((n, g) => n + g.offers, 0)
+                : p.offers.length,
               availability: 'https://schema.org/InStock',
             },
           }),

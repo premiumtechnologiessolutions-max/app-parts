@@ -7,6 +7,7 @@ export const en = {
   firstPage: 'Back to first page',
   orderUnavailable: 'Latest order unavailable',
   mainNav: 'Main navigation',
+  marketName: 'Lebanon',
   home: 'My car',
   parts: 'Parts',
   services: 'Services',
@@ -369,7 +370,7 @@ export const en = {
   sendRoadside: 'Send request',
   roadsideSent: 'Request sent',
   pilotRoadside:
-    'No roadside providers have joined yet, so your request is recorded but nobody will come. If you’re stuck now, call a tow truck you know.',
+    'Dispatch is unavailable. Call a trusted contact or tow service directly. Your location is not collected.',
   rstate: {
     requested: 'Waiting for a provider',
     assigned: 'A provider took it',

@@ -619,3 +619,40 @@
     display: none;
   }
 }
+
+.country-link {
+  text-decoration: none;
+  width: fit-content;
+  min-height: 44px;
+}
+.country-link .icon {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+.market-page nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: var(--space-3);
+}
+.market-page nav a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-mist);
+  text-decoration: none;
+  font-weight: var(--weight-strong);
+}
+.market-page a[aria-current] {
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+.market-page small {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+.market-page {
+  padding-top: calc(var(--space-5) + env(safe-area-inset-top));
+}

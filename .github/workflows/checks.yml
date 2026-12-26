@@ -43,6 +43,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: From nothing to today, and again with nothing to do
         run: npm run migrate && npm run migrate
+      - run: npm run test:markets
       - name: Rules that live in the database
         run: for f in database/tests/*.sql; do echo "$f"; psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f" || exit 1; done
       - name: Many people on one offer at once

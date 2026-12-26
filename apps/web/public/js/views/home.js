@@ -26,7 +26,7 @@ export async function home({ go }) {
   return {
     title: brand,
     body: html`<div class="wrap driver">
- <section class="hero"><div class="welcome"><div class="eyebrow"><svg aria-hidden="true" width="25" height="17" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><path stroke="#df211b" stroke-width="5" d="M0 2.5h30M0 17.5h30"/><path fill="#008550" d="M15 4l-4 4h2l-4 3h3l-4 2h6v3h2v-3h6l-4-2h3l-4-3h2z"/></svg>${ar ? 'لبنان' : 'LEBANON'}</div>
+ <section class="hero"><div class="welcome"><a target="_self" class="eyebrow country-link" href="/markets/LB?lang=${store.lang}"><svg aria-hidden="true" width="25" height="17" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><path stroke="#df211b" stroke-width="5" d="M0 2.5h30M0 17.5h30"/><path fill="#008550" d="M15 4l-4 4h2l-4 3h3l-4 2h6v3h2v-3h6l-4-2h3l-4-3h2z"/></svg>${t.marketName} ${icon('next')}</a>
  <h1>${car ? (ar ? 'شو بدّك اليوم؟' : 'What do you need today?') : t.ask}</h1>
  <p class="muted">${car ? html`<bdi>${car.nickname || car.make + ' ' + car.model} · ${car.year}</bdi>` : ar ? 'فتّش باسم القطعة · رقمها أو ماركتها.' : 'Search by part, number or brand.'}</p>
  ${finder('', true)}

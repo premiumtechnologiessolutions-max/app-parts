@@ -1,8 +1,8 @@
+import { market } from '../../../packages/domain/src/market.mjs';
 import { asFile, createRoutes, withHeaders } from './http-routes.mjs';
 import { createShop } from './shop.mjs';
 import { insurance } from './insurance.mjs';
 import { createCustomer } from './customer.mjs';
-import { createRoadsideRequest } from './roadside-request.mjs';
 import { createSupplierDesk } from './supplier-desk.mjs';
 import { createPhoneErrors } from './phone-errors.mjs';
 import { createCarBook } from './car-book.mjs';
@@ -43,8 +43,7 @@ export function createAppRoutes({
     phoneErrors = createPhoneErrors(client, { logger }),
     desk = createSupplierDesk(client),
     admin = createAdmin(client),
-    devices = createPushSubscriptions(client, push ?? {}),
-    requestRoadside = createRoadsideRequest(client);
+    devices = createPushSubscriptions(client, push ?? {});
   const mine = async ctx => {
     const [garage, suppliers, name, ordering] = await Promise.all([
       me.garage(ctx),
@@ -75,7 +74,12 @@ export function createAppRoutes({
         // Everything the first screen needs to know, in one answer. `me` is null on a device without a session.
         handle: async ({ req }) => {
           const ctx = await sessions.resolve(req.headers.cookie);
-          const said = { demo, pushKey: push?.vapid.publicKey ?? null, me: ctx && (await mine(ctx)) },
+          const said = {
+              market: market.code,
+              demo,
+              pushKey: push?.vapid.publicKey ?? null,
+              me: ctx && (await mine(ctx)),
+            },
             renewed = ctx && (await sessions.renew(req.headers.cookie));
           return renewed ? withHeaders(renewed, said) : said;
         },
@@ -357,14 +361,9 @@ export function createAppRoutes({
         path: '/v1/me/roadside',
         limit: scarce,
         limitBy: 'address',
-        status: 201,
-        handle: async ({ ctx, body }) => {
-          try {
-            return await requestRoadside(ctx, body);
-          } catch (e) {
-            if (e instanceof ServiceError) throw new ServiceError(e.code.toUpperCase(), e.status);
-            throw e;
-          }
+        body: false,
+        handle: () => {
+          throw new ServiceError('DISPATCH_UNAVAILABLE', 503);
         },
       },
       {

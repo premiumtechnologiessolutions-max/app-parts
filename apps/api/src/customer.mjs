@@ -1,3 +1,4 @@
+import { cancelRoadside } from './roadside-request.mjs';
 import { randomUUID } from 'node:crypto';
 import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
@@ -231,16 +232,7 @@ export function createCustomer(client, { codes = false } = {}) {
       );
       return r.rows;
     },
-    async cancelRoadside(ctx, id) {
-      if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
-      // Only before anyone is assigned; later stages have their own release workflow.
-      const r = await client.query(
-        "UPDATE roadside_requests SET state='cancelled',version=version+1 WHERE id=$1 AND customer_id=$2 AND state='requested' RETURNING id,state",
-        [id, ctx.accountId],
-      );
-      if (!r.rows[0]) throw new ServiceError('REQUEST_CONFLICT', 409);
-      return r.rows[0];
-    },
+    cancelRoadside: (ctx, id) => cancelRoadside(client, ctx, id),
     async supplierOrders(ctx) {
       const r = await client.query(
         orderSelect +

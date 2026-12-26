@@ -1,3 +1,4 @@
+import { market } from './domain/market.mjs';
 import { store } from './store.js';
 
 export class ApiError extends Error {
@@ -14,6 +15,7 @@ async function call(method, path, body) {
     res = await fetch(path, {
       method,
       headers: {
+        'X-Market': market.code,
         ...(method !== 'GET' && { 'X-App-Parts': '1' }),
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
       },
@@ -71,6 +73,7 @@ export const api = {
     const c = await call('GET', '/v1/shop/config');
     if (
       !c ||
+      (c.market && c.market !== market.code) ||
       typeof c.demo !== 'boolean' ||
       (c.me !== null && (!Array.isArray(c.me?.garage) || !Array.isArray(c.me?.suppliers)))
     )

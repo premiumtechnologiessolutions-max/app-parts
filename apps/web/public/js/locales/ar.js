@@ -9,6 +9,7 @@ export const ar = {
   firstPage: 'ارجع لأول صفحة',
   orderUnavailable: 'تعذّر تحميل آخر طلب',
   mainNav: 'تصفّح الموقع',
+  marketName: 'لبنان',
   home: 'سيارتي',
   parts: 'القطع',
   services: 'خدمات',
@@ -367,8 +368,7 @@ export const ar = {
   consent: 'بقبل شارك مكاني مع يلي بيستلم الطلب.',
   sendRoadside: 'ابعت الطلب',
   roadsideSent: 'انبعت الطلب',
-  pilotRoadside:
-    'ما في مزوّدين مشتركين بعد، فالطلب بيتسجّل بس ما حدا بيطلع لعندك. إذا علقان هلّق، اتصل بونش تعرفو.',
+  pilotRoadside: 'خدمة إرسال ونش عبر التطبيق مش متاحة هلق. اتّصل مباشرةً بحدا بتوثق فيه. ما مناخد موقعك.',
   rstate: {
     requested: 'ناطرين مزوّد يستلم',
     assigned: 'في مزوّد استلم',

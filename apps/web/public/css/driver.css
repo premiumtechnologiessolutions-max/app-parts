@@ -631,7 +631,7 @@
 }
 .market-page nav {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: var(--space-3);
 }
 .market-page nav a {
@@ -677,4 +677,17 @@
 .terms-grid dd {
   margin: 0 0 var(--space-2);
   font-weight: var(--weight-strong);
+}
+
+[data-support] {
+  overflow-wrap: anywhere;
+}
+[data-support] .actions {
+  flex-wrap: wrap;
+}
+
+.fit[data-basis='unverified'],
+.fitband[data-basis='unverified'] {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
 }

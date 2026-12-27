@@ -58,6 +58,10 @@ try {
     const app = await open(login);
     connections.push(app);
     await verifyInstallation(app, code);
+    if (code === 'LB') {
+      await assert.rejects(app.query('SELECT evidence_ref FROM service_mandates'), { code: '42501' });
+      await assert.rejects(app.query('INSERT INTO catalogue_sources DEFAULT VALUES'), { code: '42501' });
+    }
     await assert.rejects(app.query('DELETE FROM installation_market'), { code: '42501' });
     await assert.rejects(app.query('INSERT INTO roadside_requests DEFAULT VALUES'), { code: '42501' });
     for (const table of [
@@ -72,6 +76,7 @@ try {
       if (code === 'LB') await read;
       else await assert.rejects(read, { code: '42501' });
     }
+    if (code === 'LB') await assert.rejects(app.query('UPDATE order_cases SET id=id'), { code: '42501' });
     const foreign = created.find(name => name !== id);
     if (foreign) {
       login.pathname = '/' + foreign;

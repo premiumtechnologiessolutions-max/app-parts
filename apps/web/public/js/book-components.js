@@ -89,7 +89,7 @@ export const dueList = (reminders, odometer, options) =>
 
 /** The one line that everything can be written in. */
 export const quickLine = (label = b.ask, hint = b.askHint) =>
-  html`<form class="quick stack" data-quick>
+  html`<form class="quick-entry stack" data-quick>
     <div class="field">
       <label for="line">${label}</label>
       <small id="line-h">${hint}</small>

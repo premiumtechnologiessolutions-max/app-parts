@@ -31,6 +31,7 @@
     "typecheck": "tsc --project jsconfig.json",
     "test:catalogue": "node apps/api/test/catalogue.mjs",
     "test:resilience": "node apps/web/test/resilience.mjs",
+    "test:global": "node apps/web/test/global.mjs",
     "test:driver": "node apps/web/test/driver.mjs",
     "test:look": "node apps/web/test/look.mjs",
     "tokens": "node scripts/build-tokens.mjs",

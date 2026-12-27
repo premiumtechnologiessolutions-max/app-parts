@@ -1,3 +1,4 @@
+import { marketAmount } from '../src/market.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { country, deployment, packs, validatePacks, blockers, requirements } from '../src/market.mjs';
@@ -32,4 +33,18 @@ test('incomplete and expired evidence does not count', () => {
   const sample = { evidence: { supply: item } };
   assert.equal(blockers(sample, Date.parse('2026-01-11')).length, requirements.length - 1);
   assert.equal(blockers(sample, Date.parse('2026-02-01')).length, requirements.length);
+});
+
+test('country decimals are exact, without implicit settlement or currency conversion', () => {
+  assert.deepEqual(marketAmount('JO', '١٢٣٫٤٥٦'), {
+    market: 'JO',
+    currency: 'JOD',
+    minor: '123456',
+    digits: 3,
+  });
+  assert.equal(marketAmount('KW', '900719925474099.123').minor, '900719925474099123');
+  assert.equal(marketAmount('LB', '1.234'), null);
+  assert.equal(marketAmount('IQ', '1.2', 'settlement'), null);
+  assert.equal(marketAmount('LB', '1.2', 'settlement').currency, 'USD');
+  for (const v of ['1,23', '-1', '1e2', '12.3456', 20]) assert.equal(marketAmount('KW', v), null);
 });

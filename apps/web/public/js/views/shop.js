@@ -43,8 +43,8 @@ export async function partPage({ params, query, go }) {
     title: pick(p.name),
     focusOnArrival: condition && pageFrom(query) > 1 ? '[name=offer]:checked' : null,
     body: html`<div class="wrap split">
-  <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit)}<div class="named"><h1>${pick(p.name)}</h1><button class="iconbtn" type="button" data-send aria-label="${t.sendPart}">${icon('send')}</button></div>
-   <div data-advice>${fitAdvice(car, first?.fit ?? p.fit)}</div>
+  <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit, first?.fitBasis ?? p.fitBasis)}<div class="named"><h1>${pick(p.name)}</h1><button class="iconbtn" type="button" data-send aria-label="${t.sendPart}">${icon('send')}</button></div>
+   <div data-advice>${fitAdvice(car, first?.fit ?? p.fit, first?.fitBasis ?? p.fitBasis)}</div>
    <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd>${partNo(p)}</dd><dt>${t.guide.match}</dt><dd>${pick(guide[p.kind].match)}</dd></dl>${guideNote()}</div>
   ${
     p.offers.length
@@ -109,8 +109,8 @@ export async function partPage({ params, query, go }) {
         // Whether it fits may be this supplier's word and not the next one's.
         if (o.fit !== said) {
           said = o.fit;
-          $('.fitband', root).outerHTML = fitBand(car, said).s;
-          $('[data-advice]', root).innerHTML = String(fitAdvice(car, said));
+          $('.fitband', root).outerHTML = fitBand(car, said, o.fitBasis).s;
+          $('[data-advice]', root).innerHTML = String(fitAdvice(car, said, o.fitBasis));
         }
         return o;
       };

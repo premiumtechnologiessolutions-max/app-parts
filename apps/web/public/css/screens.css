@@ -337,7 +337,7 @@
 h2 + .dues {
   margin-top: var(--space-3);
 }
-.dues + .quick {
+.dues + .quick-entry {
   margin-top: var(--space-6);
 }
 .due {

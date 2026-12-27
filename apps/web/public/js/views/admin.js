@@ -67,14 +67,15 @@ export async function admin(ctx) {
     }
   }
   if (!store.admin) return gate(note);
-  const { waiting, week } = await api.admin();
+  const [{ waiting, week }, queue] = await Promise.all([api.admin(), api.caseQueue().catch(() => null)]);
   const calm = !Object.entries(waiting).some(([k, n]) => k !== 'suppliers' && n);
   return page(
     'home',
     a.hello,
     [
       note,
-      calm ? notice('good', a.calm) : '',
+      queue?.items.length ? html`<a class="btn plain" href="/admin/orders">${t.support.queue}</a>` : '',
+      calm && queue && !queue.items.length ? notice('good', a.calm) : '',
       waitCards(waiting),
       waiting.suppliers
         ? ''
@@ -92,11 +93,31 @@ export async function admin(ctx) {
 export async function adminOrders(ctx) {
   if (!store.admin) return gate();
   const show = Object.hasOwn(a.show, ctx.query.get('show') ?? '') ? ctx.query.get('show') : 'late',
-    list = await api.adminOrders(show);
+    [list, queue] = await Promise.all([
+      api.adminOrders(show),
+      api.caseQueue(ctx.query.get('cases')).catch(() => null),
+    ]),
+    help = t.support;
+  const link = page => '/admin/orders?show=' + show + '&cases=' + page;
   return page(
     'orders',
     a.tab.orders,
     [
+      html`<section class="stack"><h2>${help.queue}</h2>
+      ${
+        queue
+          ? html`${
+              queue.items.length
+                ? queue.items.map(
+                    c => html`<article class="panel stack" data-support="${c.id}"><h3>${help[c.kind]} · ${c.supplier}</h3>
+      <span class="small muted"><bdi>${c.orderId}</bdi> · ${help[c.stage]}</span>
+      <div class="actions">${(c.stage === 'open' ? ['review'] : ['contact_supplier', 'outside_terms', 'resolved']).map(k => html`<button type="button" class="btn plain sm" data-decision="${k}">${k === 'review' ? help.start : help[k]}</button>`)}</div></article>`,
+                  )
+                : html`<p class="muted">${help.empty}</p>`
+            }
+      ${queue.page > 1 ? html`<a class="textlink" href="${link(queue.page - 1)}">${help.prev}</a>` : ''}${queue.more ? html`<a class="textlink" href="${link(queue.page + 1)}">${help.next}</a>` : ''}`
+          : html`<button class="textlink" data-retry>${t.retry}</button>`
+      }</section>`,
       choiceChips(a.show, show, k => (k === 'late' ? '/admin/orders' : '/admin/orders?show=' + k)),
       list.length
         ? html`<ul class="desklist">${list.map(adminOrder)}</ul>`
@@ -104,6 +125,17 @@ export async function adminOrders(ctx) {
       html`<p class="small muted">${a.privacy}</p>`,
     ],
     root => {
+      for (const b of root.querySelectorAll('[data-decision]')) {
+        b.onclick = () =>
+          act(b, {
+            ask: help.confirm + ' ' + help.noMoney,
+            yes: b.textContent,
+            stop: false,
+            work: () => api.decideCase(b.closest('[data-support]').dataset.support, b.dataset.decision),
+            said: b.dataset.decision === 'review' ? help.review : help.closed,
+            reload: ctx.reload,
+          });
+      }
       root.querySelectorAll('[data-close]').forEach(b => {
         const o = list.find(x => x.id === b.closest('[data-order]').dataset.order);
         b.addEventListener('click', () =>

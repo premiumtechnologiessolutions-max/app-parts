@@ -1,3 +1,5 @@
+import { visits } from './visits.mjs';
+import { orderSupport } from './order-support.mjs';
 import { market } from '../../../packages/domain/src/market.mjs';
 import { asFile, createRoutes, withHeaders } from './http-routes.mjs';
 import { createShop } from './shop.mjs';
@@ -40,9 +42,11 @@ export function createAppRoutes({
   const me = createCustomer(client, { codes: !!codes }),
     phones = createPhoneCodes(client, { send: codes, logger }),
     places = createPlaces(client),
+    appointments = visits(client),
     phoneErrors = createPhoneErrors(client, { logger }),
     desk = createSupplierDesk(client),
     admin = createAdmin(client),
+    support = orderSupport(client, admin),
     devices = createPushSubscriptions(client, push ?? {});
   const mine = async ctx => {
     const [garage, suppliers, name, ordering] = await Promise.all([
@@ -295,6 +299,36 @@ export function createAppRoutes({
         limit: write,
         handle: ({ ctx, params, body }) => places.report(ctx, params.id, body),
       },
+      {
+        method: 'GET',
+        path: '/v1/me/orders/:id/cases',
+        limit: browse,
+        handle: ({ ctx, params }) => support.mine(ctx, params.id),
+      },
+      {
+        method: 'POST',
+        path: '/v1/me/orders/:id/cases',
+        limit: write,
+        handle: ({ ctx, params, body }) => support.open(ctx, params.id, body),
+      },
+      {
+        method: 'GET',
+        path: '/v1/admin/cases',
+        limit: browse,
+        handle: ({ ctx, query }) => support.queue(ctx, query),
+      },
+      {
+        method: 'POST',
+        path: '/v1/admin/cases/:id',
+        limit: write,
+        handle: ({ ctx, params, body }) => support.decide(ctx, params.id, body),
+      },
+      {
+        method: 'GET',
+        path: '/v1/supplier/performance',
+        limit: browse,
+        handle: ({ ctx }) => support.performance(ctx),
+      },
       { method: 'GET', path: '/v1/me/orders', limit: browse, handle: ({ ctx }) => me.orders(ctx) },
       {
         method: 'POST',
@@ -362,6 +396,31 @@ export function createAppRoutes({
             },
           ]
         : []),
+      { method: 'GET', path: '/v1/me/visits', limit: browse, handle: ({ ctx }) => appointments.mine(ctx) },
+      {
+        method: 'POST',
+        path: '/v1/me/visits/:id',
+        limit: scarce,
+        handle: ({ ctx, params, body }) => appointments.change(ctx, params.id, body, false),
+      },
+      {
+        method: 'GET',
+        path: '/v1/supplier/visits',
+        limit: browse,
+        handle: ({ ctx }) => appointments.desk(ctx),
+      },
+      {
+        method: 'POST',
+        path: '/v1/supplier/places/:id/slots',
+        limit: write,
+        handle: ({ ctx, params, body }) => appointments.publish(ctx, params.id, body),
+      },
+      {
+        method: 'POST',
+        path: '/v1/supplier/visits/:id',
+        limit: write,
+        handle: ({ ctx, params, body }) => appointments.change(ctx, params.id, body, true),
+      },
       { method: 'GET', path: '/v1/me/roadside', limit: browse, handle: ({ ctx }) => me.roadside(ctx) },
       {
         method: 'POST',

@@ -198,3 +198,26 @@ export function deployment(code = 'LB', mode = 'active') {
   if (mode !== 'active' || code !== market.code) throw new Error('Market release blocked');
   return { pack: selected, preview: false };
 }
+
+// Plain decimal string to exact integer minor units. Currency is never inferred from the brand.
+export function marketAmount(iso, text, denomination = 'localCurrency') {
+  const pack = country(iso);
+  if (
+    !['localCurrency', 'settlement'].includes(denomination) ||
+    !pack[denomination] ||
+    typeof text !== 'string' ||
+    text.length > 24
+  )
+    return null;
+  const { code, digits } = pack[denomination];
+  const normalized = text
+    .trim()
+    .replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632))
+    .replace('٫', '.');
+  const match = /^(\d{1,15})(?:\.(\d{1,4}))?$/.exec(normalized);
+  if (!match || (match[2]?.length ?? 0) > digits) return null;
+  const value = BigInt(match[1] + (match[2] ?? '').padEnd(digits, '0'));
+  return value > 9223372036854775807n
+    ? null
+    : { market: iso, currency: code, minor: value.toString(), digits };
+}

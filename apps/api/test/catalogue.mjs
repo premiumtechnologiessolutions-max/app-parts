@@ -73,6 +73,7 @@ try {
   assert.equal(new Set(used.map(o => o.id)).size, 52);
   assert.equal(used.filter(o => o.fit === 'claimed').length, 1);
   assert.equal(used.at(-1).id, last);
+  assert.equal(one.fitBasis, 'supplier');
   const selected = (await detail({ offer: last })).offers.find(x => x.id === last);
   assert.equal(selected.fit, 'claimed');
   const customer = createCustomer(db);
@@ -95,6 +96,27 @@ try {
       .selected_vehicle,
     car,
   );
+  const source = randomUUID(),
+    evidenceId = randomUUID();
+  await db.query(
+    "INSERT INTO catalogue_sources(id,publisher,revision,source_url,reviewed_by,review_due) VALUES($1,'Fixture','1','https://example.test',$2,now()+interval '1 day')",
+    [source, actor],
+  );
+  await db.query("INSERT INTO part_references VALUES($1,$2,'OEM-UNIQUE-TEST','oem')", [id, source]);
+  await db.query("UPDATE parts SET description='Left' WHERE id=$1", [id]);
+  shop.changed();
+  assert.equal((await find({ q: 'OEM-UNIQUE-TEST', side: 'left' })).items[0].id, id);
+  assert.equal((await find({ q: 'OEM-UNIQUE-TEST', side: 'right' })).items.length, 0);
+  await db.query(
+    "INSERT INTO fitment_evidence(id,part_id,variant_id,source,revision,status,reviewed) VALUES($1,$2,$3,'fixture','1','verified',true)",
+    [evidenceId, id, variant],
+  );
+  assert.equal((await detail()).fitBasis, 'unverified');
+  await db.query("INSERT INTO documented_fitment VALUES($1,$2,'Test page')", [evidenceId, source]);
+  assert.equal((await detail()).fitBasis, 'documented');
+  await db.query('UPDATE catalogue_sources SET withdrawn_at=now() WHERE id=$1', [source]);
+  assert.equal((await detail()).fitBasis, 'unverified');
+  await db.query('UPDATE fitment_evidence SET active=false WHERE id=$1', [evidenceId]);
   await db.query(
     "INSERT INTO fitment_evidence(id,part_id,variant_id,source,revision,status,reviewed) VALUES(gen_random_uuid(),$1,$2,'fixture','a','incompatible',true)",
     [id, variant],
@@ -102,6 +124,7 @@ try {
   shop.changed();
   assert.equal((await find({ condition: 'used' })).items.length, 0);
   assert.equal((await detail({ offer: last })).fit, 'incompatible');
+  assert.equal((await detail()).fitBasis, 'incompatible');
   await db.query('SAVEPOINT before_incompatible_order');
   await assert.rejects(
     customer.placeOrder({ accountId }, { ...order, requestId: randomUUID() }),

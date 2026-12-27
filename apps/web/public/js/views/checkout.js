@@ -48,7 +48,7 @@ export async function checkout({ params, query, go }) {
       <aside>${orderBrief({ ...p, fit: o.fit }, o, n)}</aside>
       <form class="stack" data-no-draft novalidate>
         <div data-fix></div>
-        ${fitAdvice(car, o.fit)}
+        ${fitAdvice(car, o.fit, o.fitBasis)}
         ${field('fullName', t.name, html`<input class="input" id="fullName" name="fullName" autocomplete="name" maxlength="80" aria-describedby="${told('fullName')}" value="${saved.fullName}">`)}
         ${field('phone', t.phone, html`<input class="input" id="phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="24" aria-describedby="${told('phone', true)}" value="${saved.phone}">`, t.phoneHint)}
         ${field('governorate', t.governorate, html`<select class="input" id="governorate" name="governorate" aria-describedby="${told('governorate')}"><option value="">${t.choose}</option>${Object.entries(t.gov).map(([k, v]) => html`<option value="${k}" ${saved.governorate === k ? html`selected` : ''}>${v}</option>`)}</select>`)}

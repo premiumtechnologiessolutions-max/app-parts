@@ -39,6 +39,9 @@ const screens = [
   '/garage/add?make=Toyota&model=Corolla',
   '/garage/add?make=Toyota&model=Corolla&year=2016',
   '/garage/{car}',
+  '/garage/{car}/expenses',
+  '/parts?q=brake+pads+smoking',
+  '/parts?q=Corolla+2019+brake+pads',
   '/car/{shared}',
   '/insurance',
   '/insurance?type=m',
@@ -266,6 +269,10 @@ async function check(lang, width, { hasCar = true, shop, dark = false } = {}) {
       if (w !== width) await page.setViewportSize({ width: w, height: h });
       const found = await page.evaluate(async () => {
         const out = [];
+        for (const field of document.querySelectorAll('[data-quick] .field')) {
+          if (field.clientWidth < field.parentElement.clientWidth * 0.9)
+            out.push('maintenance entry is squeezed');
+        }
         const over = document.documentElement.scrollWidth - innerWidth;
         if (over > 0) out.push(`scrolls sideways by ${over}px`);
         const seen = e => e.checkVisibility({ opacityProperty: true }) && !e.closest('.sr, .skip');

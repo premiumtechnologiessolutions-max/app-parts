@@ -126,6 +126,11 @@ export const api = {
   unshareCar: id => call('DELETE', `/v1/me/cars/${id}/share`),
   sharedCar: token => call('GET', '/v1/shop/history/' + encodeURIComponent(token)),
   places: f => call('GET', '/v1/shop/places' + query(f)),
+  visits: () => mine('/v1/me/visits', []),
+  serviceDesk: () => call('GET', '/v1/supplier/visits'),
+  slot: (id, body) => call('POST', `/v1/supplier/places/${id}/slots`, body),
+  visit: (id, state, staff) =>
+    staff ? call('POST', `/v1/supplier/visits/${id}`, { state }) : owned(`/v1/me/visits/${id}`, { state }),
   suggestPlace: p => owned('/v1/me/places', p),
   reportPlace: (id, reason) => owned(`/v1/me/places/${id}/report`, { reason }),
   /** The driver's own people. Without a signal, the ones this phone remembers. */
@@ -140,6 +145,11 @@ export const api = {
   },
   keepPerson: p => owned('/v1/me/people', p),
   dropPerson: id => call('DELETE', `/v1/me/people/${id}`),
+  cases: id => call('GET', `/v1/me/orders/${id}/cases`),
+  openCase: (id, kind) => call('POST', `/v1/me/orders/${id}/cases`, { kind }),
+  caseQueue: page => call('GET', '/v1/admin/cases' + query({ page })),
+  decideCase: (id, action) => call('POST', `/v1/admin/cases/${id}`, { action }),
+  performance: () => call('GET', '/v1/supplier/performance'),
   orders: () => mine('/v1/me/orders', []),
   order: id => call('GET', `/v1/me/orders/${id}`),
   placeOrder(o) {

@@ -4,7 +4,7 @@ import { markets } from '../../../packages/domain/src/market.mjs';
 const labels = {
   ar: {
     title: 'اختار البلد',
-    active: 'متاح',
+    active: 'نسخة لبنان',
     preview: 'قيد التحضير',
     explain: 'التسوّق وخدمات الطوارئ بهالبلد بعدن مش متاحين. سيّارتك وطلباتك بيضلّوا ببلد الحساب.',
     live: 'القطع والخدمات هون خاصّة بلبنان. اختيار بلد تاني بيفتح معاينة منفصلة.',
@@ -15,7 +15,7 @@ const labels = {
   },
   en: {
     title: 'Choose a country',
-    active: 'Available',
+    active: 'Lebanon app',
     preview: 'In preparation',
     explain:
       'Shopping and emergency services are unavailable here. Your cars and orders stay in the original market.',

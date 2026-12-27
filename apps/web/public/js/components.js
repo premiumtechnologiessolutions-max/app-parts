@@ -52,32 +52,34 @@ export const fixList = (names, title = t.fixCount) =>
     )}
   </div>`;
 
-export const fitTag = fit =>
+export const fitTag = (fit, basis) =>
   fit
-    ? html`<span class="fit ${fit}"
-        >${icon(fitIcon[fit])}${fitWord(fit)}</span
+    ? html`<span class="fit ${fit}" data-basis="${basis ?? ''}"
+        >${icon(basis === 'unverified' ? 'triangle' : fitIcon[fit])}${fitWord(fit, basis)}</span
       >`
     : '';
-const fitWord = fit =>
-  ({ verified: t.fits, claimed: t.claimed, unknown: t.unknown, incompatible: t.never })[fit];
+const fitWord = (fit, basis) =>
+  fit === 'verified' && basis
+    ? (t.basis[basis] ?? t.unknown)
+    : { verified: t.fits, claimed: t.claimed, unknown: t.unknown, incompatible: t.never }[fit];
 // The tick, like the green, is kept for reviewed evidence. A supplier's word gets a speech bubble.
 const fitIcon = { verified: 'check', claimed: 'chat', unknown: 'triangle', incompatible: 'triangle' };
 
 /** Whether this part fits this car. Green is reserved for reviewed evidence. */
-export function fitBand(car, fit) {
+export function fitBand(car, fit, basis) {
   if (!car)
     return html`<a class="fitband none" href="/garage/add"
       >${carPhoto(null, { eager: true })}<span><b>${t.addCar}</b><small>${t.noCarAsk}</small></span
       ><i>${icon('plus')}</i></a
     >`;
-  return html`<div class="fitband ${fit}">
+  return html`<div class="fitband ${fit}" data-basis="${basis ?? ''}">
     ${carPhoto(car, { eager: true })}<span
-      ><b>${fitWord(fit)}</b><small>${carName(car)} <span class="ltr">${car.year}</span></small></span
-    ><i>${icon(fitIcon[fit])}</i>
+      ><b>${fitWord(fit, basis)}</b><small>${carName(car)} <span class="ltr">${car.year}</span></small></span
+    ><i>${icon(basis === 'unverified' ? 'triangle' : fitIcon[fit])}</i>
   </div>`;
 }
-export const fitAdvice = (car, fit) =>
-  !car || fit === 'verified'
+export const fitAdvice = (car, fit, basis) =>
+  !car || (fit === 'verified' && basis !== 'unverified')
     ? ''
     : notice(
         fit === 'incompatible' ? 'bad' : '',
@@ -197,7 +199,7 @@ export const orderBrief = (part, offer, quantity) =>
     <div>
       <h2>${pick(part.name)}</h2>
       <p class="small muted">${t.condition[offer.condition]}${t.comma}${t.pieces(quantity)}<br />${offer.supplier}</p>
-      ${fitTag(part.fit)}
+      ${fitTag(part.fit, part.fitBasis)}
     </div>
     <span class="price">${money(BigInt(offer.unitMinor) * BigInt(quantity))}</span>
   </div>`;
@@ -247,7 +249,7 @@ export const partCard = (p, condition) =>
       <div>
         <h3>${p.manufacturer}</h3>
         <p class="small muted">${describe(p.description)}<br />${partNo(p)}</p>
-        ${fitTag(p.fit)}
+        ${fitTag(p.fit, p.fitBasis)}
         ${p.claim ? html`<p class="small">${t.condition[p.claim.condition]} · <bdi>${money(p.claim.unitMinor)}</bdi></p>` : ''}
         ${p.offers ? priceTags(p.prices) : html`<p class="small muted">${t.noOffers}</p>`}
       </div></a

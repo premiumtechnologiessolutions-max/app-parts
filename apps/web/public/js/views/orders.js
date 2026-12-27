@@ -33,7 +33,8 @@ const carOf = o =>
     ? store.garage.find(c => c.make === o.car.make && c.model === o.car.model && c.year === o.car.year)
     : store.car;
 export async function orderPage({ params, go, reload, refresh }) {
-  const o = await api.order(params.id),
+  const [o, cases] = await Promise.all([api.order(params.id), api.cases(params.id).catch(() => null)]),
+    help = t.support,
     step = currentStep(o),
     dead = o.state === 'cancelled',
     open = ['processing', 'shipped'].includes(o.state),
@@ -61,8 +62,33 @@ export async function orderPage({ params, go, reload, refresh }) {
   <ol class="log rows">${o.events.map(e => html`<li><strong>${t.step[e.step]}</strong><time class="muted small" datetime="${e.at}">${when(e.at)} <span class="ltr">${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></time></li>`)}</ol>
   ${step === 'delivered' && carOf(o) ? html`<button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>` : ''}
   ${alerts === 'off' ? html`<button class="btn plain" type="button" data-tell>${icon('bell')}${t.tellMe}</button>` : ''}
-  ${step === 'placed' ? html`<button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button>` : ''}${dead ? html`<a class="btn" href="/parts/${o.partId}">${t.pickOffer}</a>` : ''}</div>`,
+  ${step === 'placed' ? html`<button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button>` : ''}${dead ? html`<a class="btn" href="/parts/${o.partId}">${t.pickOffer}</a>` : ''}
+ <section class="panel stack"><h2>${help.title}</h2><p class="small muted">${help.note}</p>
+ ${
+   cases
+     ? ['complaint', ...(step === 'delivered' ? ['return', 'warranty'] : [])].map(kind => {
+         const x = cases.find(c => c.kind === kind);
+         return x
+           ? html`<p data-case-state="${x.stage}">${help[kind]} · <b>${help[x.stage]}</b> ${x.outcome ? help[x.outcome] : ''}</p>`
+           : html`<button type="button" class="btn plain" data-case="${kind}">${help[kind]}</button>`;
+       })
+     : html`<button class="textlink" data-retry>${t.retry}</button>`
+ }</section></div>`,
     mount(root) {
+      for (const button of root.querySelectorAll('[data-case]'))
+        button.onclick = async () => {
+          const kind = button.dataset.case;
+          if (!(await confirmBox(help.note, help[kind]))) return;
+          await busy(button, async () => {
+            try {
+              await api.openCase(o.id, kind);
+              toast(help.saved);
+              await reload();
+            } catch (err) {
+              fail(err);
+            }
+          });
+        };
       const book = $('[data-book]', root);
       book?.addEventListener('click', () =>
         busy(book, async () => {

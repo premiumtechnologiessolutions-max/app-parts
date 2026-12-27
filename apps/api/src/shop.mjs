@@ -51,6 +51,19 @@ const present = row => ({
 const live = `supplier_offers o JOIN inventory i ON i.offer_id=o.id AND i.on_hand>i.reserved JOIN organizations s ON s.id=o.organization_id AND s.status='active' AND o.status='active'`;
 const evidence = (status, car = '$4') =>
   `EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=${car} AND x.active AND x.reviewed AND x.status='${status}')`;
+// Never send a reviewer's identity or free-text notes to shoppers.
+const basisSql = `CASE WHEN x.reviewed_by IS NOT NULL AND x.reviewed_at IS NOT NULL THEN 'reviewer'
+ WHEN EXISTS(SELECT 1 FROM documented_fitment d JOIN current_catalogue_sources z ON z.id=d.source_id WHERE d.evidence_id=x.id) THEN 'documented' ELSE 'unverified' END`;
+const fitBasis = (fit, source) =>
+  fit === null
+    ? null
+    : fit === 'verified'
+      ? (source ?? 'unverified')
+      : fit === 'claimed'
+        ? 'supplier'
+        : fit === 'incompatible'
+          ? fit
+          : 'unverified';
 // A claim belongs to a supplier and part. Join it to each live offer before filtering and pricing.
 const claims = variant =>
   `LEFT JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id AND f.variant_id=${variant}`;
@@ -58,6 +71,7 @@ const claims = variant =>
 /** Parts whose number, maker or description holds what was typed. `$n` is the pattern from `piece`. */
 const named = n =>
   `(SELECT id FROM parts WHERE numbered AND lower(part_number) LIKE $${n} UNION ALL SELECT id FROM parts WHERE lower(description) LIKE $${n}
+    UNION ALL SELECT r.part_id FROM part_references r JOIN current_catalogue_sources z ON z.id=r.source_id WHERE lower(r.reference) LIKE $${n}
     UNION ALL SELECT x.id FROM parts x JOIN manufacturers y ON y.id=x.manufacturer_id WHERE lower(y.name) LIKE $${n})`;
 const piece = typed => '%' + typed.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
 
@@ -103,7 +117,9 @@ export function createShop(client, { memo = createMemo() } = {}) {
       const f = filters(query, ['make', 'model']);
       if (!f.make || !f.model) throw new ServiceError('INVALID_FILTER', 400);
       const r = await client.query(
-        `SELECT ${carFields} FROM vehicle_variants v WHERE v.listed AND v.body IS NOT NULL AND v.make=$1 AND v.model=$2 ORDER BY v.model_year DESC,v.engine_code LIMIT 500`,
+        `SELECT ${carFields},v.market,v.source,
+ (SELECT coalesce(jsonb_agg(spec),'[]') FROM (SELECT s.generation,s.trim_name AS trim,s.engine_code AS engine,s.transmission,s.fuel,s.displacement_cc AS "displacementCc",s.region,s.local_availability AS "localAvailability",z.publisher,z.revision FROM variant_specs s JOIN current_catalogue_sources z ON z.id=s.source_id WHERE s.variant_id=v.id ORDER BY s.generation,s.trim_name,s.engine_code,z.revision LIMIT 50) spec) AS specifications
+ FROM vehicle_variants v WHERE v.listed AND v.body IS NOT NULL AND v.make=$1 AND v.model=$2 ORDER BY v.model_year DESC,v.engine_code LIMIT 500`,
         [f.make, f.model],
       );
       return r.rows;
@@ -143,6 +159,7 @@ export function createShop(client, { memo = createMemo() } = {}) {
      jsonb_strip_nulls(jsonb_build_object(${conditions.map(c => `'${c}',(min(o.unit_minor) FILTER (WHERE o.condition='${c}'))::text`).join()})) AS prices,
      CASE WHEN $4::uuid IS NULL THEN NULL WHEN ${evidence('verified')} THEN 'verified'
           WHEN bool_or(o.claimed) THEN 'claimed' ELSE 'unknown' END AS fit,
+     (SELECT ${basisSql} FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.status='verified' AND x.active AND x.reviewed ORDER BY 1 LIMIT 1) AS basis,
      (array_agg(o.id ORDER BY o.unit_minor,o.id) FILTER (WHERE o.claimed))[1] AS "claimedOffer",
      min(o.unit_minor) FILTER (WHERE o.claimed) AS "claimedMinor",
      (array_agg(o.condition ORDER BY o.unit_minor,o.id) FILTER (WHERE o.claimed))[1] AS "claimedCondition"
@@ -182,6 +199,7 @@ export function createShop(client, { memo = createMemo() } = {}) {
           prices: x.prices ?? {},
           currency: CURRENCY,
           fit: x.fit,
+          fitBasis: fitBasis(x.fit, x.basis),
           ...(x.fit === 'claimed' && {
             claim: { offer: x.claimedOffer, condition: x.claimedCondition, unitMinor: x.claimedMinor },
           }),
@@ -243,7 +261,7 @@ export function createShop(client, { memo = createMemo() } = {}) {
       const [review, o] = await Promise.all([
         f.variant
           ? client.query(
-              'SELECT part_id AS "partId",variant_id AS "variantId",source,revision,status,active,reviewed FROM fitment_evidence WHERE part_id=$1 AND variant_id=$2 AND active AND reviewed',
+              `SELECT part_id AS "partId",variant_id AS "variantId",source,revision,status,active,reviewed,${basisSql} AS basis FROM fitment_evidence x WHERE part_id=$1 AND variant_id=$2 AND active AND reviewed ORDER BY basis`,
               [id, f.variant],
             )
           : null,
@@ -265,6 +283,7 @@ export function createShop(client, { memo = createMemo() } = {}) {
         ),
       ]);
       const resolved = review && resolveFitment(part.id, f.variant, review.rows);
+      const basis = review?.rows.find(r => r.status === 'verified')?.basis;
       const fit = claimed => (resolved ? fitWithClaim(resolved, claimed) : null);
       const groups = {};
       const offers = o.rows.map(
@@ -276,12 +295,23 @@ export function createShop(client, { memo = createMemo() } = {}) {
             page,
             truncated: page * OFFER_PAGE < total,
           };
-          return { id, version, condition, currency, unitMinor, supplier, available, fit: fit(claimed) };
+          return {
+            id,
+            version,
+            condition,
+            currency,
+            unitMinor,
+            supplier,
+            available,
+            fit: fit(claimed),
+            fitBasis: fitBasis(fit(claimed), basis),
+          };
         },
       );
       return {
         ...present(part),
         fit: fit(o.rows[0]?.any_claim),
+        fitBasis: fitBasis(fit(o.rows[0]?.any_claim), basis),
         offers,
         groups,
         highMinor: o.rows[0]?.high ?? null,

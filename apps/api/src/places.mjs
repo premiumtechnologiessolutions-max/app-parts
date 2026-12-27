@@ -1,3 +1,4 @@
+import { openings } from './visits.mjs';
 import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { governorates } from '../../../packages/domain/src/contact.mjs';
@@ -21,7 +22,7 @@ export function createPlaces(client) {
         throw new ServiceError('INVALID_FILTER', 400);
       const [found, kinds] = await Promise.all([
         client.query(
-          `SELECT id,kinds,name,governorate,area,phone,comes,always,to_char(checked_at AT TIME ZONE 'Asia/Beirut','YYYY-MM-DD') AS "checkedOn"
+          `SELECT ${openings}, id,kinds,name,governorate,area,phone,comes,always,to_char(checked_at AT TIME ZONE 'Asia/Beirut','YYYY-MM-DD') AS "checkedOn"
            FROM service_places WHERE state='listed' AND ($1::text IS NULL OR $1=ANY(kinds)) AND ($2::text IS NULL OR governorate=$2)
            ORDER BY comes DESC,always DESC,checked_at DESC,id LIMIT ${PAGE}`,
           [kind, governorate],

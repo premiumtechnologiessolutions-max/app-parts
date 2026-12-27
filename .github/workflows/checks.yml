@@ -72,7 +72,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { what: orders, tests: e2e }
+          - { what: orders, tests: e2e studio }
           - { what: admin and book, tests: admin book driver resilience global }
           - { what: looks, tests: look }
     services: *postgres

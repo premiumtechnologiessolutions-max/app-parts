@@ -1,4 +1,11 @@
 export const en = {
+  coverChoice: {
+    prompt: 'Choose a property limit to compare it with the first tier.',
+    first: 'First tier selected. Pick a higher limit to see the difference.',
+    extra: 'Extra annual cost over the first tier',
+    more: 'for a limit increase of',
+    expired: 'This example is due for review. Confirm pricing with the insurer.',
+  },
   driverHome: {
     insurance: 'Insurance',
     services: 'Services',

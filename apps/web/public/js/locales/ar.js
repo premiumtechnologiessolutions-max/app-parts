@@ -1,6 +1,13 @@
 // Inside an Arabic sentence $35 would otherwise be drawn as 35$.
 const ltr = s => `\u2066${s}\u2069`;
 export const ar = {
+  coverChoice: {
+    prompt: 'اختار سقف الأضرار لتشوف الفرق عن أوّل خيار.',
+    first: 'هيدا أوّل خيار بالمثال. فيك تقارنه بالسقوف الأعلى.',
+    extra: 'الزيادة عن أوّل قسط سنوي',
+    more: 'مقابل زيادة بالسقف قدرها',
+    expired: 'انتهت فترة مراجعة المثال. تأكّد من التعرفة عند الشركة.',
+  },
   driverHome: {
     insurance: 'التأمين',
     services: 'خدمات',

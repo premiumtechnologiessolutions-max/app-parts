@@ -1,0 +1,27 @@
+# Live rehearsal for Lebanon
+
+This is a local presentation using disposable records. No real provider, payment, customer, insurance quote or dispatch is involved. Use only synthetic data, including when opening the full app from this session.
+
+## Run it
+
+From the repository root use Node 22 or 24, npm ci, PostgreSQL 16 and the same local DATABASE_URL used for the isolated database tests. This development login needs permission to create a temporary database and role. Use a local development cluster only. Do not use production credentials, a proxy or a tunnel.
+
+- Set DEMO_DATA to 1 and run npm run demo:studio. Wait for the ready line.
+- Open http://127.0.0.2:35870/demo on the same computer. The alternative loopback address separates the browser cookie from a normal local installation on 127.0.0.1. STUDIO_PORT overrides the port. Use one interactive installation per browser profile.
+- Toggle Arabic and English at any time. The full app and its order history open separately on this same installation.
+- Use Ctrl+C once to stop. The script closes the web pool and drops only the generated rehearsal database and role. An abrupt process termination may leave a rehearsal database and role for the operator to identify. Never bulk-delete databases by prefix.
+
+## Present the workflow
+
+1. Choose one of three reference cars and a part. The catalogue photos link to the author and licence. Year and trim are illustrative.
+2. Compare offers for one part number. The page chooses a line with the most offers and preselects a new item when available. Condition, price and available quantity come from the shop API. The installation adds fictional fit records for the three sample cars.
+3. Place a test order for one item. The app uses an invented Beirut delivery address and a demonstration phone number. Inventory is reserved using the same checkout and request key as the full application.
+4. Act as the supplier. Check the available and reserved counts, choose free delivery, USD 2.50 or USD 5 and send the total. These are preset exercise inputs. The driver can cancel before supplier confirmation.
+5. Return to the driver to approve the exact amount before shipping. Alternatively try cancellation by the supplier. After approval, record shipment and receipt. The stock display reflects the actual database reservation. Open order history or start another round. Refreshing the tab reads the latest order.
+6. In Insurance choose the type of cover. For an eligible current third-party illustration compare the property limits and extra annual premium. Open the directory to inspect terms or store a personal record locally. There is no provider-side inbox, binding policy, verified review or live insurance integration here. The illustration disappears outside its review window.
+
+## Boundaries and tests
+
+The normal server entry point never imports the studio or its seller adapter. Studio files sit outside the public directory. Demo startup creates an empty database and a random application login with the standard restricted grants. Each fictitious shop redeems a one-time invitation in its own server-side session. On the local listener a seller action requires the expected host, origin, write header and a driver session. The ordinary customer API checks ownership and order version. The seller cookie stays on the server. The adapter requests only stock for that order or one approved transition through normal supplier routes. There is no browser-accessible general role switch. Rehearsal mode allows a driver to act out both sides of their own order and must never be exposed to customers.
+
+Use npm run test:studio with Playwright Chromium installed. This test forks a fresh rehearsal on port 35879. It checks the two languages, four viewport and theme combinations, keyboard selection, axe rules and tap sizes, another session being denied, stale requests, stock before and after delivery, cancellations, refresh, and the ordinary insurance screen. The browser clock is fixed to 27 December 2026 in the test only, inside the reference window. Separate unit tests check expiry. The live demo uses the current browser date. The browser checks cannot establish hardware usability, real supply or commercial readiness.

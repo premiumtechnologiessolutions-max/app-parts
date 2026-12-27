@@ -80,6 +80,17 @@ try {
   await p.locator('a[href="/insurance?type=m"]').click();
   await p.locator('[aria-current=page][href="/insurance?type=m"]').waitFor();
   assert.equal(await p.locator('.comparison').count(), 0);
+  const upper = p.locator('[data-limit="2"]');
+  if (await upper.count()) {
+    await upper.focus();
+    await p.keyboard.press('Enter');
+    assert.equal(await upper.getAttribute('aria-pressed'), 'true');
+    const changes = await p.locator('[data-difference] bdi').allTextContents();
+    const expected = ['USD 20', 'USD 500,000'];
+    assert.deepEqual(changes, expected);
+    assert.equal(await p.locator('[data-company="medgulf"] [name=premium]').inputValue(), '');
+    assert.equal(await p.locator('.comparison').count(), 0);
+  }
   await p.goBack();
   await p.locator('.comparison').waitFor();
   assert.equal(await second.locator('[name=premium]').inputValue(), '');

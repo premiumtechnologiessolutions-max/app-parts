@@ -13,7 +13,10 @@ export default [
     },
   },
   { files: ['**/*.mjs'], languageOptions: { globals: globals.node } },
-  { files: ['apps/web/public/**/*.js'], languageOptions: { globals: globals.browser } },
+  {
+    files: ['apps/web/public/**/*.js', 'scripts/studio/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
   { files: ['apps/web/public/sw.js'], languageOptions: { globals: globals.serviceworker } },
   {
     files: ['apps/web/public/**', 'packages/domain/src/**'],

@@ -9,6 +9,7 @@ const txt = (a, e) => (store.lang === 'ar' ? a : e);
 import {
   plans,
   example,
+  tierChange,
   readPolicies,
   savePolicy,
   decimal,
@@ -86,11 +87,13 @@ export async function insurancePage({ query }) {
  ${
    price
      ? html`<section class="tariff">
+ ${price.amounts.length > 1 ? html`<p class="small">${t.coverChoice.prompt}</p>` : ''}
  <table>
  <caption>${txt('مثال من RTF بالدولار', 'RTF example in USD')}</caption>
  <thead><tr><th scope="col">${txt('القسط السنوي', 'Annual premium')}</th><th scope="col">${kind === 'b' ? txt('سقف الإصابات', 'Injury limit') : txt('سقف الأضرار', 'Property limit')}</th></tr></thead>
- <tbody>${price.amounts.map((amount, index) => html`<tr><th scope="row"><bdi>${dollars(amount)}</bdi></th><td><bdi>${dollars(price.limits[index])}</bdi></td></tr>`)}</tbody>
+ <tbody>${price.amounts.map((amount, index) => html`<tr><th scope="row"><bdi>${dollars(amount)}</bdi></th><td>${price.limits.length === 1 ? html`<bdi>${dollars(price.limits[index])}</bdi>` : html`<button type="button" data-limit="${index}" aria-pressed="${index === 0}"><bdi>${dollars(price.limits[index])}</bdi></button>`}</td></tr>`)}</tbody>
  </table>
+ ${price.amounts.length > 1 ? html`<p class="small" data-difference role="status">${t.coverChoice.first}</p>` : ''}
  <p class="small">${txt('لسيارة ركّاب خصوصية. أكّد السعر والتغطية قبل الشراء.', 'Private passenger cars. Confirm price and cover before buying.')}</p>
  ${link(price.source, txt('تعرفة RTF', 'RTF tariff'))} <time class="small" datetime="${price.checked}">${new Date(price.checked).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}</time></section>`
      : html`<p class="muted">${txt('السعر حسب عرض الشركة', 'Ask the provider for a quote')}</p>`
@@ -141,6 +144,24 @@ export async function insurancePage({ query }) {
         const k = el.dataset.company,
           q = el.querySelector('[data-quote]'),
           rate = el.querySelector('[data-rate]');
+        for (const button of el.querySelectorAll('[data-limit]')) {
+          button.onclick = () => {
+            const source = example(k, kind, car?.body);
+            const destination = el.querySelector('[data-difference]');
+            if (!source) {
+              el.querySelector('.tariff').innerHTML = html`<p>${t.coverChoice.expired}</p>`.s;
+              return;
+            }
+            const index = Number(button.dataset.limit);
+            const delta = tierChange(source, index);
+            for (const item of el.querySelectorAll('[data-limit]'))
+              item.setAttribute('aria-pressed', String(item === button));
+            destination.innerHTML = index
+              ? html`${t.coverChoice.extra} <bdi dir="ltr">USD ${dollars(delta.premium)}</bdi> ${t.coverChoice.more} <bdi dir="ltr">USD ${dollars(delta.limit)}</bdi>`
+                  .s
+              : html`${t.coverChoice.first}`.s;
+          };
+        }
         const field = q.elements.premium,
           error = q.querySelector('.error');
         const pending = q.querySelector('[data-request]');

@@ -177,3 +177,20 @@ export function checkedRatings(value) {
     throw new TypeError('Invalid ratings');
   return value;
 }
+
+/** Difference from the first published tier, in whole USD. Never compare personal records to a tariff.
+ * @param {{limits:number[],amounts:number[]}} source
+ * @param {number} index */
+export function tierChange(source, index) {
+  const { amounts, limits } = source;
+  if (!Number.isInteger(index) || index < 0 || index >= limits.length || amounts.length !== limits.length)
+    throw new RangeError('Invalid tier');
+  const values = [amounts[0], amounts[index], limits[0], limits[index]];
+  if (
+    !values.every(n => Number.isSafeInteger(n) && n >= 0) ||
+    amounts[index] < amounts[0] ||
+    limits[index] < limits[0]
+  )
+    throw new RangeError('Invalid comparison');
+  return { premium: amounts[index] - amounts[0], limit: limits[index] - limits[0] };
+}

@@ -38,6 +38,8 @@ let active = 0,
   inFlight = false,
   fee = '2.50',
   cover = 'm',
+  provider = 'medgulf',
+  preview = false,
   tier = 0;
 let insurance = location.hash === '#insurance';
 const car = () => models[active];
@@ -62,12 +64,23 @@ const chosen = () => part.offers.find(o => o.id === selected);
 const save = () =>
   sessionStorage.setItem(
     key,
-    JSON.stringify({ active, kind, selected, requestId, id: order?.id, partId: part?.id, fee }),
+    JSON.stringify({
+      active,
+      kind,
+      selected,
+      requestId,
+      id: order?.id,
+      partId: part?.id,
+      fee,
+      cover,
+      tier,
+      provider,
+    }),
   );
 const reset = () => {
   stock = part = order = selected = variant = requestId = undefined;
   fee = '2.50';
-  sessionStorage.removeItem(key);
+  save();
 };
 const lookup = async () => {
   const c = car();
@@ -90,12 +103,25 @@ async function offers() {
   }
   throw Error('No reviewed offers');
 }
+async function loadGarage() {
+  const config = await api.config();
+  if (!config.demo) throw Error('Missing demo');
+  store.garage = config.me.garage;
+}
+async function useVehicle() {
+  await loadGarage();
+  await lookup();
+  let vehicle = store.garage.find(v => v.variantId === variant.id);
+  if (!vehicle) {
+    vehicle = await api.addCar(variant.id, {});
+    store.garage = [...store.garage, { ...car(), ...vehicle }];
+  }
+  store.car = vehicle.id;
+  return vehicle;
+}
 async function place() {
   const o = chosen();
-  const me = await api.config();
-  if (!me.demo) throw Error('Demo only');
-  const vehicle = me.me.garage.find(v => v.variantId === variant.id) ?? (await api.addCar(variant.id, {}));
-  store.car = vehicle.id;
+  const vehicle = await useVehicle();
   requestId ??= crypto.randomUUID();
   save();
   const result = await api.placeOrder({
@@ -186,7 +212,7 @@ function start() {
 function compare() {
   return html`${title(tr('من أيّ مورّد؟', 'Choose a supplier'), tr('كلّ العروض لنفس رقم القطعة. التوافق بهالجولة تجريبي.', 'Same part number across offers. Fitment is illustrative.'))}
  <div class="offers" role="group" aria-label="${tr('العروض', 'Offers')}">${part.offers.map(o => html`<button aria-pressed="${o.id === selected}" data-offer="${o.id}"><span class="radio"></span><span><strong>${supplier(o)}</strong><small>${conditions(o)} · ${o.available} ${tr('بالمخزون', 'in stock')}</small></span><strong>${money(o.unitMinor)}</strong></button>`)}</div>
- <p class="note">${tr('طلب تجريبي لبيروت. المورّد بيحدّد التوصيل وإنت بتوافق قبل الشحن.', 'Demo order to Beirut. You approve the supplier’s delivery fee before shipping.')}</p>
+ <p class="note">${tr('طلب تجريبي لبيروت. إذا في بدل توصيل، إنت بتوافق عَ المجموع قبل الشحن.', 'Demo order to Beirut. If delivery costs extra, you approve the new total before shipping.')}</p>
  ${button('place', tr('ابعت الطلب التجريبي', 'Place demo order'))}${button('back', tr('غيّر السيارة أو القطعة', 'Change car or part'), 'plain')}`;
 }
 function desk() {
@@ -196,11 +222,13 @@ function desk() {
     placed: [
       tr('قدّيش التوصيل لبيروت؟', 'Delivery fee to Beirut?'),
       tr(
-        'وصلك طلب قطعة واحدة. حدّد بدل التوصيل لتبعت المجموع للسائق.',
-        'You received an order for one part. Set the delivery fee to send the total to the driver.',
+        'وصلك طلب قطعة واحدة. إذا في كلفة توصيل، السائق لازم يوافق عَ المجموع قبل الشحن.',
+        'One part ordered. If delivery costs extra, the driver must approve the new total before shipping.',
       ),
       'confirm',
-      tr('ابعت المجموع للسائق', 'Send total to driver'),
+      fee === '0'
+        ? tr('أكّد التوصيل المجّاني', 'Confirm free delivery')
+        : tr('ابعت المجموع للسائق', 'Send total to driver'),
     ],
     confirmed: [
       tr('مناسبك المجموع؟', 'Approve the total?'),
@@ -212,11 +240,18 @@ function desk() {
       tr('وافق عَ المجموع', 'Approve total'),
     ],
     agreed: [
-      tr('السائق وافق', 'Driver approved'),
-      tr(
-        'فينا نتابع الشحنة بنفس السعر اللي وافق عليه السائق.',
-        'The agreed price is locked in. The order can now ship.',
-      ),
+      order.deliveryMinor === '0'
+        ? tr('التوصيل مجّاني', 'Free delivery')
+        : tr('السائق وافق', 'Driver approved'),
+      order.deliveryMinor === '0'
+        ? tr(
+            'السعر ما تغيّر، فما في حاجة لموافقة إضافية. فيك تسجّل خروج الطلب.',
+            'The total is unchanged. No extra approval is needed before shipping.',
+          )
+        : tr(
+            'فينا نتابع الشحنة بنفس السعر اللي وافق عليه السائق.',
+            'The agreed price is locked in. The order can now ship.',
+          ),
       'shipped',
       tr('سجّل خروج الطلب', 'Mark as shipped'),
     ],
@@ -257,7 +292,7 @@ function desk() {
  <div aria-live="polite"><dt>${tr('المجموع', 'Total')}</dt><dd>${money(amount)}</dd></div>
  </dl>
  ${button(text[2], text[3])}
- ${sending ? button('cancel', tr('إلغاء الطلب كسائق', 'Cancel as driver'), 'plain') : phase === 'confirmed' ? button('declined', tr('جرّب إلغاء الطلب من جهة المورّد', 'Simulate supplier cancellation'), 'plain') : phase === 'done' ? html`<div class="ends"><a href="/orders/${order.id}" target="_blank" rel="noopener">${tr('سجلّ الطلب', 'Order history')}</a>${button('reset', tr('جولة جديدة', 'Start again'), 'plain')}</div>` : ''}`;
+ ${sending ? button('cancel', tr('إلغاء الطلب كسائق', 'Cancel as driver'), 'plain') : phase === 'confirmed' ? html`${button('cancel', tr('ارفض الكلفة وألغِ الطلب', 'Decline total and cancel order'), 'plain')}${button('declined', tr('جرّب الإلغاء من جهة المورّد', 'Simulate supplier cancellation'), 'plain')}` : phase === 'done' ? html`<div class="ends"><a href="/orders/${order.id}" target="_blank" rel="noopener">${tr('سجلّ الطلب', 'Order history')}</a>${button('reset', tr('جولة جديدة', 'Start again'), 'plain')}</div>` : ''}`;
 }
 
 function coverage() {
@@ -273,8 +308,8 @@ function coverage() {
       'For injury to others. Repairs to your car are excluded.',
     ),
     m: tr(
-      'لأضرار ممتلكات الغير. شوف كيف بيتغيّر القسط مع سقف التغطية.',
-      'For damage to other people’s property. Compare the premium at each limit.',
+      'لأضرار ممتلكات الغير. تأكّد من سقف التعويض لكلّ حادث.',
+      'For damage to other people’s property. Check the limit per accident.',
     ),
     t: tr(
       'اسأل عن قيمة السيارة ونسبة الضرر المطلوبة لاعتبارها خسارة كلّية.',
@@ -285,24 +320,70 @@ function coverage() {
       'Check deductibles, exclusions, dealer repairs and theft cover.',
     ),
   };
-  const source = example('medgulf', cover, car().make === 'Kia' ? 'suv' : 'sedan');
+  const source = example(provider, cover, car().make === 'Kia' ? 'suv' : 'sedan');
   if (!source || tier >= source.amounts.length) tier = 0;
   const delta = source && tierChange(source, tier);
   const companies = Object.entries(plans).filter(([, p]) => p.covers.includes(cover));
   const number = n => n.toLocaleString('en-US');
+  const c = car(),
+    company = plans[provider];
+  const current = store.car;
+  const saved = current && current.make === c.make && current.model === c.model && current.year === c.year;
+  const directory = saved
+    ? html`<a class="directory" href="/insurance?type=${cover}" target="_blank" rel="noopener">${tr('افتح دليل التأمين', 'Open insurance directory')} ↗</a>`
+    : button(
+        'garage',
+        tr('احفظ السيارة بغاراج التجربة لفتح الدليل', 'Save car in demo garage to use directory'),
+        'plain',
+      );
+  if (preview) {
+    const question = {
+      b: tr(
+        'شو سقف التعويض عن الإصابات للشخص وللحادث؟ وشو المستندات المطلوبة؟',
+        'What are the injury limits per person and per accident? Which documents do I need?',
+      ),
+      m: tr(
+        'شو سقف التعويض لأضرار ممتلكات الغير بكل حادث؟ والونش مشمول؟',
+        'What is the property damage limit per accident? Is towing included?',
+      ),
+      t: tr(
+        'كيف بتحدّدوا قيمة السيارة؟ من أي نسبة ضرر بتعتبروها خسارة كلّية؟',
+        'How do you value the car? What damage threshold counts as a total loss?',
+      ),
+      a: tr(
+        'هل السرقة والكوارث مشمولة؟ وفيني صلّح السيارة بالوكالة؟',
+        'Are theft and natural hazards covered? Can I use a dealership for repairs?',
+      ),
+    }[cover];
+    return html`<div class="brief">${title(tr('مسوّدة طلب عرض', 'Quote request draft'), tr('للمراجعة بس. ما انبعت شي للشركة.', 'For review only. Nothing has been sent.'))}
+    <dl class="bill">
+      <div><dt>${tr('الشركة', 'Company')}</dt><dd><bdi>${company.name}</bdi></dd></div>
+      <div><dt>${tr('السيارة', 'Car')}</dt><dd><bdi>${c.make} ${c.model} ${c.year}</bdi></dd></div>
+      <div><dt>${tr('التغطية', 'Cover')}</dt><dd>${types[cover]}</dd></div>
+      ${source ? html`<div><dt>${tr('السقف المطلوب', 'Requested limit')}</dt><dd><bdi dir="ltr">$${number(source.limits[tier])}</bdi></dd></div>` : ''}
+    </dl>
+    <h2>${tr('شو بدّي أعرف؟', 'Questions for the insurer')}</h2>
+    <ul><li>${tr('قدّيش القسط السنوي مع كلّ الرسوم؟ ولإيمتى العرض صالح؟', 'What is the annual premium including fees? When does the offer expire?')}</li>
+      <li>${question}</li><li>${tr('شو الاستثناءات؟ وقدّيش بدفع من جيبتي عند كلّ حادث؟', 'What is excluded? How much do I pay out of pocket per accident?')}</li>
+    </ul>
+    ${button('edit', tr('عدّل الاختيارات', 'Edit choices'))}
+    ${button('print', tr('اطبع المسوّدة', 'Print draft'), 'plain')}</div>${directory}`;
+  }
   return html`${title(tr('أي تغطية بتناسبك؟', 'Which cover do you need?'), hints[cover])}
  <div class="choices covers" role="group" aria-label="${tr('نوع التغطية', 'Coverage type')}">${Object.entries(types).map(([id, n]) => html`<button aria-pressed="${id === cover}" data-cover="${id}">${n}</button>`)}</div>
+ <p class="available-cover" id="companies">${tr('اختار شركة من الدليل', 'Select a listed company')}</p>
+ <div role="group" aria-labelledby="companies" class="companies">${companies.map(([id, p]) => html`<button class="logo-${id}" data-provider="${id}" aria-pressed="${id === provider}"><img src="/img/insurance/${p.logo}" alt="${p.name}"></button>`)}</div>
  ${
    source
      ? html`<div class="example"><div class="row"><strong>${tr('سقف التغطية بالدولار', 'Coverage limit in USD')}</strong><small>MEDGULF</small></div>
  <div class="choices limits" role="group" aria-label="${tr('السقف', 'Limit')}">${source.limits.map((limit, i) => (source.limits.length > 1 ? html`<button data-tier="${i}" aria-pressed="${i === tier}"><bdi>${number(limit)}</bdi></button>` : html`<bdi>${number(limit)}</bdi>`))}</div>
  <div class="row cost" aria-live="polite"><span>${tr('مثال قسط سنوي', 'Example annual premium')}</span><bdi dir="ltr">$${source.amounts[tier]}</bdi></div>
- ${tier ? html`<p class="delta"><bdi dir="ltr">+$${delta.premium}</bdi> ${tr('عن أوّل قسط سنوي مقابل زيادة بالسقف قدرها', 'above the first premium raises the limit by')} <bdi dir="ltr">$${number(delta.limit)}</bdi></p>` : ''}
+ ${tier ? html`<p class="delta"><bdi dir="ltr">+$${delta.premium}</bdi> ${tr('بالسنة، وبيزيد السقف', 'per year raises the limit by')} <bdi dir="ltr">$${number(delta.limit)}</bdi></p>` : ''}
  <p class="note">${tr('مثال منشور لسيارة ركّاب خصوصية. السعر الشخصي بدّه تأكيد.', 'Private passenger car illustration. Confirm eligibility and personal pricing.')} <a target="_blank" rel="noopener" href="${source.source}">RTF ↗</a> · <bdi>${source.checked}</bdi></p></div>`
-     : html`<p class="note">${tr('ما في تعرفة منشورة سارية بالدليل لهالتغطية. فيك تحضّر طلب عرض من صفحة التأمين.', 'No current published illustration in the directory for this cover. Prepare a request on the insurance page.')}</p>`
+     : html`<div class="example"><strong><bdi>${company.name}</bdi></strong><p class="note">${tr('ما في سعر منشور ساري بالدليل لهالخيار. حضّر أسئلتك لتعرف القسط وشروط التغطية.', 'No current price in the directory for this selection. Prepare questions about the premium and terms.')}</p></div>`
  }
- <p class="available-cover">${tr('شركات بالدليل لهالتغطية', 'Listed for this cover')}</p><div class="companies">${companies.map(([id, p]) => html`<span class="logo-${id}"><img src="/img/insurance/${p.logo}" alt="${p.name}"></span>`)}</div>
- <a class="primary" href="/insurance?type=${cover}" target="_blank" rel="noopener">${tr('افتح دليل التأمين', 'Open insurance directory')} ${icon('next')}</a>`;
+ ${button('preview', tr('حضّر طلب عرض', 'Draft quote request'))}
+ ${directory}`;
 }
 function draw(focus) {
   const lang = store.lang;
@@ -322,7 +403,7 @@ function draw(focus) {
   } else if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
 }
 async function restore() {
-  if (!(await api.config()).demo) throw Error('Missing demo');
+  await loadGarage();
   let saved;
   try {
     saved = JSON.parse(sessionStorage.getItem(key) || 'null');
@@ -339,6 +420,16 @@ async function restore() {
     return;
   active = saved.active;
   kind = saved.kind;
+  if (
+    ['b', 'm', 't', 'a'].includes(saved.cover) &&
+    typeof saved.provider === 'string' &&
+    Object.hasOwn(plans, saved.provider) &&
+    plans[saved.provider].covers.includes(saved.cover)
+  ) {
+    cover = saved.cover;
+    provider = saved.provider;
+    tier = Number.isInteger(saved.tier) && saved.tier >= 0 ? saved.tier : 0;
+  }
   if (Object.hasOwn(delivery, saved.fee)) fee = saved.fee;
   if (saved.id) {
     await updateOrder(saved.id);
@@ -364,14 +455,26 @@ async function change(b) {
   let focus = '[data-' + selector + '="' + d[selector] + '"]';
   if (a === 'lang') store.lang = tr('en', 'ar');
   else if (a === 'insurance' || a === 'parts') {
+    preview = false;
     insurance = a === 'insurance';
     history.replaceState(null, '', insurance ? '/demo#insurance' : '/demo');
     focus = 'title';
-  } else if (d.cover) {
-    cover = d.cover;
-    tier = 0;
-  } else if (d.tier != null) tier = Number(d.tier);
-  else if (d.car != null) {
+  } else if (a === 'preview' || a === 'edit') {
+    preview = a === 'preview';
+    focus = 'title';
+  } else if (a === 'garage') {
+    await useVehicle();
+    save();
+    focus = '.directory';
+  } else if (d.cover || d.provider || d.tier != null) {
+    if (d.cover) {
+      cover = d.cover;
+      if (!plans[provider].covers.includes(cover)) provider = 'medgulf';
+    }
+    if (d.provider) provider = d.provider;
+    tier = Number(d.tier ?? 0);
+    save();
+  } else if (d.car != null) {
     active = Number(d.car);
     save();
   } else if (d.kind) {
@@ -425,6 +528,7 @@ async function run(b) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (b) void run(b);
+  if (b?.dataset.action === 'print') window.print();
+  else if (b) void run(b);
 });
 void run();

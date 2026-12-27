@@ -87,6 +87,13 @@ try {
     const selected = width === 390 ? 0 : width === 1360 ? 1 : 2;
     await click('[data-car="' + selected + '"]');
     await click('[data-kind="' + ['brake_pads', 'oil_filter', 'headlamp'][selected] + '"]');
+    if (width === 320) {
+      await click('nav [data-action=insurance]');
+      assert.equal(await find('.directory').count(), 0);
+      await action('garage');
+      assert.equal(await find('.directory').count(), 1);
+      await click('nav [data-action=parts]');
+    }
     await find('[data-action=offers]').focus();
     await p.keyboard.press('Enter');
     await find('[data-offer]').first().waitFor();
@@ -153,11 +160,41 @@ try {
     await click('[data-tier="1"]');
     assert.match(await find('.delta').textContent(), /250,000/);
     await snap('08-insurance');
+    await action('preview');
+    await snap('11-request');
+    const brief = await find('.brief').textContent();
+    assert.match(brief, /MEDGULF/);
+    assert.match(brief, /750,000/);
+    assert.ok(brief.includes(['BMW 3 Series 2022', 'Toyota Corolla 2021', 'Kia Sportage 2025'][selected]));
+    assert.equal(await find('.brief li').count(), 3);
+    assert.ok(!brief.includes('$65'));
+    assert.equal(await find('.brief dd bdi[dir=ltr]').evaluate(el => el.getClientRects().length), 1);
+
+    await p.emulateMedia({ media: 'print' });
+    assert.equal(await find('.brief').isVisible(), true);
+    assert.equal(await find('.brief button').first().isVisible(), false);
+    await p.emulateMedia({ media: 'screen' });
+    await action('edit');
+    await click('[data-provider=adir]');
+    assert.equal(await find('.cost').count(), 0);
+    await action('preview');
+    assert.match(await find('.brief').textContent(), /ADIR/);
+    assert.doesNotMatch(await find('.brief').textContent(), /MEDGULF|750,000/);
+    await action('edit');
+    await click('[data-provider=medgulf]');
+    await click('[data-tier="1"]');
+    await p.reload();
+    await ready();
+    await p.evaluate(axe);
+    assert.equal(await find('[data-tier="1"]').getAttribute('aria-pressed'), 'true');
     const directory = await c.newPage();
     await directory.clock.setFixedTime(new Date('2026-12-27T09:00:00Z'));
-    await directory.goto(origin + (await find('main a.primary').getAttribute('href')));
+    await directory.goto(origin + (await find('main a.directory').getAttribute('href')));
     const upper = directory.locator('[data-limit="2"]');
     await upper.focus();
+    assert.ok(
+      (await directory.locator('.my-policy').textContent()).includes(['BMW', 'Toyota', 'Kia'][selected]),
+    );
     await directory.keyboard.press('Enter');
     assert.equal(await upper.getAttribute('aria-pressed'), 'true');
     const expected = await directory.evaluate(() =>
@@ -177,6 +214,11 @@ try {
     await click('[data-cover=a]');
     assert.equal(await find('.cost').count(), 0);
     await snap('09-all-risks');
+    await click('[data-provider=cumberland]');
+    assert.equal(await find('[data-provider=cumberland]').getAttribute('aria-pressed'), 'true');
+    await click('[data-cover=m]');
+    assert.equal(await find('[data-provider=cumberland]').count(), 0);
+    assert.equal(await find('[data-provider=medgulf]').getAttribute('aria-pressed'), 'true');
     await click('nav [data-action=parts]');
     await action('reset');
     await action('offers');
@@ -184,6 +226,39 @@ try {
     await action('place');
     await action('cancel');
     assert.equal((await orders()).filter(o => o.state === 'cancelled').length, width === 768 ? 2 : 1);
+    if (width === 390 || width === 1360) {
+      await action('reset');
+      await action('offers');
+      await action('place');
+      const free = width === 390;
+      if (free) await click('[data-fee="0"]');
+      await action('confirm');
+      const confirmed = (await orders()).find(o => o.state === 'processing');
+      assert.equal(confirmed.agreed, free);
+      assert.equal(confirmed.deliveryMinor, free ? '0' : '250');
+      if (free) {
+        assert.equal(await find('[data-action=agree]').count(), 0);
+        assert.match(await find('h1').textContent(), /مجّاني/);
+        assert.equal(confirmed.totalMinor, confirmed.dueMinor);
+        await action('shipped');
+        await action('delivered');
+      } else {
+        await action('cancel');
+      }
+      const finalOrder = (await orders()).find(o => o.id === confirmed.id);
+      assert.equal(finalOrder.state, free ? 'delivered' : 'cancelled');
+      const released = await (
+        await c.request.post(origin + '/demo-action', {
+          headers,
+          data: { id: finalOrder.id, version: finalOrder.version, step: 'stock' },
+        })
+      ).json();
+      assert.equal(released.reserved, 0);
+      assert.equal(released.onHand, after.onHand - (free ? 1 : 0));
+      console.log(
+        free ? 'Free delivery without extra approval passed' : 'Buyer refusal of paid delivery passed',
+      );
+    }
     await click('[data-action=lang]');
     assert.notEqual(await find('html').getAttribute('lang'), lang);
     await c.close();

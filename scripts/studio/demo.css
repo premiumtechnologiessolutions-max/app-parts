@@ -125,7 +125,7 @@ h1:focus {
 .offers button,
 .choices button,
 .companies,
-.companies span {
+.companies button {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -468,6 +468,10 @@ h1 {
 .bill dt {
   color: var(--muted);
 }
+.bill bdi[dir='ltr'],
+.example bdi[dir='ltr'] {
+  white-space: nowrap;
+}
 .bill dd {
   margin: 0;
   font-weight: var(--weight-strong);
@@ -498,11 +502,13 @@ h1 {
 .companies {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
+  padding: 4px;
   margin-bottom: 16px;
 }
-.companies span {
+.companies button {
   flex: 1;
+  min-width: 0;
   background: var(--color-logo-tile);
   border: 1px solid var(--color-logo-edge);
   border-radius: 12px;
@@ -511,7 +517,9 @@ h1 {
   justify-content: center;
 }
 .companies img {
-  width: 88px;
+  min-width: 0;
+  width: 100%;
+  max-width: 88px;
   max-height: 34px;
   object-fit: contain;
 }
@@ -731,9 +739,6 @@ h1 {
     padding: 10px;
     gap: 9px;
   }
-  .companies img {
-    width: 68px;
-  }
   .covers {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -751,6 +756,15 @@ h1 {
   }
 }
 @media (max-width: 365px) {
+  .brief .bill div:last-child {
+    align-items: start;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .primary {
+    padding-inline: 14px;
+    font-size: var(--text-sm);
+  }
   .path li {
     flex-direction: column;
     flex: 1;
@@ -824,10 +838,57 @@ h1 {
     inset-inline-end: 6px;
     bottom: 6px;
   }
-  .companies span {
-    min-width: 0;
+}
+
+.companies button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--accent);
+}
+.directory,
+.brief button.plain {
+  width: 100%;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.brief h2 {
+  font-size: var(--text-lg);
+}
+.brief ul {
+  list-style: disc;
+  font-size: var(--text-sm);
+  padding-inline-start: 1.25rem;
+  margin: 10px 0 22px;
+}
+.brief li {
+  margin-bottom: 8px;
+}
+.brief li::marker {
+  color: var(--accent);
+}
+.brief dd {
+  text-align: end;
+}
+@media print {
+  body:has(.brief) {
+    --ink: black;
+    --muted: black;
+    --paper: white;
+    --tint: white;
+    background: white;
   }
-  .companies img {
-    max-width: 100%;
+  body:has(.brief) :is(footer, header, .poster, .topline, button, .directory, #alert) {
+    display: none;
+  }
+  body:has(.brief) .board {
+    display: block;
+    box-shadow: none;
+  }
+  .brief::before {
+    content: '961 Auto Parts   /   Lebanon';
+    direction: ltr;
+    display: block;
+    font-weight: var(--weight-bold);
+    margin-bottom: 20px;
   }
 }

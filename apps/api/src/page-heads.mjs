@@ -1,3 +1,4 @@
+import { usdText } from '../../../packages/domain/src/money.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 import { guide } from '../../../packages/domain/src/guide.mjs';
 import { photoOf } from '../../../packages/domain/src/car-photo.mjs';
@@ -17,7 +18,7 @@ const pages = {
   },
   '/services': {
     title: 'ميكانيسيان، ونش، كهربجي سيارات',
-    says: 'خدمات لسيارتك حسب المنطقة. حكيناهن وتأكّدنا من أرقامن قبل ما نحطّن.',
+    says: 'فتّش عَ خدمة لسيارتك حسب المنطقة. اتّصل بالمحل لتتأكّد من الموعد والكلفة.',
   },
   '/lights': {
     title: 'شو يعني هاللمبة عالتابلو؟',
@@ -25,10 +26,10 @@ const pages = {
   },
   '/roadside': {
     title: 'علقت عالطريق؟',
-    says: 'أرقام الطوارئ بلبنان، شو تعمل بأول دقيقة، ومين بيجي لعندك.',
+    says: 'أرقام الطوارئ بلبنان وخطوات للسلامة. التطبيق ما بيبعت ونش أو فريق إنقاذ.',
   },
 };
-const dollars = minor => (Number(minor) / 100).toFixed(2);
+const dollars = minor => usdText(minor, { fixed: true });
 const ltr = s => `\u2066${s}\u2069`;
 const escape = s =>
   String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

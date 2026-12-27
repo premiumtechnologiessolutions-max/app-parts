@@ -1,8 +1,10 @@
+import { visits } from './visits.mjs';
+import { orderSupport } from './order-support.mjs';
+import { market } from '../../../packages/domain/src/market.mjs';
 import { asFile, createRoutes, withHeaders } from './http-routes.mjs';
 import { createShop } from './shop.mjs';
 import { insurance } from './insurance.mjs';
 import { createCustomer } from './customer.mjs';
-import { createRoadsideRequest } from './roadside-request.mjs';
 import { createSupplierDesk } from './supplier-desk.mjs';
 import { createPhoneErrors } from './phone-errors.mjs';
 import { createCarBook } from './car-book.mjs';
@@ -40,11 +42,12 @@ export function createAppRoutes({
   const me = createCustomer(client, { codes: !!codes }),
     phones = createPhoneCodes(client, { send: codes, logger }),
     places = createPlaces(client),
+    appointments = visits(client),
     phoneErrors = createPhoneErrors(client, { logger }),
     desk = createSupplierDesk(client),
     admin = createAdmin(client),
-    devices = createPushSubscriptions(client, push ?? {}),
-    requestRoadside = createRoadsideRequest(client);
+    support = orderSupport(client, admin),
+    devices = createPushSubscriptions(client, push ?? {});
   const mine = async ctx => {
     const [garage, suppliers, name, ordering] = await Promise.all([
       me.garage(ctx),
@@ -75,7 +78,12 @@ export function createAppRoutes({
         // Everything the first screen needs to know, in one answer. `me` is null on a device without a session.
         handle: async ({ req }) => {
           const ctx = await sessions.resolve(req.headers.cookie);
-          const said = { demo, pushKey: push?.vapid.publicKey ?? null, me: ctx && (await mine(ctx)) },
+          const said = {
+              market: market.code,
+              demo,
+              pushKey: push?.vapid.publicKey ?? null,
+              me: ctx && (await mine(ctx)),
+            },
             renewed = ctx && (await sessions.renew(req.headers.cookie));
           return renewed ? withHeaders(renewed, said) : said;
         },
@@ -229,6 +237,13 @@ export function createAppRoutes({
       },
       ...[
         ['GET', '', ({ ctx, params }) => book.book(ctx, params.id)],
+        ['GET', '/expenses', ({ ctx, params, query }) => book.expenses(ctx, params.id, query)],
+        ['POST', '/expenses', ({ ctx, params, body }) => book.addExpense(ctx, params.id, body)],
+        [
+          'DELETE',
+          '/expenses/:expense',
+          ({ ctx, params }) => book.removeExpense(ctx, params.id, params.expense),
+        ],
         ['POST', '/entries', ({ ctx, params, body }) => book.addEntry(ctx, params.id, body)],
         ['PUT', '/reminders', ({ ctx, params, body }) => book.setReminder(ctx, params.id, body)],
         ['PUT', '/odometer', ({ ctx, params, body }) => book.setOdometer(ctx, params.id, body)],
@@ -283,6 +298,36 @@ export function createAppRoutes({
         path: '/v1/me/places/:id/report',
         limit: write,
         handle: ({ ctx, params, body }) => places.report(ctx, params.id, body),
+      },
+      {
+        method: 'GET',
+        path: '/v1/me/orders/:id/cases',
+        limit: browse,
+        handle: ({ ctx, params }) => support.mine(ctx, params.id),
+      },
+      {
+        method: 'POST',
+        path: '/v1/me/orders/:id/cases',
+        limit: write,
+        handle: ({ ctx, params, body }) => support.open(ctx, params.id, body),
+      },
+      {
+        method: 'GET',
+        path: '/v1/admin/cases',
+        limit: browse,
+        handle: ({ ctx, query }) => support.queue(ctx, query),
+      },
+      {
+        method: 'POST',
+        path: '/v1/admin/cases/:id',
+        limit: write,
+        handle: ({ ctx, params, body }) => support.decide(ctx, params.id, body),
+      },
+      {
+        method: 'GET',
+        path: '/v1/supplier/performance',
+        limit: browse,
+        handle: ({ ctx }) => support.performance(ctx),
       },
       { method: 'GET', path: '/v1/me/orders', limit: browse, handle: ({ ctx }) => me.orders(ctx) },
       {
@@ -351,20 +396,40 @@ export function createAppRoutes({
             },
           ]
         : []),
+      { method: 'GET', path: '/v1/me/visits', limit: browse, handle: ({ ctx }) => appointments.mine(ctx) },
+      {
+        method: 'POST',
+        path: '/v1/me/visits/:id',
+        limit: scarce,
+        handle: ({ ctx, params, body }) => appointments.change(ctx, params.id, body, false),
+      },
+      {
+        method: 'GET',
+        path: '/v1/supplier/visits',
+        limit: browse,
+        handle: ({ ctx }) => appointments.desk(ctx),
+      },
+      {
+        method: 'POST',
+        path: '/v1/supplier/places/:id/slots',
+        limit: write,
+        handle: ({ ctx, params, body }) => appointments.publish(ctx, params.id, body),
+      },
+      {
+        method: 'POST',
+        path: '/v1/supplier/visits/:id',
+        limit: write,
+        handle: ({ ctx, params, body }) => appointments.change(ctx, params.id, body, true),
+      },
       { method: 'GET', path: '/v1/me/roadside', limit: browse, handle: ({ ctx }) => me.roadside(ctx) },
       {
         method: 'POST',
         path: '/v1/me/roadside',
         limit: scarce,
         limitBy: 'address',
-        status: 201,
-        handle: async ({ ctx, body }) => {
-          try {
-            return await requestRoadside(ctx, body);
-          } catch (e) {
-            if (e instanceof ServiceError) throw new ServiceError(e.code.toUpperCase(), e.status);
-            throw e;
-          }
+        body: false,
+        handle: () => {
+          throw new ServiceError('DISPATCH_UNAVAILABLE', 503);
         },
       },
       {

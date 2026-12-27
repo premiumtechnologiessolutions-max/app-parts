@@ -1,3 +1,4 @@
+import { market } from './domain/market.mjs';
 import { store } from './store.js';
 
 export class ApiError extends Error {
@@ -14,6 +15,7 @@ async function call(method, path, body) {
     res = await fetch(path, {
       method,
       headers: {
+        'X-Market': market.code,
         ...(method !== 'GET' && { 'X-App-Parts': '1' }),
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
       },
@@ -71,6 +73,7 @@ export const api = {
     const c = await call('GET', '/v1/shop/config');
     if (
       !c ||
+      (c.market && c.market !== market.code) ||
       typeof c.demo !== 'boolean' ||
       (c.me !== null && (!Array.isArray(c.me?.garage) || !Array.isArray(c.me?.suppliers)))
     )
@@ -102,7 +105,7 @@ export const api = {
   part: (id, variant, { condition, offer, page } = {}) =>
     call('GET', `/v1/shop/parts/${encodeURIComponent(id)}` + query({ variant, condition, offer, page })),
   me: () => mine('/v1/me', nobody),
-  /** The order to show on the home screen, if there is one. Most visits have none and ask nothing. */
+  /** The buyer feed ranks decisions first, before its page limit. Skip it on visits with no open order. */
   openOrder: async () =>
     ordering ? (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state)) : undefined,
   addCar: (variantId, { nickname, engine }) =>
@@ -110,6 +113,9 @@ export const api = {
   makeCode: () => call('POST', '/v1/me/devices'),
   join: code => call('POST', '/v1/session/join', { code }),
   removeCar: id => call('DELETE', `/v1/me/vehicles/${id}`),
+  expenses: (id, month, page) => call('GET', `/v1/me/cars/${id}/expenses` + query({ month, page })),
+  addExpense: (id, body) => call('POST', `/v1/me/cars/${id}/expenses`, body),
+  removeExpense: (id, expense) => call('DELETE', `/v1/me/cars/${id}/expenses/${expense}`),
   book: id => call('GET', `/v1/me/cars/${id}`),
   addEntry: (id, e) => call('POST', `/v1/me/cars/${id}/entries`, e),
   removeEntry: (id, entry) => call('DELETE', `/v1/me/cars/${id}/entries/${entry}`),
@@ -120,6 +126,11 @@ export const api = {
   unshareCar: id => call('DELETE', `/v1/me/cars/${id}/share`),
   sharedCar: token => call('GET', '/v1/shop/history/' + encodeURIComponent(token)),
   places: f => call('GET', '/v1/shop/places' + query(f)),
+  visits: () => mine('/v1/me/visits', []),
+  serviceDesk: () => call('GET', '/v1/supplier/visits'),
+  slot: (id, body) => call('POST', `/v1/supplier/places/${id}/slots`, body),
+  visit: (id, state, staff) =>
+    staff ? call('POST', `/v1/supplier/visits/${id}`, { state }) : owned(`/v1/me/visits/${id}`, { state }),
   suggestPlace: p => owned('/v1/me/places', p),
   reportPlace: (id, reason) => owned(`/v1/me/places/${id}/report`, { reason }),
   /** The driver's own people. Without a signal, the ones this phone remembers. */
@@ -134,6 +145,11 @@ export const api = {
   },
   keepPerson: p => owned('/v1/me/people', p),
   dropPerson: id => call('DELETE', `/v1/me/people/${id}`),
+  cases: id => call('GET', `/v1/me/orders/${id}/cases`),
+  openCase: (id, kind) => call('POST', `/v1/me/orders/${id}/cases`, { kind }),
+  caseQueue: page => call('GET', '/v1/admin/cases' + query({ page })),
+  decideCase: (id, action) => call('POST', `/v1/admin/cases/${id}`, { action }),
+  performance: () => call('GET', '/v1/supplier/performance'),
   orders: () => mine('/v1/me/orders', []),
   order: id => call('GET', `/v1/me/orders/${id}`),
   placeOrder(o) {

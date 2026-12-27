@@ -138,6 +138,7 @@ try {
   await boss.waitForURL(base + '/admin/parts'); // nothing left here, so on to the next
   await driver.reload();
   await driver.locator('.fitband.verified').waitFor();
+  assert.match(await driver.locator('.fitband').textContent(), /المراجِع/);
 
   // A changed mind: the review is taken back and the driver sees the supplier's word again.
   await boss.goto(`${base}/admin/parts/${found.id}`);
@@ -165,6 +166,25 @@ try {
   await boss.locator('[data-hide]').click();
   await toast(boss, 'رجعت');
 
+  const casePath = '/v1/me/orders/' + order.id + '/cases';
+  const post = (page, path, data) =>
+    page.context().request.post(base + path, { headers: { 'X-App-Parts': '1' }, data });
+  assert.equal((await post(seller, casePath, { kind: 'complaint' })).status(), 404);
+  assert.equal((await post(driver, casePath, { kind: 'warranty' })).status(), 404);
+  await driver.goto(base + '/orders/' + order.id);
+  await driver.locator('[data-case=complaint]').click();
+  await yes(driver);
+  await driver.locator('[data-case-state=open]').waitFor();
+  const [opened] = await call(driver, 'GET', casePath);
+  assert.equal((await call(driver, 'POST', casePath, { kind: 'complaint' })).id, opened.id);
+  assert.deepEqual(await call(seller, 'GET', casePath), []);
+  const decision = '/v1/admin/cases/' + opened.id;
+  assert.equal((await post(driver, decision, { action: 'review' })).status(), 404);
+  assert.equal((await post(boss, decision, { action: 'resolved' })).status(), 409);
+  const metrics = await call(seller, 'GET', '/v1/supplier/performance');
+  assert.ok(metrics.some(m => m.name === shopName && m.placed === 1 && m.awaiting === 1));
+  assert.ok(metrics.every(m => suppliers.some(s => s.id === m.id)));
+  assert.deepEqual(await call(driver, 'GET', '/v1/supplier/performance'), []);
   // The order has stood still since this morning. We see the shop to call and never who the order is for.
   await db.query("UPDATE cod_order_events SET created_at=now()-interval '9 hours' WHERE order_id=$1", [
     order.id,
@@ -175,19 +195,117 @@ try {
   assert.match(await row.textContent(), /ما جاوب.*9 ساعات/s);
   await snap(boss, 'orders');
   const seen = [await boss.content()];
-  for (const path of ['', '/orders', '/orders?show=open', '/log', `/parts/${found.id}`, '/suppliers'])
+  for (const path of [
+    '',
+    '/orders',
+    '/orders?show=open',
+    '/cases',
+    '/log',
+    `/parts/${found.id}`,
+    '/suppliers',
+  ])
     seen.push(JSON.stringify(await call(boss, 'GET', '/v1/admin' + path)));
   for (const secret of [customer.fullName, customer.address, '+961' + customer.phone, 'bekaa'])
     for (const text of seen) assert.ok(!text.includes(secret), `the admin can see ${secret}`);
+  const support = boss.locator('[data-support="' + opened.id + '"]');
+  await support.locator('[data-decision=review]').click();
+  await yes(boss);
+  await support.locator('[data-decision=contact_supplier]').click();
+  await yes(boss);
+  await support.waitFor({ state: 'detached' });
+  assert.equal((await post(boss, decision, { action: 'resolved' })).status(), 409);
+  await driver.reload();
+  await driver.locator('[data-case-state=closed]').waitFor();
+  assert.equal((await call(driver, 'GET', casePath))[0].outcome, 'contact_supplier');
+  assert.equal(
+    (
+      await db.query("SELECT count(*) AS n FROM admin_actions WHERE subject_id=$1 AND action LIKE 'case_%'", [
+        opened.id,
+      ])
+    ).rows[0].n,
+    '2',
+  );
   await row.locator('[data-close]').click();
   await yes(boss);
   await toast(boss, 'وقف الطلب');
   await driver.goto(`${base}/orders/${order.id}`);
   assert.equal(await driver.locator('h1').textContent(), 'وقّفنا الطلب');
   await seller.goto(base + '/supplier');
-  await seller.locator('details summary').click();
+  await seller.locator('[data-metrics] summary').click();
+  assert.match(await seller.locator('[data-metrics]').textContent(), /آخر ٣٠ يوم/);
+  await seller.locator('details.section summary').click();
   await seller.locator('.partrow', { hasText: 'وقّفنا الطلب' }).first().waitFor();
 
+  // A synthetic mandate lives only in this seeded test database. No messages or real bookings.
+  const placeId = crypto.randomUUID(),
+    mandate = crypto.randomUUID();
+  const tomorrow = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  await db.query(
+    "INSERT INTO service_places(id,kinds,name,governorate,area,phone,state,checked_at) VALUES($1,ARRAY['mechanic'],$2,'beirut','Test',$3,'listed',now())",
+    [placeId, shopName, '+96171' + stamp],
+  );
+  assert.deepEqual(await call(seller, 'GET', '/v1/supplier/visits'), []);
+  await db.query(
+    "INSERT INTO service_mandates(id,place_id,organization_id,listing_checked_at,approved_by,evidence_ref,expires_at) SELECT $1,p.id,$2,p.checked_at,(SELECT actor_id FROM admin_actions WHERE subject_id=$3 LIMIT 1),'fixture',now()+interval '5 days' FROM service_places p WHERE p.id=$4",
+    [mandate, suppliers[0].id, opened.id, placeId],
+  );
+  await seller.goto(base + '/supplier/shop');
+  const schedule = seller.locator('[data-publish="' + mandate + '"]');
+  await schedule.locator('input').fill(tomorrow);
+  await schedule.locator('[name=hour]').selectOption('10');
+  await schedule.locator('button').click();
+  await seller.locator('[data-visit-state=available]').waitFor();
+  const slot = (await call(seller, 'GET', '/v1/supplier/visits'))[0].slots[0].id;
+  assert.equal(
+    (
+      await post(driver, '/v1/supplier/places/' + mandate + '/slots', {
+        day: tomorrow,
+        hour: 12,
+        kind: 'mechanic',
+      })
+    ).status(),
+    409,
+  );
+  await driver.goto(base + '/services?kind=mechanic');
+  const place = driver.locator('[data-place="' + placeId + '"]');
+  await place.locator('details summary').click();
+  await place.locator('[data-visit=requested]').click();
+  await yes(driver);
+  await driver.locator('[data-visit-state=requested]').waitFor();
+  assert.equal((await post(driver, '/v1/supplier/visits/' + slot, { state: 'accepted' })).status(), 409);
+  await seller.reload();
+  await seller.locator('[data-visit=accepted]').click();
+  await yes(seller);
+  await seller.locator('[data-visit-state=accepted]').waitFor();
+  assert.equal((await post(seller, '/v1/supplier/visits/' + slot, { state: 'completed' })).status(), 409);
+  await driver.reload();
+  await driver.locator('[data-visit-state=accepted]').waitFor();
+  await snap(driver, 'appointment');
+  await driver.locator('[data-visit=cancelled]').click();
+  await yes(driver);
+  await driver.locator('[data-visit-state=cancelled]').waitFor();
+  await call(stranger, 'POST', '/v1/session');
+  const otherSlot = await call(seller, 'POST', '/v1/supplier/places/' + mandate + '/slots', {
+    day: tomorrow,
+    hour: 12,
+    kind: 'mechanic',
+  });
+  const statuses = await Promise.all(
+    [driver, stranger].map(async p =>
+      (await post(p, '/v1/me/visits/' + otherSlot.id, { state: 'requested' })).status(),
+    ),
+  );
+  assert.deepEqual(statuses.sort(), [200, 409]);
+  assert.equal(
+    (await db.query('SELECT count(*) AS n FROM visit_history WHERE visit_id=$1', [slot])).rows[0].n,
+    '4',
+  );
+  await db.query('UPDATE service_mandates SET revoked_at=now() WHERE id=$1', [mandate]);
+  assert.equal(
+    (await post(seller, '/v1/supplier/visits/' + otherSlot.id, { state: 'accepted' })).status(),
+    409,
+  );
+  await db.query("UPDATE service_places SET state='hidden' WHERE id=$1", [placeId]);
   // A word nobody taught us.
   await driver.goto(`${base}/parts?q=${word}`);
   await driver.locator('.empty h2').waitFor();
@@ -205,6 +323,7 @@ try {
   await boss.locator('[data-status]').click();
   await yes(boss);
   await toast(boss, 'وقف المورّد');
+  await boss.locator('[data-make]').waitFor({ state: 'detached' });
   assert.equal(await boss.locator('[data-make]').count(), 0);
   await boss.locator('[data-status]').click();
   await toast(boss, 'رجع المورّد');

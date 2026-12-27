@@ -2,6 +2,8 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import pg from 'pg';
+import { country } from '../packages/domain/src/market.mjs';
+const iso = country(process.env.MARKET_CODE ?? 'LB').code;
 const dir = new URL('../database/migrations/', import.meta.url);
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
@@ -13,6 +15,12 @@ try {
   const done = new Map(
     (await db.query('SELECT name,checksum FROM schema_migrations')).rows.map(r => [r.name, r.checksum]),
   );
+  const bound = done.has('0057_country_binding.sql');
+  if (bound) {
+    const existing = await db.query('SELECT code FROM installation_market');
+    if (existing.rows[0]?.code !== iso) throw new Error('Database market mismatch');
+  } else if (iso !== 'LB' && done.size) throw new Error('Cannot relabel an existing database');
+  await db.query("SELECT set_config('parts.market',$1,false)", [iso]);
   let applied = 0;
   for (const name of (await readdir(dir)).filter(f => f.endsWith('.sql')).sort()) {
     const sql = await readFile(new URL(name, dir), 'utf8'),

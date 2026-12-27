@@ -1,3 +1,4 @@
+import { deployment } from '../../../packages/domain/src/market.mjs';
 const need = (env, k) => {
   const v = env[k];
   if (typeof v !== 'string' || !v.trim()) throw new Error('Missing ' + k);
@@ -45,7 +46,11 @@ export function readConfig(env) {
   if (![null, 'test', 'whatsapp'].includes(phoneCodes)) throw new Error('Invalid PHONE_CODES');
   if (phoneCodes === 'test' && (production || !demo))
     throw new Error('PHONE_CODES=test is for the demo only');
+  const installation = deployment(env.MARKET_CODE, env.MARKET_MODE);
+  if (installation.preview && (demo || push || phoneCodes))
+    throw new Error('Previews cannot send messages or run demo data');
   return {
+    installation,
     databaseUrl,
     push,
     phoneCodes,

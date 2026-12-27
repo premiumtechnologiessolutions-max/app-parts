@@ -1,5 +1,13 @@
 # 961 Auto Parts
 
+> [Run the local driver, supplier and insurance demo](docs/DEMO-STUDIO.md) with a disposable catalogue and separate role sessions.
+>
+> **961 global platform review** · [Architecture and changes](docs/GLOBAL-PLATFORM.md) · [Market decisions](docs/COUNTRY-READINESS.md) · [API, security and recovery](docs/GLOBAL-OPERATIONS.md) · [Measured results](docs/ENGINEERING-ACCEPTANCE.md)
+>
+> Number search now supports compact OEM references, Arabic digits and reviewed-only vehicle matches. See [the search benchmark](docs/ENGINEERING-ACCEPTANCE.md#concurrent-number-search).
+>
+> Lebanon is the only transactional engineering market. The other countries are isolated previews. No commercial market has been approved. Use test data only. Unattended roadside dispatch is disabled.
+
 Lebanon-first automotive commerce and service platform under development.
 The goal is a consistent customer journey from vehicle identification and part
 fitment through offer comparison, checkout, maintenance and roadside assistance.

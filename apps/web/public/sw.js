@@ -65,6 +65,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || origin !== location.origin) return;
   // Everything else goes straight to the network. Customer data is never cached.
   if (e.request.mode === 'navigate') {
+    if (pathname === '/markets' || pathname.startsWith('/markets/')) return;
     if (!pathname.startsWith('/v1/') && !pathname.startsWith('/health/')) e.respondWith(page(e));
   } else if (/^\/(r|img|fonts)\//.test(pathname)) e.respondWith(asset(e, pathname));
 });

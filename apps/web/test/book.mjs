@@ -75,6 +75,16 @@ try {
   driver.on('request', r => asked.push(r.url()));
   await driver.goto(base + '/');
   await driver.locator('.spots').waitFor();
+  // Wait for the idle emergency prefetch and its imports before checking for accidental book downloads.
+  await driver.waitForFunction(() =>
+    performance.getEntriesByType('resource').some(r => r.name.endsWith('/js/service-components.js')),
+  );
+  await driver.evaluate(async () => {
+    const url = performance
+      .getEntriesByType('resource')
+      .find(r => r.name.endsWith('/js/service-components.js')).name;
+    await import(url);
+  });
   assert.equal(await driver.locator('[data-quick]').count(), 0);
   assert.ok(!asked.some(u => /book|car-book/.test(u)), 'the book came without a car');
 
@@ -194,6 +204,94 @@ try {
   await driver.locator('[data-entry] .btn.wide').click();
   await driver.locator('.due.fine', { hasText: 'غيار زيت' }).waitFor();
 
+  // A service already paid for is counted once. The driver's other outlays stay private.
+  const expensesPath = '/v1/me/cars/' + car.id + '/expenses';
+  const payment = {
+    id: crypto.randomUUID(),
+    category: 'parking',
+    currency: 'USD',
+    amount: '12.35',
+    on: today(),
+  };
+  const paid = await Promise.all([
+    call(driver, 'POST', expensesPath, payment),
+    call(driver, 'POST', expensesPath, payment),
+  ]);
+  assert.equal(paid[0].id, paid[1].id);
+  const ledger = await call(driver, 'GET', expensesPath);
+  assert.equal(ledger.entries.filter(e => e.id === payment.id).length, 1);
+  assert.ok(
+    ledger.summary.some(s => s.source === 'book' && s.category === 'insurance' && s.amount === '22000'),
+  );
+  await driver.goto(base + '/garage/' + car.id + '/expenses');
+  const expenseForm = driver.locator('[data-expense]');
+  await expenseForm.locator('select[name=currency]').selectOption('LBP');
+  await expenseForm.locator('[data-amount]').fill('43.5');
+  await expenseForm.locator('button').click();
+  await driver.locator('#expense-error').waitFor();
+  await expenseForm.locator('[data-amount]').fill('١٢٣٤٥٦٧');
+  await driver.locator('.lang').click();
+  await driver.locator('html[lang=en]').waitFor();
+  await driver.locator('h1', { hasText: 'Vehicle expenses' }).waitFor();
+  assert.equal(await expenseForm.locator('[data-amount]').inputValue(), '١٢٣٤٥٦٧');
+  assert.equal(await expenseForm.locator('[name=currency]').inputValue(), 'LBP');
+  await driver.locator('.lang').click();
+  await driver.locator('h1', { hasText: 'مصاريف السيارة' }).waitFor();
+  await expenseForm.locator('button').click();
+  await driver.locator('[data-summary]', { hasText: '1,234,567 LBP' }).waitFor();
+  const download = driver.waitForEvent('download');
+  await driver.locator('[data-csv]').click();
+  assert.equal((await download).suggestedFilename(), '961-' + today().slice(0, 4) + '.csv');
+  await snap(driver, 'expenses');
+  await driver.goto(base + '/');
+  await driver.locator('.spend-link', { hasText: '1,234,567 LBP' }).waitFor();
+  await driver.locator('[data-type]').click();
+  await driver.reload();
+  await driver.locator('[data-type][aria-pressed=true]').waitFor();
+  await snap(driver, 'large');
+  const checkHeader = async () => {
+    for (const width of [460, 390, 381, 380, 360, 320]) {
+      await driver.setViewportSize({ width, height: 740 });
+      const good = await driver.locator('.top .lang').evaluate(async button => {
+        await document.fonts.ready;
+        const label = document.createRange();
+        label.selectNodeContents(button);
+        const box = button.getBoundingClientRect();
+        return (
+          label.getBoundingClientRect().height <= parseFloat(getComputedStyle(button).lineHeight) + 1 &&
+          button.scrollWidth <= button.clientWidth + 1 &&
+          box.width >= 44 &&
+          box.height >= 44 &&
+          document.documentElement.scrollWidth <= innerWidth
+        );
+      });
+      assert.ok(good, 'Language switch must fit on one line at ' + width);
+      const readable = await driver.locator('.finder input[name=q]').evaluate(input => {
+        const style = getComputedStyle(input);
+        const ink = document.createElement('canvas').getContext('2d');
+        ink.font = style.font;
+        const space =
+          input.getBoundingClientRect().width -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight);
+        return ink.measureText(input.placeholder).width <= space;
+      });
+      assert.ok(readable, 'Search hint must fit at ' + width);
+    }
+  };
+  await checkHeader();
+  await snap(driver, 'large-320');
+  await driver.locator('.lang').click();
+  await driver.locator('html[lang=en]').waitFor();
+  await checkHeader();
+  await snap(driver, 'large-en-320');
+  await driver.locator('.lang').click();
+  await driver.locator('html[lang=ar]').waitFor();
+  await driver.setViewportSize({ width: 390, height: 844 });
+  await driver.locator('[data-type]').click();
+  await driver.locator('.meter-link').click();
+  await driver.locator('#newKm').waitFor();
+  await driver.goto(base + '/garage/' + car.id);
   // A buyer reads what was done, and nothing that is the owner's business.
   await driver.locator('[data-share]').click();
   const link = await driver.locator('#link').inputValue();
@@ -202,7 +300,17 @@ try {
   await buyer.locator('.booklog').waitFor();
   const seen = JSON.stringify(await call(buyer, 'GET', '/v1/shop/history/' + link.split('/').at(-1)));
   assert.match(await buyer.locator('main').textContent(), /88,900/);
-  for (const secret of [nickname, note, '4500', '22000', 'insurance', car.id])
+  for (const secret of [
+    nickname,
+    note,
+    payment.id,
+    '1234567',
+    'spending',
+    '4500',
+    '22000',
+    'insurance',
+    car.id,
+  ])
     assert.ok(!seen.includes(secret), `the buyer can see ${secret}`);
   await snap(buyer, 'buyer');
   await driver.locator('[data-unshare]').click();
@@ -215,6 +323,8 @@ try {
   for (const [method, path] of [
     ['GET', ''],
     ['GET', '/reminders.ics'],
+    ['GET', '/expenses'],
+    ['DELETE', '/expenses/' + payment.id],
     ['POST', '/share'],
   ]) {
     const r = await buyer
@@ -222,6 +332,17 @@ try {
       .request.fetch(`${base}/v1/me/cars/${car.id}${path}`, { method, headers: { 'X-App-Parts': '1' } });
     assert.equal(r.status(), 404, method + path);
   }
+  const isolated = await buyer
+    .context()
+    .request.post(base + expensesPath, { headers: { 'X-App-Parts': '1' }, data: payment });
+  assert.equal(isolated.status(), 404);
+  await driver.goto(base + '/garage/' + car.id + '/expenses');
+  await driver.locator('[data-remove-expense="' + payment.id + '"]').click();
+  await yes(driver);
+  await driver.locator('[data-remove-expense="' + payment.id + '"]').waitFor({ state: 'detached' });
+  assert.ok(!(await call(driver, 'GET', expensesPath)).entries.some(r => r.id === payment.id));
+  await driver.goto(base + '/garage/' + car.id);
+  await driver.locator('.booklog').waitFor();
   const rows = driver.locator('[data-erase]'),
     before = await rows.count();
   await rows.first().click();

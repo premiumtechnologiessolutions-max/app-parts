@@ -16,6 +16,7 @@ import {
   empty,
 } from '../components.js';
 import { conditions } from '../vocabulary.js';
+import { partCheck, mountPartCheck } from '../part-check.js';
 import { guide } from '../domain/guide.mjs';
 
 export async function partPage({ params, query, go }) {
@@ -43,8 +44,9 @@ export async function partPage({ params, query, go }) {
     title: pick(p.name),
     focusOnArrival: condition && pageFrom(query) > 1 ? '[name=offer]:checked' : null,
     body: html`<div class="wrap split">
-  <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit)}<div class="named"><h1>${pick(p.name)}</h1><button class="iconbtn" type="button" data-send aria-label="${t.sendPart}">${icon('send')}</button></div>
-   <div data-advice>${fitAdvice(car, first?.fit ?? p.fit)}</div>
+  <div class="stack product">${stage(p.kind)}${fitBand(car, first?.fit ?? p.fit, first?.fitBasis ?? p.fitBasis)}<div class="named"><h1>${pick(p.name)}</h1><button class="iconbtn" type="button" data-send aria-label="${t.sendPart}">${icon('send')}</button></div>
+   <div data-advice>${fitAdvice(car, first?.fit ?? p.fit, first?.fitBasis ?? p.fitBasis)}</div>
+   ${partCheck(p, car, first)}
    <dl class="facts"><dt>${t.details}</dt><dd>${describe(p.description)}</dd><dt>${t.maker}</dt><dd>${p.manufacturer}</dd><dt>${t.partNo}</dt><dd>${partNo(p)}</dd><dt>${t.guide.match}</dt><dd>${pick(guide[p.kind].match)}</dd></dl>${guideNote()}</div>
   ${
     p.offers.length
@@ -69,7 +71,7 @@ export async function partPage({ params, query, go }) {
    )}
    </fieldset>
    <div class="sumline"><span class="label">${t.quantity}</span><div class="qty" role="group" aria-label="${t.quantity}"><button type="button" data-q="-1" aria-label="${t.less}">−</button><output aria-live="polite">1</output><button type="button" data-q="1" aria-label="${t.more}">+</button></div></div>
-   <div class="buybar"><div><small>${t.beforeDelivery}</small><span class="price" data-total></span></div><button class="btn wide" ${blocked ? html`disabled` : ''}>${t.buy}</button></div></form>`
+   <div class="buybar"><div><small><strong data-offer-state></strong> · ${t.beforeDelivery}</small><span class="price" data-total></span></div><button class="btn wide" ${blocked ? html`disabled` : ''}>${t.buy}</button></div></form>`
       : empty(
           t.noOffers,
           t.noOffersBody,
@@ -91,9 +93,11 @@ export async function partPage({ params, query, go }) {
       const form = $('form', root);
       if (!form) return;
       // Keep radio semantics even when there is only one offer (form.offer is then an input).
+      const updateQuestion = mountPartCheck(root, p, car);
       const radios = [...form.querySelectorAll('[name=offer]')];
       let n = Math.trunc(Number(query.get('n'))) || 1,
-        said = first.fit;
+        said = first.fit,
+        basis = first.fitBasis ?? p.fitBasis;
       const chosen = () => {
         const selected = radios.find(r => r.checked)?.value;
         return p.offers.find(x => x.id === selected) ?? first;
@@ -105,12 +109,15 @@ export async function partPage({ params, query, go }) {
         $('output', form).textContent = n;
         $('[data-q="-1"]', form).disabled = n <= 1;
         $('[data-q="1"]', form).disabled = n >= max;
+        $('[data-offer-state]', form).textContent = t.condition[o.condition];
         $('[data-total]', form).textContent = money(BigInt(o.unitMinor) * BigInt(n));
+        updateQuestion(o.condition);
         // Whether it fits may be this supplier's word and not the next one's.
-        if (o.fit !== said) {
+        if (o.fit !== said || o.fitBasis !== basis) {
+          basis = o.fitBasis;
           said = o.fit;
-          $('.fitband', root).outerHTML = fitBand(car, said).s;
-          $('[data-advice]', root).innerHTML = String(fitAdvice(car, said));
+          $('.fitband', root).outerHTML = fitBand(car, said, o.fitBasis).s;
+          $('[data-advice]', root).innerHTML = String(fitAdvice(car, said, o.fitBasis));
         }
         return o;
       };

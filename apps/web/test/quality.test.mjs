@@ -8,6 +8,10 @@ import {
   plans,
   example,
   validAmount,
+  readPolicies,
+  savePolicy,
+  parseLimit,
+  decimal,
   checkedRatings,
   saveQuote,
   readQuotes,
@@ -65,6 +69,14 @@ test('quotes merge across tabs, respect vehicle and policy, and fail atomically'
   const a = quoteKey('car', 'b'),
     b = quoteKey('car', 'm'),
     c = quoteKey('second', 'b');
+  data.set(a, '{"adir":150.29}');
+  assert.equal(readPolicies(a).adir.premium, 15029);
+  saveQuote(a, 'medgulf', 55);
+  assert.equal(JSON.parse(data.get(a)).adir.premium, 15029);
+  assert.equal(parseLimit('١٠٠٠٠٠٠٫٠١'), 100000001);
+  assert.equal(decimal(100000001), '1000000.01');
+  assert.equal(parseLimit('1e4'), null);
+  assert.throws(() => savePolicy(a, 'adir', { ...readPolicies(a).adir, limit: -1 }));
   data.set(a, '{"fake":9,"medgulf":-10}');
   assert.deepEqual(readQuotes(a), {});
   saveQuote(a, 'adir', 40);

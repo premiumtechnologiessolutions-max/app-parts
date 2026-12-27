@@ -33,12 +33,18 @@ try {
   await p.locator('.quick a[href="/insurance"]').click();
   await p.locator('[data-company="medgulf"] details summary').click();
   const quote = p.locator('[data-company="medgulf"]');
+  await quote.locator('[data-request]').click();
+  assert.match(await p.locator('.comparison').textContent(), /ناطر ردّ/);
+  await quote.locator('[name=deductible]').fill('٠');
+  await quote.locator('[name=limit]').fill('١٠٠٠٠٠٠');
+  await quote.locator('[name=exclusions]').fill('Off-road');
   await quote.locator('[name="premium"]').fill('55');
   await quote.locator('[data-quote] .btn').click();
   await p.locator('.comparison').waitFor();
   await p.reload();
   await p.locator('.comparison').waitFor();
   assert.match(await p.locator('.comparison').textContent(), /USD 55/);
+  assert.match(await p.locator('.comparison').textContent(), /USD 0.*USD 1000000.*Off-road/s);
   const second = p.locator('[data-company="adir"]');
   await second.locator('summary').click();
   await second.locator('[name=premium]').fill('٥١٫٢٥');
@@ -74,6 +80,17 @@ try {
   await p.locator('a[href="/insurance?type=m"]').click();
   await p.locator('[aria-current=page][href="/insurance?type=m"]').waitFor();
   assert.equal(await p.locator('.comparison').count(), 0);
+  const upper = p.locator('[data-limit="2"]');
+  if (await upper.count()) {
+    await upper.focus();
+    await p.keyboard.press('Enter');
+    assert.equal(await upper.getAttribute('aria-pressed'), 'true');
+    const changes = await p.locator('[data-difference] bdi').allTextContents();
+    const expected = ['USD 20', 'USD 500,000'];
+    assert.deepEqual(changes, expected);
+    assert.equal(await p.locator('[data-company="medgulf"] [name=premium]').inputValue(), '');
+    assert.equal(await p.locator('.comparison').count(), 0);
+  }
   await p.goBack();
   await p.locator('.comparison').waitFor();
   assert.equal(await second.locator('[name=premium]').inputValue(), '');
@@ -83,6 +100,12 @@ try {
   );
   await p.goto(base + '/roadside', { waitUntil: 'commit' });
   await p.locator('a[href="tel:140"]').waitFor({ timeout: 4500 });
+  assert.deepEqual(await p.locator('.calls a').evaluateAll(as => as.map(a => a.getAttribute('href'))), [
+    'tel:140',
+    'tel:125',
+    'tel:112',
+  ]);
+  assert.equal(await p.locator('[data-locate]').count(), 0);
   await p.goto(base + '/lights', { waitUntil: 'commit' });
   await p.locator('main h1').waitFor({ timeout: 4500 });
   assert.deepEqual(errors, []);

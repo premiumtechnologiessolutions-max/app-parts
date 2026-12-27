@@ -8,7 +8,7 @@ import { watchForm } from '../form.js';
 import { mountCarPicker, pickedCars } from '../car-picker.js';
 import { conditions, checkOffer, checkNewPart } from '../domain/offer.mjs';
 import { kinds, normalizeTerm } from '../domain/taxonomy.mjs';
-import { empty, field, finder, notice, partNo } from '../components.js';
+import { empty, field, finder, notice, partNo, referenceMatch } from '../components.js';
 import {
   deskTabs,
   typedPrice,
@@ -114,7 +114,7 @@ export async function addPart(ctx) {
         <h1>${t.desk.which}</h1>
         <p class="muted">${t.desk.whichSub}</p>
         ${finder(q)}
-        ${items.length ? html`<ul class="rows">${items.map(p => html`<li><a class="partrow" href="/supplier/parts/add?part=${p.id}">${partPhoto(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${p.manufacturer} ${partNo(p)}<br />${describe(p.description)}</p></div></a></li>`)}</ul>` : ''}
+        ${items.length ? html`<ul class="rows">${items.map(p => html`<li><a class="partrow" href="/supplier/parts/add?part=${p.id}">${partPhoto(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${p.manufacturer} ${partNo(p)}<br />${describe(p.description)}</p>${referenceMatch(p.matchedReference)}</div></a></li>`)}</ul>` : ''}
         ${q && !items.length ? html`<p><strong>${t.noneFor(q)}</strong></p>` : ''}
         ${q ? html`<a class="btn plain" href="/supplier/parts/add?${new URLSearchParams({ new: 1, number })}">${icon('plus')}${t.desk.newPart}</a>` : ''}
       </div>`,

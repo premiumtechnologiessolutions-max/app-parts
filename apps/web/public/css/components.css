@@ -220,6 +220,14 @@ select.input {
 .finder .input:focus {
   box-shadow: inset 0 0 0 2px var(--color-ink);
 }
+/* Keep the entire hint readable. A custom clear button can reserve space even on an empty search. */
+.finder .input::placeholder {
+  color: var(--color-soft);
+  opacity: 1;
+}
+.finder .input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
 /* The browser draws its own blue cross. Ours is ink, and big enough to hit. */
 .finder ::-webkit-search-cancel-button {
   appearance: none;
@@ -942,7 +950,11 @@ dialog p {
   border-top: 1px solid var(--color-line);
   font-weight: var(--weight-strong);
 }
+.panel [data-order-item] .shot {
+  width: var(--space-9);
+}
 .brief > div {
+  min-width: 0;
   flex: 1;
 }
 

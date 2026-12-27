@@ -1,3 +1,4 @@
+import { parseDollars, usdText } from './domain/money.mjs';
 // Public provider references, not endpoints for selling policies. Each URL is the source for covers.
 /** @type {Record<string,{name:string,url:string,covers:string,logo:string}>} */
 export const plans = {
@@ -53,38 +54,108 @@ export function example(company, type, body, now = Date.now()) {
     ...(type === 'b' ? tariff.mandatory : tariff.property),
   };
 }
+
+/** @typedef {{state:'requested'|'received',premium:number|null,deductible:number|null,limit:number|null,exclusions:string,recorded:string|null}} Quote */
+/** @param {number|null|undefined} n */
+export const decimal = n => (n == null ? '' : usdText(n));
 /** @param {unknown} amount */
 export function validAmount(amount) {
+  const n = parseDollars(String(amount));
+  return typeof amount === 'number' && n !== null && n >= 1 && n <= 99999900;
+}
+/** @param {any} q @returns {q is Quote} */
+function valid(q) {
+  if (
+    !q ||
+    typeof q.exclusions !== 'string' ||
+    q.exclusions.length > 200 ||
+    !(q.recorded === null || (typeof q.recorded === 'string' && Number.isFinite(Date.parse(q.recorded))))
+  )
+    return false;
+  if (q.state === 'requested')
+    return q.premium === null && q.deductible === null && q.limit === null && q.exclusions === '';
   return (
-    typeof amount === 'number' &&
-    amount >= 0.01 &&
-    amount <= 999999 &&
-    Math.round(amount * 100) / 100 === amount
+    q.state === 'received' &&
+    Number.isSafeInteger(q.premium) &&
+    q.premium >= 1 &&
+    q.premium <= 99999900 &&
+    (q.deductible === null ||
+      (Number.isSafeInteger(q.deductible) && q.deductible >= 0 && q.deductible <= 99999999)) &&
+    (q.limit === null || (Number.isSafeInteger(q.limit) && q.limit >= 1 && q.limit <= 99999999999))
   );
 }
-/** @param {string} key @returns {Record<string,number>} */
-export function readQuotes(key) {
+/** @param {string} key @returns {Record<string,Quote>} */
+export function readPolicies(key) {
+  let saved;
   try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-    return Object.fromEntries(
-      Object.keys(plans)
-        .filter(k => validAmount(saved?.[k]))
-        .map(k => [k, saved[k]]),
-    );
+    saved = JSON.parse(localStorage.getItem(key) ?? '{}');
   } catch {
     return {};
   }
+  /** @type {Record<string,Quote>} */
+  const rows = {};
+  for (const company of Object.keys(plans)) {
+    const q = saved?.[company];
+    if (validAmount(q))
+      rows[company] = {
+        state: 'received',
+        premium: parseDollars(String(q)),
+        limit: null,
+        deductible: null,
+        exclusions: '',
+        recorded: null,
+      };
+    else if (valid(q)) rows[company] = q;
+  }
+  return rows;
 }
-/** @param {string} key @param {string} company @param {number | null} amount */
-export function saveQuote(key, company, amount) {
-  if (!Object.hasOwn(plans, company) || (amount !== null && !validAmount(amount)))
+/** @param {string} key @param {string} company @param {Quote|null} quote */
+export function savePolicy(key, company, quote) {
+  if (!Object.hasOwn(plans, company) || (quote !== null && !valid(quote)))
     throw new RangeError('Invalid quote');
-  const saved = readQuotes(key);
-  if (amount === null) delete saved[company];
-  else saved[company] = amount;
-  if (Object.keys(saved).length) localStorage.setItem(key, JSON.stringify(saved));
+  const rows = readPolicies(key);
+  if (quote === null) delete rows[company];
+  else rows[company] = quote;
+  if (Object.keys(rows).length) localStorage.setItem(key, JSON.stringify(rows));
   else localStorage.removeItem(key);
-  return saved;
+  return rows;
+}
+// Compatibility for callers expecting dollar numbers. Only the v2 integer record is persisted.
+/** @param {string} key */
+export function readQuotes(key) {
+  return Object.fromEntries(
+    Object.entries(readPolicies(key))
+      .filter(([, q]) => q.state === 'received')
+      .map(([k, q]) => [k, Number(decimal(q.premium))]),
+  );
+}
+/** @param {string} key @param {string} company @param {number|null} amount */
+export function saveQuote(key, company, amount) {
+  if (amount !== null && !validAmount(amount)) throw new RangeError('Invalid quote');
+  savePolicy(
+    key,
+    company,
+    amount === null
+      ? null
+      : {
+          state: 'received',
+          premium: parseDollars(String(amount)),
+          limit: null,
+          deductible: null,
+          exclusions: '',
+          recorded: new Date().toISOString(),
+        },
+  );
+  return readQuotes(key);
+}
+/** @param {string} raw */
+export function parseLimit(raw) {
+  const s = raw
+    .trim()
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+    .replace('٫', '.');
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(s);
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
 }
 /** @typedef {{insurer:string,score:number,votes:number,mine:number|null}} Rating */
 /** @param {unknown} value @returns {Rating[]} */
@@ -105,4 +176,21 @@ export function checkedRatings(value) {
   )
     throw new TypeError('Invalid ratings');
   return value;
+}
+
+/** Difference from the first published tier, in whole USD. Never compare personal records to a tariff.
+ * @param {{limits:number[],amounts:number[]}} source
+ * @param {number} index */
+export function tierChange(source, index) {
+  const { amounts, limits } = source;
+  if (!Number.isInteger(index) || index < 0 || index >= limits.length || amounts.length !== limits.length)
+    throw new RangeError('Invalid tier');
+  const values = [amounts[0], amounts[index], limits[0], limits[index]];
+  if (
+    !values.every(n => Number.isSafeInteger(n) && n >= 0) ||
+    amounts[index] < amounts[0] ||
+    limits[index] < limits[0]
+  )
+    throw new RangeError('Invalid comparison');
+  return { premium: amounts[index] - amounts[0], limit: limits[index] - limits[0] };
 }

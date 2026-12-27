@@ -1,3 +1,4 @@
+import { myVisits, mountVisits } from '../visits.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -91,7 +92,11 @@ export function mountPlaces(root, { places, kind, reload }) {
 export async function servicesPage({ query, go, reload }) {
   const kind = isService(query.get('kind')) ? query.get('kind') : '',
     governorate = governorates.includes(store.governorate) ? store.governorate : '';
-  const [people, { places, kinds }] = await Promise.all([api.people(), api.places({ kind, governorate })]);
+  const [people, { places, kinds }, visits] = await Promise.all([
+    api.people(),
+    api.places({ kind, governorate }),
+    api.visits().catch(() => null),
+  ]);
   const kept = p => people.some(x => x.phone === p.phone),
     chip = (k, words, n) =>
       html`<a href="${k ? '/services?kind=' + k : '/services'}" ${k === kind ? html`aria-current="page"` : ''}>${words}${n ? html` <b class="count quiet">${n}</b>` : ''}</a>`;
@@ -100,7 +105,7 @@ export async function servicesPage({ query, go, reload }) {
     body: html`<div class="wrap split">
       <div class="stack">
         <h1>${v.title}</h1><a class="insurance-link" href="/insurance">${icon('admin')}${store.lang === 'ar' ? 'قارن تأمين سيّارتك' : 'Compare car insurance'}${icon('next')}</a>
-        <p class="muted">${v.sub}</p>
+        <p class="muted">${v.sub}</p>${myVisits(visits)}
         ${people.length ? html`<section><h2>${v.mine}</h2><ul class="rows">${people.map(c.personRow)}</ul></section>` : ''}
         <div class="field">
           <label for="where">${v.where}</label>
@@ -133,6 +138,7 @@ export async function servicesPage({ query, go, reload }) {
         go(location.pathname + location.search, { replace: true });
       });
       mountPeople(root, { people, reload });
+      mountVisits(root, reload, false);
       mountPlaces(root, { places, kind, reload });
     },
   };

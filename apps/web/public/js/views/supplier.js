@@ -1,3 +1,4 @@
+import { deskVisits, mountVisits } from '../visits.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -105,7 +106,11 @@ export async function supplier(ctx) {
   }
   if (!store.suppliers.length) return gate(ctx, note);
   startWatch();
-  const [list, alerts] = await Promise.all([api.supplierOrders(), pushState()]);
+  const [list, alerts, metrics] = await Promise.all([
+    api.supplierOrders(),
+    pushState(),
+    api.performance().catch(() => null),
+  ]);
   const at = step => list.filter(o => currentStep(o) === step),
     open = Object.keys(t.desk.groups).map(k => [k, at(k)]),
     done = list.filter(o => ['delivered', 'declined', 'cancelled', 'closed'].includes(currentStep(o))),
@@ -118,6 +123,7 @@ export async function supplier(ctx) {
       <h1>${t.supplierTitle}</h1>
       ${deskTabs('orders', store.waiting)}
       <div class="stack">
+        ${metrics?.length ? html`<details class="panel" data-metrics><summary class="textlink">${t.support.month}</summary>${metrics.map(m => html`<h3>${m.name}</h3><dl class="facts">${['placed', 'delivered', 'cancelled', 'awaiting'].map(k => html`<dt>${t.support[k]}</dt><dd>${m[k]}</dd>`)}</dl>`)}</details>` : ''}
         ${note}${noPhone ? phoneForm(noPhone, t.desk.phoneFirst) : ''}
         ${['off', 'install', 'denied'].includes(alerts) ? notice('', html`${t.desk.alertsNudge} <a href="/supplier/shop">${t.desk.alertsTurnOn}</a>`) : ''}
         ${open.map(([k, orders]) => (orders.length ? html`<section><h2>${t.desk.groups[k]}</h2><ul class="desklist">${orders.map(deskOrder)}</ul></section>` : ''))}
@@ -202,7 +208,7 @@ export async function supplier(ctx) {
 export async function supplierShop(ctx) {
   if (!store.suppliers.length) return gate(ctx);
   const [shop] = store.suppliers,
-    state = await pushState();
+    [state, desk] = await Promise.all([pushState(), api.serviceDesk().catch(() => null)]);
   return {
     title: t.shop,
     body: html`<div class="wrap narrow">
@@ -210,7 +216,7 @@ export async function supplierShop(ctx) {
       <h1>${t.shop}</h1>
       ${deskTabs('shop', store.waiting)}
       <div class="stack">
-        ${alertsBox(state)}
+        ${deskVisits(desk)}${alertsBox(state)}
         <label class="panel check"
           ><input type="checkbox" data-sound ${store.sound ? html`checked` : ''} /><span
             ><strong>${t.desk.sound}</strong><br /><span class="small muted">${t.desk.soundHint}</span></span
@@ -229,6 +235,7 @@ export async function supplierShop(ctx) {
       mountPhone(root, ctx.reload);
       const page = $('.wrap', root);
       mountAlerts(page);
+      mountVisits(root, ctx.reload, true);
       $('[data-sound]', root).addEventListener('change', e => {
         store.sound = e.target.checked;
         chime();

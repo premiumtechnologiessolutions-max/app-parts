@@ -1,4 +1,4 @@
-import { parseDollars } from './domain/money.mjs';
+import { parseDollars, usdText } from './domain/money.mjs';
 // Public provider references, not endpoints for selling policies. Each URL is the source for covers.
 /** @type {Record<string,{name:string,url:string,covers:string,logo:string}>} */
 export const plans = {
@@ -57,8 +57,7 @@ export function example(company, type, body, now = Date.now()) {
 
 /** @typedef {{state:'requested'|'received',premium:number|null,deductible:number|null,limit:number|null,exclusions:string,recorded:string|null}} Quote */
 /** @param {number|null|undefined} n */
-export const decimal = n =>
-  n == null ? '' : String(BigInt(n) / 100n) + (n % 100 === 0 ? '' : '.' + String(n % 100).padStart(2, '0'));
+export const decimal = n => (n == null ? '' : usdText(n));
 /** @param {unknown} amount */
 export function validAmount(amount) {
   const n = parseDollars(String(amount));

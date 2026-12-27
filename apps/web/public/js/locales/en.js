@@ -1,4 +1,17 @@
 export const en = {
+  driverHome: {
+    insurance: 'Insurance',
+    services: 'Services',
+    lights: 'Lights',
+    book: 'Car book',
+    ask: 'What do you need today?',
+    search: 'Search by part, number or brand.',
+    shortcuts: 'Shortcuts',
+    ownPhoto: 'Your photo · this device only',
+    modelPhoto: 'Model photo · year and trim may differ',
+    cover: 'How much is your cover?',
+    compare: 'Compare cover and driver ratings',
+  },
   prevPage: 'Previous',
   nextPage: 'Next',
   pageLabel: 'Page',

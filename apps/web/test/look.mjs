@@ -16,13 +16,15 @@ if (shots) mkdirSync(shots, { recursive: true });
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const read = async path => (await (await fetch(base + path)).json()).data;
 // A part with enough in stock for an order at every stage.
+// openShop reserves four pieces. Keep one available for the separate checkout layout.
+const corolla = (await read('/v1/shop/vehicles/years?make=Toyota&model=Corolla')).find(c => c.year === 2016);
 let first, offer;
-for (const p of (await read('/v1/shop/parts?kind=brake_pads')).items) {
+for (const p of (await read('/v1/shop/parts?kind=brake_pads&variant=' + corolla.id)).items) {
   first = p;
-  offer = (await read(`/v1/shop/parts/${p.id}`)).offers.find(o => o.available >= 4);
+  offer = (await read(`/v1/shop/parts/${p.id}?variant=${corolla.id}`)).offers.find(o => o.available >= 5);
   if (offer) break;
 }
-const corolla = (await read('/v1/shop/vehicles/years?make=Toyota&model=Corolla')).find(c => c.year === 2016);
+assert.ok(offer, 'Need an eligible offer with four reservations plus one checkout piece');
 const screens = [
   '/',
   '/parts',

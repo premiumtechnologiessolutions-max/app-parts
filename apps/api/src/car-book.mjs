@@ -78,7 +78,10 @@ export function createCarBook(client) {
         odometer,
         reminders,
         entries,
-        spent: spent.map(x => ({ ...x, cost: Number(x.cost) })),
+        spent: spent.map(x => ({
+          ...x,
+          cost: Number.isSafeInteger(Number(x.cost)) ? Number(x.cost) : x.cost,
+        })),
         share: shared?.token ?? null,
       };
     },

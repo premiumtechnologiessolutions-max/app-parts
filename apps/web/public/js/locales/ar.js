@@ -1,6 +1,19 @@
 // Inside an Arabic sentence $35 would otherwise be drawn as 35$.
 const ltr = s => `\u2066${s}\u2069`;
 export const ar = {
+  driverHome: {
+    insurance: 'التأمين',
+    services: 'خدمات',
+    lights: 'لمبات',
+    book: 'الصيانة',
+    ask: 'شو بدّك اليوم؟',
+    search: 'فتّش باسم القطعة · رقمها أو ماركتها.',
+    shortcuts: 'خدمات سريعة',
+    ownPhoto: 'صورتك · عَ هالجهاز بس',
+    modelPhoto: 'صورة للموديل · السنة والشكل ممكن يختلفوا',
+    cover: 'قدّيش بيكلّف تأمينك؟',
+    compare: 'قارن التغطيات وشوف تقييمات السائقين',
+  },
   prevPage: 'السابق',
   nextPage: 'التالي',
   pageLabel: 'صفحة',

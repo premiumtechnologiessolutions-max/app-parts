@@ -1,5 +1,9 @@
 # 961 Auto Parts
 
+> **961 global platform review** · [Architecture and changes](docs/GLOBAL-PLATFORM.md) · [Market decisions](docs/COUNTRY-READINESS.md) · [API, security and recovery](docs/GLOBAL-OPERATIONS.md) · [Measured results](docs/ENGINEERING-ACCEPTANCE.md)
+>
+> Lebanon is the only transactional engineering market. The other countries are isolated previews. No commercial market has been approved. Use test data only. Unattended roadside dispatch is disabled.
+
 Lebanon-first automotive commerce and service platform under development.
 The goal is a consistent customer journey from vehicle identification and part
 fitment through offer comparison, checkout, maintenance and roadside assistance.

@@ -1,4 +1,5 @@
 // Reusable pieces of the car's book. Downloaded once there is a car to write about.
+import { usdText } from './domain/money.mjs';
 import { html } from './html.js';
 import { store } from './store.js';
 import { t, money, when } from './i18n.js';
@@ -178,7 +179,7 @@ export const entryForm = (d, km) => {
       text(
         'cost',
         'text',
-        html`dir="ltr" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="cost-e" value="${d.cost === null || d.cost === undefined ? '' : d.cost / 100}"`,
+        html`dir="ltr" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="cost-e" value="${d.cost === null || d.cost === undefined ? '' : usdText(d.cost)}"`,
       ),
     );
   return html`<form class="panel stack writing" data-entry novalidate>
@@ -248,7 +249,7 @@ export const entryRow = (e, { own = true } = {}) =>
   </li>`;
 /** What the car cost in one year, and on what. The bars are drawn through the CSSOM. */
 export const spentCard = (year, list) => {
-  const sum = list.reduce((n, x) => n + x.cost, 0);
+  const sum = list.reduce((n, x) => n + BigInt(x.cost), 0n);
   return html`<section class="panel stack">
     <p class="sumline"><span class="label">${b.spent(year)}</span><span class="price">${money(sum)}</span></p>
     <ul class="bars">

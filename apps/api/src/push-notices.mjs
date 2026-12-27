@@ -1,3 +1,4 @@
+import { usdText } from '../../../packages/domain/src/money.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 import { nameOfTopic } from '../../../packages/domain/src/car-book.mjs';
 
@@ -66,7 +67,7 @@ const words = {
 };
 export const notices = Object.freeze(Object.keys(words.ar).filter(k => k !== 'plus'));
 const forSupplier = ['placed', 'agreed', 'cancelled', 'stopped'];
-const dollars = minor => '$' + (minor % 100n ? (Number(minor) / 100).toFixed(2) : minor / 100n);
+const dollars = minor => '$' + usdText(minor);
 
 export function writeNotice(row) {
   const w = words[row.lang];

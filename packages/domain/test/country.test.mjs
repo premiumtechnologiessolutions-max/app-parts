@@ -1,3 +1,4 @@
+import { usdText } from '../src/money.mjs';
 import { marketAmount } from '../src/market.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,4 +48,14 @@ test('country decimals are exact, without implicit settlement or currency conver
   assert.equal(marketAmount('IQ', '1.2', 'settlement'), null);
   assert.equal(marketAmount('LB', '1.2', 'settlement').currency, 'USD');
   for (const v of ['1,23', '-1', '1e2', '12.3456', 20]) assert.equal(marketAmount('KW', v), null);
+});
+
+test('minor unit rendering preserves full cent precision and rejects lossy inputs', () => {
+  assert.equal(usdText('9007199254740993', { group: true }), '90,071,992,547,409.93');
+  assert.equal(usdText(0, { fixed: true }), '0.00');
+  assert.equal(usdText(5n), '0.05');
+  assert.equal(usdText(-2), '-0.02');
+  assert.equal(usdText('1200'), '12');
+  for (const input of ['', '1.25', null, Number.MAX_SAFE_INTEGER + 1])
+    assert.throws(() => usdText(input), RangeError);
 });

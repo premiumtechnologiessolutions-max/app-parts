@@ -20,4 +20,20 @@ PR #9 changes the database major version, #10 the Node major, #11 Actions pins a
 
 ## Architecture decision
 
-One release source. Each enabled country owns a dedicated origin, database, login, worker, secrets and backups. The operating system of record is the ISO code in the database. Dial prefixes are branding metadata. No request can select a database. A preview must not read the Lebanese account, catalogue, emergency numbers or price feed. Existing clients without a market header remain valid only within their original deployment. Retain the single-offer, single-currency COD transaction. No basket, conversion, commission, settlement or unapproved payment adapter. Safety and data isolation take priority over enabling another flag.
+One release source. Each enabled country owns a dedicated origin, database, login, worker, secrets and backups. The database records the ISO code that identifies the installation. Dial prefixes are branding metadata. No request can select a database. A preview must not read the Lebanese account, catalogue, emergency numbers or price feed. Existing clients without a market header remain valid only within their original deployment. Retain the single-offer, single-currency COD transaction. No basket, conversion, commission, settlement or unapproved payment adapter. Safety and data isolation take priority over enabling another flag.
+
+## Delivery and evidence
+
+[Installation, API and security review](GLOBAL-OPERATIONS.md) · [Country-by-country decisions](COUNTRY-READINESS.md) · [Department assessment and measured tests](ENGINEERING-ACCEPTANCE.md)
+
+The implementation adapts selected code and tests from the garage-first review at 5a3feab and its driver-first base. This is recorded in 49a72c7. The existing driver application remains the parent. Earlier descriptions of the roadside request form and price-ranked quotes are superseded by the safety and coverage flows described here. The old dispatch service is retained only for contract tests and historical cancellation. Its collection path is unreachable through the app and denied by the restricted database role.
+
+### Review corrections
+
+- The second market login could not resolve the other schema at all. Testing a schema-qualified table verifies the explicit permissions error independently of the search path.
+- Case review needs a transaction row lock. An immutable table with append-only privileges could not take that lock. Granting a single column for locking and testing the always-reject-update trigger preserves the no-edit rule.
+- The home shortcuts and maintenance form both used the same class. The four-column shortcut layout squeezed the maintenance input despite passing the initial rule checks. The form now has its own class and a width assertion.
+- On a reused seeded database, four simultaneous layout reservations could consume the entire selected offer. The test now selects an offer with at least five available pieces for the correct vehicle, preserving four independent order states and a separate live checkout.
+- Browser request tracing found the emergency prefetch indirectly loaded the maintenance module via appointment date handling. The appointment view now uses the configured market time zone directly. The guest test waits for the full prefetch before checking the request list.
+- Shared service and roadside link descriptions now direct people to confirm arrangements themselves and explain that dispatch is unavailable. They no longer claim that a provider was contacted.
+- Price rendering in driver screens, insurance records, notification copy and product metadata uses exact integer arithmetic. Large maintenance aggregates remain decimal strings when a JavaScript number could lose precision.

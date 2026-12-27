@@ -83,3 +83,8 @@ test('every kind and every car has a picture to share, and the map lists what ca
   assert.match(heads().robots(origin, true), /Disallow: \/\n/);
   assert.match(heads().robots(origin, false), /Sitemap: https:/);
 });
+
+test('public previews set realistic expectations for service contacts and roadside help', async () => {
+  assert.match((await at('/services')).head, /اتّصل بالمحل/);
+  assert.match((await at('/roadside')).head, /ما بيبعت ونش/);
+});

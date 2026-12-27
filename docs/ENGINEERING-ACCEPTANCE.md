@@ -1,0 +1,70 @@
+# Engineering acceptance review
+
+27 December 2026 · Lebanon-first candidate · [Draft PR 16](https://github.com/premiumtechnologiessolutions-max/app-parts/pull/16) into codex/961-driver.
+
+**Decision** · The demonstrated workflows are ready for internal engineering review with test data. The platform is not ready for a customer pilot, commercial launch or a country launch in any of the six markets. No global average is used. A single failed safety, financial, privacy or launch condition is sufficient to stop a release.
+
+## Review method
+
+Scores are engineering judgments, not adoption measurements or certificates. Each row considers completeness, correctness, usability, accessibility, security, reliability, performance, maintainability, data integrity, test coverage, operations and localization. A score of 5 indicates useful partial implementation. A 7 indicates tested workflows with material gaps. A 9 would require sustained operational and independent validation. A 10 requires complete evidence on all dimensions. A limited local test cannot meet the last two standards. This is a second-pass review of the implementation, not a third-party assurance engagement.
+
+| Department | /10 | Executed checks and result | Material limitations and owner of next evidence |
+| --- | ---: | --- | --- |
+| Driver | 7 | Global journey passed four combinations, guest discovery, country preview, vehicle, search, order, history, appointment and emergency. Driver test passed local photo, quote drafts and ratings. | Driver team needs physical devices, supervised first-use testing and consent review for personalization. |
+| Vehicle intelligence | 5 | Catalogue and image consistency tests passed. Vehicle years expose provenance and a separate sourced-specification collection. | Catalogue needs a licensed fleet census, trim, engine, VIN and market availability. Model-year candidates and 419 model labels represented by 418 photographs are not certified fleet coverage. |
+| Parts and fitment | 7 | Catalogue passed 63 parts, 52 used offers, supplier-specific claims, source withdrawal, OEM and side search and rejection after fitment changed. Admin test passed reviewer attribution and retraction. | Catalogue needs live reviewed source imports, supplier warranty evidence and real-world relevance sampling. A source table does not license the data. |
+| Marketplace | 7 | Checkout replay, delivery approval, delivery, returns, concurrency and cancellation passed. Four available pieces produced four orders from twenty buyers in each of five trials. | Operations needs real seller accuracy, return transport, warranty fulfilment and reconciliation. One case per order and kind. No payment or refund is implied. |
+| Supplier | 7 | Browser journey passed onboarding, stock, order handling, loss of access and suspension. Scoped 30-day metrics checked against membership and an unrelated account. | Partnerships needs real KYB, delivery zones and measured seller response. No profit estimate or confirmed settlement. |
+| Garage | 8 | Maintenance entry, stale odometer, reminders, controlled sharing, account transfer, private dual-currency ledger, duplicate submission, CSV and access denial passed. | Privacy and vehicle teams need document lifecycle, shared-device recovery, real phone delivery and verification of manufacturer schedules. |
+| Insurance | 5 | Published tariff eligibility and expiry tests, integer cents, legacy quote conversion, deductible zero, seven-digit limit, exclusions, status, rating update and removal passed. | Insurance operations needs refreshed products, approval for personalised quotes, trustworthy review sampling and consumer disclosures. No live insurer integration. |
+| Service network | 6 | Directory correction, provider mandate, publish, request, accept, cancel and concurrent request collision passed. Revoked mandate and premature completion rejected. | Partnerships needs staffed workshops, verified control, realistic duration, schedule capacity, no-show and notification policies. One active booking per time and mandate. |
+| Roadside and emergency | 4 | Three sourced LB contacts accessible with delayed configuration. Offline saved contact and request denial passed. No new coordinates accepted. | Safety needs authoritative local review, dispatcher, location consent and escalation. No operational rescue assignment. |
+| Administration | 7 | Separate customer, seller and admin identities passed review, complaint handling, return resolution, role isolation, masking and audit checks. | Trust needs scoped internal teams, appeals, fraud investigation and audited market release approval. Support outcomes do not prove refunds. |
+| Financial integrity | 5 | COD price/version and delivery approval, original currency, decimal validation, exact decimal price display beyond the safe integer range, integer expense totals and historical isolation passed. | Finance needs tax and invoice treatment, supplier settlement, commissions, refund ledger, signed webhooks and independently reconciled adapters. No automatic FX conversion. |
+| Design and accessibility | 7 | Browser layout suite, axe checks, keyboard activation, form recovery, reduced motion and dark samples passed. A manual visual check exposed a squeezed maintenance field and prompted a regression assertion. | Design needs VoiceOver, TalkBack, zoom, hardware keyboard, physical foldable and phone checks. No WCAG conformance claim. |
+| Localization | 6 | Arabic and English journeys and country previews passed. Corpus covers Lebanese Arabic, English, French terms, transliteration and Arabizi. | Content needs local dialect, legal and validation sign-off. Some legacy strings still rely on inline language choices. Other packs do not provide local commercial workflows. |
+| Security and trust | 6 | Restricted-role DB, cross-market, cross-account, CSRF/session, privacy and audit tests passed. Production dependency audit and redacted tracked-source check found no flagged items. | Security needs independent assurance, retention controls, elevated account recovery, secure off-site backups and local counsel. No claim of complete security or compliance. |
+| Performance and reliability | 7 | Local 64-way test, race suite, slow, malformed, failed response, offline, reconnect and restart checks passed. Initial resource size below. | SRE needs production-like data distribution, public mobile networks, sustained soak, alert recipients and recovery drill. |
+| Delivery engineering | 7 | Local gates passed. CI runs code, SQL, browser, architecture-specific deployment and a single conclusion. CodeQL runs separately. | Release team needs independent approval and recurring restoration checks. See the PR's final check runs for each SHA. |
+
+## Test record
+
+| Procedure | Evidence |
+| --- | --- |
+| npm run lint, npm run typecheck | Passed. ESLint, formatting and strict TypeScript on the files in jsconfig.json. No claim of whole-tree static type coverage. |
+| npm run test:all | 351 passed, 0 failed, 0 skipped. Includes regression tests of deferred code while runtime import tests continue to exclude it. |
+| npm run test:markets | Two disposable LB/JO databases and restricted logins. Identity immutability, foreign market rejection, grants and repeated migration passed. API tests separately deny preview access for all five markets. |
+| Migration and SQL | 61 files on fresh PostgreSQL 16, second pass applied 0. All 19 SQL fixtures completed. Restricted runtime started in production mode, fresh cookie checked Secure and demo off. |
+| npm run test:race | Five twenty-buyer stock trials, an eight-click replay, price revisions, concurrent cancellation and product hiding passed. |
+| npm run test:catalogue | Real PostgreSQL transaction, pagination, exact claim ownership, withdrawn provenance, number and side search, order replay and incompatible checkout passed. |
+| npm run test:e2e, test:book, test:admin | Passed on a fresh synthetic database with separate limited login. Local ephemeral VAPID test and receiver only. Includes failed codes, supplier and admin actions, service history, public link revocation, appointment race and complaints. |
+| npm run test:driver, test:resilience | Passed photo and insurance interactions, invalid ratings, delayed orders, keyboard and dialog behavior, direct checkout, retry and navigation races. |
+| npm run test:global | Passed Arabic RTL and English LTR at 390×844 and 1360×900. Each run used its own synthetic seller and a real browser order, provider response, driver approval, delivery, return review, expense, booking and cancellation. No external communication. |
+| FULL_LAYOUT=1 npm run test:look | 52 screen states. Both languages at 320, 390 and 1280 wide. Additional sweeps at 360, 430, 600, 768, 820, 844 landscape, 900, 1024, 1440 and 1920. Arabic dark samples at 390. Country preview separately exercised with axe and keyboard. |
+| Relevance | 13 labelled part queries and 8 directional queries returned the expected kind and top suggestion. 25 symptom phrases routed to help without a parts suggestion. Six negative examples stayed outside those routes. This hand-labelled suite does not measure real traffic. |
+| npm audit --omit=dev --audit-level=high | 0 reported production vulnerabilities at review time. No assurance about future advisories. |
+| Gitleaks 8.30.1 | Local redacted working-tree scan found no leaks. CI verifies the pinned scanner digest and scans the committed archive. |
+| deploy/test.sh | Both x64 and ARM64 jobs passed the install, backup, restore, update and rollback procedure on [af83968](https://github.com/premiumtechnologiessolutions-max/app-parts/actions/runs/52070669175). [Security](https://github.com/premiumtechnologiessolutions-max/app-parts/actions/runs/52070669004) passed. Always verify the newest PR head too. |
+
+## Local performance
+
+Windows, Node 24.18.0, PostgreSQL 16, limited app role, synthetic catalogue, loopback. Release EvGF8rFvjHTY started with 43 distinct versioned shell references and 99,071 Brotli-encoded response bytes across them. This measures the resources in the HTML, not total page bytes, photographs, LCP or an entire cold install. Prior baseline was 90,401 bytes. The additional 8,670 bytes require follow-up if the shell grows further.
+
+npm run test:load ran for 10 seconds with 64 concurrent drivers. 3,077 visits generated 12,308 responses, all with HTTP 200. That is about 308 visits/second locally. The load harness checks status codes. Semantic and transactional correctness are tested separately. Another local run returned 2,189 complete visits with part p99 of 557 ms, demonstrating variability.
+
+| Route group | Median ms | p99 ms |
+| --- | ---: | ---: |
+| Open | 5 | 45 |
+| For sale | 43 | 157 |
+| List | 49 | 192 |
+| Part | 84 | 248 |
+
+A separate attempt ran two browser suites simultaneously on this 8 GB workstation. PostgreSQL cancelled one supplier catalogue substring search at its configured statement timeout (SQLSTATE 57014). The checkout suite then timed out waiting for the next screen. The expanded layout run also logged responses of 2,083 and 1,046 ms. Both suites passed when run separately with the same thresholds. The load harness does not exercise that substring search. Reproduce and profile it under sustained contention before a pilot. A successful isolated rerun does not establish the cause or eliminate that risk.
+
+A landscape Chromium session at 844 × 390 with simulated 40 px horizontal and 21 px bottom insets kept the navigation between x=40 and x=804 and above y=370. The purchase bar ended at the navigation boundary y=317. No physical device was tested.
+
+Use zero bad responses, zero oversell, shell below 105,000 Brotli bytes and repeated local p99 below one second as investigation thresholds for this same harness. Establish device, throughput and availability targets on staged production-sized data. The public routes use bounded pagination and short-lived cache entries. Customer writes recheck live state. Review correlated fitment, OEM substring lookup and aggregate queries on realistic volumes before introducing another index or search engine.
+
+## Release blockers
+
+No actual supply, workshop contract, dispatch network, live insurer access, licensed fitment feed, professional legal sign-off, authorized payment provider, live device validation, staffed support, regional incident owner or protected off-site recovery evidence has been established here. See [country decisions](COUNTRY-READINESS.md) and [operations](GLOBAL-OPERATIONS.md).

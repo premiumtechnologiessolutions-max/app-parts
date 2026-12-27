@@ -75,6 +75,16 @@ try {
   driver.on('request', r => asked.push(r.url()));
   await driver.goto(base + '/');
   await driver.locator('.spots').waitFor();
+  // Wait for the idle emergency prefetch and its imports before checking for accidental book downloads.
+  await driver.waitForFunction(() =>
+    performance.getEntriesByType('resource').some(r => r.name.endsWith('/js/service-components.js')),
+  );
+  await driver.evaluate(async () => {
+    const url = performance
+      .getEntriesByType('resource')
+      .find(r => r.name.endsWith('/js/service-components.js')).name;
+    await import(url);
+  });
   assert.equal(await driver.locator('[data-quick]').count(), 0);
   assert.ok(!asked.some(u => /book|car-book/.test(u)), 'the book came without a car');
 

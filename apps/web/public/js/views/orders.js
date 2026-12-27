@@ -99,7 +99,7 @@ export async function orderPage({ params, go, reload, refresh }) {
           startWriting(carOf(o).id, {
             topic: topicOfKind(o.kind),
             label: pick(o.name),
-            cost: Number(o.dueMinor),
+            cost: o.dueMinor,
             note: [pick(o.name), o.manufacturer, o.partNumber].filter(Boolean).join(' '),
           });
           await go('/garage/' + carOf(o).id);

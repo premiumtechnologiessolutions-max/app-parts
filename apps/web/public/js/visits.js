@@ -3,10 +3,10 @@ import { api } from './api.js';
 import { store } from './store.js';
 import { services } from './domain/services.mjs';
 import { market } from './domain/market.mjs';
-import { today } from './domain/car-book.mjs';
 import { v } from './service-words.js';
 import { pick } from './i18n.js';
 import { busy, toast, fail, confirmBox } from './ui.js';
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: market.zone });
 const when = x =>
   new Date(x.startsAt).toLocaleString(store.lang === 'ar' ? 'ar-LB' : 'en-GB', {
     dateStyle: 'medium',

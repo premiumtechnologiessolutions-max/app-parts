@@ -1,9 +1,10 @@
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
+import { guide } from '../domain/guide.mjs';
 import { draft } from '../memory.js';
 import { checkContact } from '../domain/contact.mjs';
-import { t, errorText } from '../i18n.js';
+import { t, errorText, pick } from '../i18n.js';
 import { $, busy } from '../ui.js';
 import { watchForm } from '../form.js';
 import { orderBrief, priceLines, field, fitAdvice, notice, empty } from '../components.js';
@@ -49,6 +50,7 @@ export async function checkout({ params, query, go }) {
       <form class="stack" data-no-draft novalidate>
         <div data-fix></div>
         ${fitAdvice(car, o.fit, o.fitBasis)}
+        ${car ? html`<div class="receipt" data-check-match><strong>${t.guide.match}</strong><p>${pick(guide[p.kind].match)}</p><p class="small muted"><bdi>${[car.nickname, car.make, car.model, car.year, car.engine && t.engineSize(car.engine)].filter(Boolean).join(' · ')}</bdi></p></div>` : ''}
         ${field('fullName', t.name, html`<input class="input" id="fullName" name="fullName" autocomplete="name" maxlength="80" aria-describedby="${told('fullName')}" value="${saved.fullName}">`)}
         ${field('phone', t.phone, html`<input class="input" id="phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="24" aria-describedby="${told('phone', true)}" value="${saved.phone}">`, t.phoneHint)}
         ${field('governorate', t.governorate, html`<select class="input" id="governorate" name="governorate" aria-describedby="${told('governorate')}"><option value="">${t.choose}</option>${Object.entries(t.gov).map(([k, v]) => html`<option value="${k}" ${saved.governorate === k ? html`selected` : ''}>${v}</option>`)}</select>`)}

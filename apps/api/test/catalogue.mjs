@@ -96,6 +96,17 @@ try {
       .selected_vehicle,
     car,
   );
+  const getOrder = () => customer.order({ accountId }, placed.id);
+  assert.equal((await getOrder()).vehicleId, car);
+  assert.equal((await customer.orders({ accountId }))[0].vehicleId, car);
+  const supplierOrder = (await customer.supplierOrders({ accountId: actor })).find(x => x.id === placed.id);
+  assert.ok(supplierOrder);
+  assert.ok(!Object.hasOwn(supplierOrder, 'vehicleId'));
+  assert.ok(!JSON.stringify(supplierOrder).includes(car));
+  await db.query('SAVEPOINT archived_vehicle');
+  await customer.removeVehicle({ accountId }, car);
+  assert.equal((await getOrder()).vehicleId, null);
+  await db.query('ROLLBACK TO archived_vehicle');
   const source = randomUUID(),
     evidenceId = randomUUID();
   await db.query(

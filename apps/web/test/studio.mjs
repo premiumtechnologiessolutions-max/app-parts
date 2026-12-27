@@ -191,6 +191,16 @@ try {
     await directory.clock.setFixedTime(new Date('2026-12-27T09:00:00Z'));
     await directory.goto(origin + (await find('main a.directory').getAttribute('href')));
     const upper = directory.locator('[data-limit="2"]');
+    const note = directory.locator('[data-letter]'),
+      recipient = directory.locator('[data-recipient]'),
+      ceiling = directory.locator('[data-request-limit]');
+    const request = await note.textContent();
+    assert.match(request, /MEDGULF/);
+    assert.match(request, /USD 750,000/);
+    assert.ok(request.includes(['BMW 3 Series 2022', 'Toyota Corolla 2021', 'Kia Sportage 2025'][selected]));
+    assert.doesNotMatch(request, /(?:USD |\$)65|[a-f0-9]{8}-[a-f0-9]{4}-|\+961/i);
+    assert.equal(await recipient.inputValue(), 'medgulf');
+    assert.equal(await ceiling.inputValue(), '1');
     await upper.focus();
     assert.ok(
       (await directory.locator('.my-policy').textContent()).includes(['BMW', 'Toyota', 'Kia'][selected]),
@@ -210,6 +220,56 @@ try {
         path: shots + '/' + lang + '-' + width + '-10-guide.png',
         fullPage: true,
       });
+    assert.match(await note.textContent(), /1,000,000/);
+    await directory.locator('[data-company=medgulf] [data-prepare]').click();
+    assert.equal(await ceiling.inputValue(), '2');
+    await recipient.selectOption('adir');
+    assert.match(await note.textContent(), /ADIR/);
+    assert.doesNotMatch(await note.textContent(), /MEDGULF|1,000,000/);
+    assert.equal(await ceiling.isVisible(), false);
+    assert.equal(new URL(directory.url()).search, '?type=m&company=adir');
+    await recipient.selectOption('medgulf');
+    await ceiling.selectOption('1');
+    assert.equal(await note.textContent(), request);
+    assert.equal(new URL(directory.url()).search, '?type=m&company=medgulf&limit=750000');
+    await directory.locator('.lang').click();
+    await directory
+      .locator('html[lang=' + (lang === 'ar' ? 'en' : 'ar') + '] [data-letter]', { hasText: '750,000' })
+      .waitFor();
+    assert.notEqual(await note.textContent(), request);
+    await directory.locator('.lang').click();
+    await directory.locator('html[lang=' + lang + '] [data-letter]', { hasText: '750,000' }).waitFor();
+    assert.equal(await note.textContent(), request);
+    assert.equal(await directory.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    await directory.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async value => {
+            window.copied = value;
+          },
+        },
+      }),
+    );
+    await directory.locator('[data-copy]').click();
+    assert.equal(await directory.evaluate(() => window.copied), request);
+    if (shots) {
+      await directory
+        .locator('.quote-letter')
+        .evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await directory.screenshot({ path: shots + '/' + lang + '-' + width + '-12-letter.png' });
+    }
+    await directory.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }),
+    );
+    await directory.locator('[data-copy]').click();
+    assert.equal(await directory.evaluate(() => getSelection().toString()), request);
+    // A saved tab must not copy a published example once it expires.
+    await directory.clock.setFixedTime(new Date('2027-03-27T09:00:00Z'));
+    await directory.locator('[data-copy]').click();
+    assert.doesNotMatch(await note.textContent(), /750,000/);
+    assert.equal(await ceiling.isVisible(), false);
+    assert.equal(new URL(directory.url()).search, '?type=m&company=medgulf');
     await directory.close();
     await click('[data-cover=a]');
     assert.equal(await find('.cost').count(), 0);

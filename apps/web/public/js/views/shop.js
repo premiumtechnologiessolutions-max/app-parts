@@ -71,7 +71,7 @@ export async function partPage({ params, query, go }) {
    )}
    </fieldset>
    <div class="sumline"><span class="label">${t.quantity}</span><div class="qty" role="group" aria-label="${t.quantity}"><button type="button" data-q="-1" aria-label="${t.less}">−</button><output aria-live="polite">1</output><button type="button" data-q="1" aria-label="${t.more}">+</button></div></div>
-   <div class="buybar"><div><small>${t.beforeDelivery}</small><span class="price" data-total></span></div><button class="btn wide" ${blocked ? html`disabled` : ''}>${t.buy}</button></div></form>`
+   <div class="buybar"><div><small><strong data-offer-state></strong> · ${t.beforeDelivery}</small><span class="price" data-total></span></div><button class="btn wide" ${blocked ? html`disabled` : ''}>${t.buy}</button></div></form>`
       : empty(
           t.noOffers,
           t.noOffersBody,
@@ -96,7 +96,8 @@ export async function partPage({ params, query, go }) {
       const updateQuestion = mountPartCheck(root, p, car);
       const radios = [...form.querySelectorAll('[name=offer]')];
       let n = Math.trunc(Number(query.get('n'))) || 1,
-        said = first.fit;
+        said = first.fit,
+        basis = first.fitBasis ?? p.fitBasis;
       const chosen = () => {
         const selected = radios.find(r => r.checked)?.value;
         return p.offers.find(x => x.id === selected) ?? first;
@@ -108,10 +109,12 @@ export async function partPage({ params, query, go }) {
         $('output', form).textContent = n;
         $('[data-q="-1"]', form).disabled = n <= 1;
         $('[data-q="1"]', form).disabled = n >= max;
+        $('[data-offer-state]', form).textContent = t.condition[o.condition];
         $('[data-total]', form).textContent = money(BigInt(o.unitMinor) * BigInt(n));
         updateQuestion(o.condition);
         // Whether it fits may be this supplier's word and not the next one's.
-        if (o.fit !== said) {
+        if (o.fit !== said || o.fitBasis !== basis) {
+          basis = o.fitBasis;
           said = o.fit;
           $('.fitband', root).outerHTML = fitBand(car, said, o.fitBasis).s;
           $('[data-advice]', root).innerHTML = String(fitAdvice(car, said, o.fitBasis));

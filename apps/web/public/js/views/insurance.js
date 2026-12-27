@@ -61,14 +61,46 @@ export async function insurancePage({ query }) {
     .then(checkedRatings)
     .catch(() => null);
   const carName = car ? [car.make, car.model, car.year, car.engine].filter(Boolean).join(' ') : '';
-  const message =
-    txt('مرحبا بدي عرض تأمين ', 'Hello, please quote ') +
-    types[kind] +
-    (carName ? ' — ' + carName : '') +
-    txt(
-      '. قديش القسط السنوي مع الرسوم؟ وشو التحمّل والاستثناءات وخدمة الونش؟',
-      '. What is the annual premium with fees, deductible, exclusions and towing coverage?',
-    );
+  // Only public choices cross from the tour. No personal records or garage IDs in links.
+  const initialCompany = list.includes(query.get('company')) ? query.get('company') : '';
+  const initialSource = example(initialCompany, kind, car?.body);
+  const initialTier = initialSource?.limits.findIndex(n => String(n) === query.get('limit')) ?? -1;
+  const question = {
+    b: txt(
+      'شو سقف التعويض عن الإصابات للشخص وللحادث؟',
+      'What are the injury limits per person and per accident?',
+    ),
+    m: txt(
+      'شو حدود التعويض لأضرار ممتلكات الغير؟ والونش مشمول؟',
+      'What are the limits for damage to other people’s property? Is towing included?',
+    ),
+    t: txt(
+      'كيف بتحدّدوا قيمة السيارة ونسبة الضرر للخسارة الكلّية؟',
+      'How do you value the car and set the total loss threshold?',
+    ),
+    a: txt(
+      'السرقة والكوارث والتصليح بالوكالة مشمولين؟',
+      'Are theft, natural hazards and dealership repairs covered?',
+    ),
+  }[kind];
+  const requestText = (company, limit) =>
+    [
+      txt('مرحبا', 'Hello') +
+        (company ? ' ' + plans[company].name : '') +
+        t.comma +
+        txt('بدي عرض تأمين ', 'please quote ') +
+        types[kind] +
+        (carName ? ' — ' + carName : '') +
+        '.',
+      limit ? txt('السقف المطلوب ', 'Requested limit ') + 'USD ' + limit.toLocaleString('en-US') + '.' : '',
+      txt(
+        'قدّيش القسط السنوي مع الرسوم؟ وشو التحمّل والاستثناءات؟',
+        'What is the annual premium with fees? What are the deductible and exclusions?',
+      ),
+      question,
+    ]
+      .filter(Boolean)
+      .join('\n');
   const key = quoteKey(car?.id, kind);
   let quotes = readPolicies(key);
   const words = t.quoteTerms;
@@ -98,6 +130,7 @@ export async function insurancePage({ query }) {
  ${link(price.source, txt('تعرفة RTF', 'RTF tariff'))} <time class="small" datetime="${price.checked}">${new Date(price.checked).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}</time></section>`
      : html`<p class="muted">${txt('السعر حسب عرض الشركة', 'Ask the provider for a quote')}</p>`
  }
+ <button type="button" data-prepare class="btn plain wide">${txt('حضّر طلب عرض', 'Draft a request')}<span class="sr"> ${name}</span></button>
  ${link(url, txt('التغطية والتواصل', 'Plans & contact'))}
  <details data-remember-open="${scope}"><summary>${txt('سجّل عرض أو قيّم الشركة', 'Save a quote or rate')}<span class="sr"> ${name}</span></summary>
  <form data-quote data-draft="${scope}.quote" novalidate><label>${txt('عرضك السنوي بالدولار', 'Your annual quote in USD')}<input class="input" dir="ltr" type="text" required maxlength="20" aria-describedby="error-${k}" inputmode="decimal" name="premium" value="${decimal(quotes[k]?.premium)}"></label>
@@ -114,7 +147,15 @@ export async function insurancePage({ query }) {
     body: html`<div class="wrap cover-page"><section class="cover-top"><div><span class="eyebrow">${txt('لبنان  /  دليل التأمين', 'LEBANON  /  INSURANCE')}</span><h1>${title}</h1><p>${txt('قارِن نفس نوع التغطية · وخبّي عروضك عَ هالجهاز.', 'Compare like coverage and keep quotes on this device.')}</p></div>
  <a class="my-policy" href="${car ? '/garage/' + car.id : '/garage/add'}">${car ? makeLogo(car.make) : icon('plus')}<span>${car ? html`<bdi>${carName}</bdi><small>${txt('دفتر السيارة وتذكير التجديد', 'Car book & renewal reminder')}</small>` : txt('زيد سيّارتك', 'Add your car')}</span>${icon('next')}</a></section>
  <nav class="policy-types" aria-label="${title}">${Object.entries(types).map(([id, label]) => html`<a href="/insurance?type=${id}" ${id === kind ? html`aria-current="page"` : ''}>${label}</a>`)}</nav><p class="muted">${about[kind]}</p>
- <details class="quote-letter" data-remember-open="${key}.request"><summary>${txt('حضّر رسالة لطلب عرض', 'Prepare a quote request')}</summary><p>${message}</p><button data-copy class="btn sm">${txt('انسخ الرسالة', 'Copy request')}</button></details>
+ <details class="quote-letter" data-remember-open="${key}.request"><summary>${txt('حضّر رسالة لطلب عرض', 'Prepare a quote request')}</summary>
+ <div class="request-options">
+ <label>${txt('شركة التأمين', 'Insurance company')}<select class="input" data-recipient>
+ <option value="">${txt('طلب عام', 'General enquiry')}</option>${list.map(k => html`<option value="${k}">${plans[k].name}</option>`)}
+ </select></label>
+ <label hidden data-ceiling>${txt('السقف المطلوب بالدولار', 'Requested limit in USD')}<select class="input" data-request-limit></select></label></div>
+ <p role="status" data-letter dir="auto"></p>
+ <small class="muted">${txt('راجع النص قبل النسخ. ما بينبعت شي تلقائياً.', 'Review the draft before copying. Nothing is sent automatically.')}</small>
+ <button data-copy class="btn sm">${txt('انسخ الرسالة', 'Copy request')}</button></details>
  <div data-summary aria-live="polite"></div>
  <div class="policy-grid">${list.map(detail)}</div>
  <p class="small muted section">${txt('دليل مختصر. منعرض بس التغطيات اللي لقيناها بالمصادر. التقييمات آراء مستخدمين بالتطبيق. ما تحقّقنا من البوالص. تقييم واحد لكل حساب ولكل شركة. عروضك الشخصية بتنحفظ محلياً.', 'Selected providers and documented plans only. One community rating per account and provider. Policy ownership is unverified. Personal quotes stay on this device.')}</p></div>`,
@@ -132,36 +173,89 @@ export async function insurancePage({ query }) {
           : '';
       };
       summary();
+      const letter = root.querySelector('.quote-letter');
+      const recipient = letter.querySelector('[data-recipient]');
+      const ceiling = letter.querySelector('[data-request-limit]');
+      const note = letter.querySelector('[data-letter]');
+      const selectedTier = el =>
+        Number(el?.querySelector('[data-limit][aria-pressed=true]')?.dataset.limit ?? 0);
+      const renderRequest = (company, index) => {
+        const source = example(company, kind, car?.body);
+        const limit = source?.limits[index];
+        recipient.value = company;
+        letter.querySelector('[data-ceiling]').hidden = !source;
+        ceiling.innerHTML = source
+          ? source.limits
+              .map(
+                (amount, i) =>
+                  html`<option value="${i}" ${index === i ? html`selected` : ''}>${amount.toLocaleString('en-US')}</option>`
+                    .s,
+              )
+              .join('')
+          : '';
+        note.textContent = requestText(company, limit);
+        // Keep a language switch or reload on the same public options. Never serialize the draft or car.
+        if (company || query.has('company') || query.has('limit')) {
+          const options = new URLSearchParams({ type: kind });
+          if (company) options.set('company', company);
+          if (limit) options.set('limit', String(limit));
+          history.replaceState(history.state, '', '/insurance?' + options);
+          query = options;
+        }
+      };
+      const companyCard = k => (k ? root.querySelector('[data-company="' + k + '"]') : null);
+      const selectTier = (el, index) => {
+        const k = el.dataset.company;
+        const source = example(k, kind, car?.body);
+        const destination = el.querySelector('[data-difference]');
+        if (!source) {
+          const tariff = el.querySelector('.tariff');
+          if (tariff) tariff.textContent = t.coverChoice.expired;
+        } else if (destination) {
+          const delta = tierChange(source, index);
+          for (const item of el.querySelectorAll('[data-limit]'))
+            item.setAttribute('aria-pressed', String(Number(item.dataset.limit) === index));
+          destination.innerHTML = index
+            ? html`${t.coverChoice.extra} <bdi dir="ltr">USD ${dollars(delta.premium)}</bdi> ${t.coverChoice.more} <bdi dir="ltr">USD ${dollars(delta.limit)}</bdi>`
+                .s
+            : html`${t.coverChoice.first}`.s;
+        }
+        renderRequest(k, index);
+      };
+      if (initialCompany && initialTier >= 0) selectTier(companyCard(initialCompany), initialTier);
+      else renderRequest(initialCompany, 0);
+      recipient.onchange = () => renderRequest(recipient.value, selectedTier(companyCard(recipient.value)));
+      ceiling.onchange = () => selectTier(companyCard(recipient.value), Number(ceiling.value));
       root.querySelector('[data-copy]').onclick = async () => {
+        if (ceiling.options.length && !example(recipient.value, kind, car?.body)) {
+          selectTier(companyCard(recipient.value), 0);
+          toast(t.coverChoice.expired, true);
+          return;
+        }
         try {
-          await navigator.clipboard.writeText(message);
+          await navigator.clipboard.writeText(note.textContent);
           toast(txt('نسخنا الرسالة', 'Copied'));
         } catch {
-          toast(txt('حدّد النص وانسخه', 'Select and copy the text'));
+          const range = document.createRange();
+          range.selectNodeContents(note);
+          const selection = window.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+          toast(txt('انسخ النص المحدّد', 'Copy the selected text'));
         }
       };
       for (const el of root.querySelectorAll('[data-company]')) {
         const k = el.dataset.company,
           q = el.querySelector('[data-quote]'),
           rate = el.querySelector('[data-rate]');
-        for (const button of el.querySelectorAll('[data-limit]')) {
-          button.onclick = () => {
-            const source = example(k, kind, car?.body);
-            const destination = el.querySelector('[data-difference]');
-            if (!source) {
-              el.querySelector('.tariff').innerHTML = html`<p>${t.coverChoice.expired}</p>`.s;
-              return;
-            }
-            const index = Number(button.dataset.limit);
-            const delta = tierChange(source, index);
-            for (const item of el.querySelectorAll('[data-limit]'))
-              item.setAttribute('aria-pressed', String(item === button));
-            destination.innerHTML = index
-              ? html`${t.coverChoice.extra} <bdi dir="ltr">USD ${dollars(delta.premium)}</bdi> ${t.coverChoice.more} <bdi dir="ltr">USD ${dollars(delta.limit)}</bdi>`
-                  .s
-              : html`${t.coverChoice.first}`.s;
-          };
-        }
+        for (const button of el.querySelectorAll('[data-limit]'))
+          button.onclick = () => selectTier(el, Number(button.dataset.limit));
+        el.querySelector('[data-prepare]').onclick = () => {
+          selectTier(el, selectedTier(el));
+          letter.open = true;
+          recipient.focus({ preventScroll: true });
+          letter.scrollIntoView({ block: 'center' });
+        };
         const field = q.elements.premium,
           error = q.querySelector('.error');
         const pending = q.querySelector('[data-request]');

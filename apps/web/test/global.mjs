@@ -141,6 +141,18 @@ async function journey(lang, width) {
     await driver.locator('.fitband[data-basis=reviewer]').waitFor();
     assert.equal(await driver.locator('.segment').count(), 2);
     await driver.locator('.segment').nth(1).click();
+    const checkBar = async () => {
+      const segment = driver.locator('.segment:has(input:checked)');
+      assert.equal(
+        await driver.locator('[data-offer-state]').textContent(),
+        await segment.locator('span').first().textContent(),
+      );
+      assert.equal(
+        await driver.locator('[data-total]').textContent(),
+        await segment.locator('.price').textContent(),
+      );
+    };
+    await checkBar();
     await snap(driver, 'compare');
     const check = driver.locator('.part-check');
     await check.locator('summary').click();
@@ -153,6 +165,7 @@ async function journey(lang, width) {
     const used = await message.inputValue();
     assert.ok(used.includes('2016') && used.includes(number.toUpperCase()) && !used.includes(car.id));
     await driver.locator('.segment').first().click();
+    await checkBar();
     assert.notEqual(await message.inputValue(), used);
     await driver.locator('.segment').nth(1).click();
     assert.equal(await message.inputValue(), used);
@@ -180,6 +193,8 @@ async function journey(lang, width) {
     );
     await check.locator('summary').click();
     await driver.locator('.buybar button').click();
+    await driver.locator('[data-check-match]', { hasText: '1.6' }).waitFor();
+    await snap(driver, 'checkout');
     await driver.locator('#fullName').fill(ar ? 'زبون تجريبي' : 'Test Customer');
     await driver.locator('#phone').fill('01 234 567');
     await driver.locator('#governorate').selectOption('bekaa');
@@ -192,17 +207,64 @@ async function journey(lang, width) {
     await row.locator('[data-fee] .input').fill('2.50');
     await row.locator('[data-fee] .btn').click();
     await row.locator('details').waitFor();
-    await driver.reload();
+    // The older decision must outrank a second order awaiting the supplier.
+    const fresh = (await call(driver, 'GET', '/v1/shop/parts/' + part.id)).offers.find(
+      x => x.condition === 'new',
+    );
+    const later = await call(driver, 'POST', '/v1/me/orders', {
+      requestId: randomUUID(),
+      offerId: fresh.id,
+      quantity: 1,
+      version: fresh.version,
+      variantId: car.variantId,
+      vehicleId: car.id,
+      fullName: 'Test Customer',
+      phone: '01 234 567',
+      governorate: 'bekaa',
+      address: 'Test address',
+    });
+    assert.deepEqual(
+      (await call(driver, 'GET', '/v1/me/orders')).map(o => o.id),
+      [id, later.id],
+    );
+    await driver.goto(base);
+    const review = driver.locator('[data-decision] a[href="/orders/' + id + '"]');
+    await review.waitFor();
+    const summary = await review.textContent();
+    assert.match(summary, /1\.6/);
+    assert.match(summary, /\$2\.50/);
+    assert.match(summary, /\$14\.95/);
+    assert.equal(await driver.locator('[data-agree]').count(), 0);
+    await snap(driver, 'decision');
+    await review.click();
     await driver.locator('[data-agree]').waitFor();
     await snap(driver, 'approval');
     await driver.locator('[data-agree]').click();
     await driver.locator('[data-agree]').waitFor({ state: 'detached' });
+    await driver.goto(base);
+    await driver.locator('[data-order] a[href="/orders/' + later.id + '"]').waitFor();
+    assert.equal(await driver.locator('[data-decision] a').count(), 0);
+    await call(driver, 'POST', '/v1/me/orders/' + later.id + '/cancel');
     await seller.reload();
     await row.locator('[data-step=shipped]').click();
     await row.locator('[data-step=delivered]').click();
     await yes(seller);
     await row.waitFor({ state: 'detached' });
-    await driver.reload();
+    const second = await call(driver, 'POST', '/v1/me/vehicles', {
+      variantId: car.variantId,
+      nickname: ar ? 'السيارة الثانية' : 'Second car',
+      engine: '1.8',
+    });
+    await driver.goto(base + '/orders/' + id);
+    await driver.locator('[data-order-car]', { hasText: '1.6' }).waitFor();
+    assert.doesNotMatch(await driver.locator('[data-order-car]').textContent(), /1\.8/);
+    await snap(driver, 'delivered');
+    await driver.locator('[data-book]').click();
+    await driver.locator('[data-writing] form').waitFor();
+    assert.equal(new URL(driver.url()).pathname, '/garage/' + car.id);
+    assert.notEqual(car.id, second.id);
+    await snap(driver, 'installation');
+    await driver.goto(base + '/orders/' + id);
     await driver.locator('[data-case=return]').click();
     await yes(driver);
     await driver.locator('[data-case-state=open]').waitFor();
@@ -253,12 +315,16 @@ async function journey(lang, width) {
     await yes(driver);
     await driver.locator('[data-visit-state=cancelled]').waitFor();
     await db.query("UPDATE service_places SET state='hidden' WHERE id=$1", [place]);
+    await call(driver, 'DELETE', '/v1/me/vehicles/' + car.id);
+    await driver.goto(base + '/orders/' + id);
+    await driver.locator('[data-book-unlinked]').waitFor();
+    assert.equal(await driver.locator('[data-book]').count(), 0);
     await driver.goto(base + '/roadside');
     await driver.locator('a[href="tel:140"]').waitFor();
     await snap(driver, 'emergency');
     console.log(
       label,
-      'country, garage, fit, offers, COD, delivery, return review, costs, service, emergency passed',
+      'country, garage, fit, offers, COD, approval priority, exact car, archived car, delivery, return review, costs, service, emergency passed',
     );
   } finally {
     await Promise.all([driver, seller, admin].map(p => p.context().close()));

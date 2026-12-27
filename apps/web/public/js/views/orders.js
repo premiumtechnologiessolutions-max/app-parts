@@ -6,6 +6,7 @@ import { spokenPhone } from '../domain/phone.mjs';
 import { partPhoto, icon } from '../visuals.js';
 import { $, confirmBox, toast, fail, busy } from '../ui.js';
 import {
+  carText,
   trip,
   empty,
   steps,
@@ -27,13 +28,17 @@ export async function orders() {
 }
 /** The step each order was on when it was last on screen, so that news is seen to happen. */
 const seen = new Map();
-/** The car in the garage that an order was for, or the chosen one when the order names none. */
-const carOf = o =>
-  o.car
-    ? store.garage.find(c => c.make === o.car.make && c.model === o.car.model && c.year === o.car.year)
-    : store.car;
+// Similar model years, engines and nicknames never identify a particular vehicle.
+const carOf = order => order.vehicleId && store.garage.find(c => c.id === order.vehicleId);
+const itemSummary = (
+  o,
+  vehicle,
+) => html`<div class="brief" data-order-item>${partPhoto(o.kind)}<div><h2>${pick(o.name)}</h2>
+ <span class="small muted">${t.condition[o.condition]} · ${partNo(o)}</span>
+ ${o.car ? html`<p class="small" data-order-car>${carText(o.car, vehicle?.nickname)}</p>` : ''}</div></div>`;
 export async function orderPage({ params, go, reload, refresh }) {
   const [o, cases] = await Promise.all([api.order(params.id), api.cases(params.id).catch(() => null)]),
+    vehicle = carOf(o),
     help = t.support,
     step = currentStep(o),
     dead = o.state === 'cancelled',
@@ -46,21 +51,34 @@ export async function orderPage({ params, go, reload, refresh }) {
   seen.set(o.id, at);
   return {
     title: t.orderDetails,
-    body: html`<div class="wrap narrow stack"><h1>${t.step[step]}</h1><p class="muted">${t.stepNote[step]}</p>
+    body: html`<div class="wrap narrow stack"><h1>${step === 'agreed' && o.deliveryMinor === '0' ? t.freeShipping : t.step[step]}</h1><p class="muted">${t.stepNote[step]}</p>
   ${dead ? '' : trip(o, from)}
   ${
     asked
-      ? html`<section class="panel stack"><h2>${t.agreeTitle}</h2>${priceLines(o.totalMinor, o.deliveryMinor)}
+      ? html`<section class="panel stack">${itemSummary(o, vehicle)}<h2>${t.agreeTitle}</h2>${priceLines(o.totalMinor, o.deliveryMinor)}
     <button class="btn wide" type="button" data-agree>${t.agree(money(o.dueMinor))}</button>
     <button class="textlink" type="button" data-cancel>${t.refuse}</button></section>`
       : ''
   }
   ${asks ? proofPanel(o.proof, { phone: o.phone, again: o.codeAgain ?? 0, second: asked }) : ''}
   ${o.supplierPhone && open ? html`<section><h2>${t.callSupplier}</h2>${reach(o.supplierPhone)}</section>` : ''}
-  <div class="receipt stack"><div class="brief">${partPhoto(o.kind)}<div><h2>${pick(o.name)}</h2><span class="small muted">${partNo(o)}</span></div></div>
+  <div class="receipt stack">${asked ? '' : itemSummary(o, vehicle)}
    <dl class="facts"><dt>${t.supplier}</dt><dd>${o.supplier}</dd><dt>${t.quantity}</dt><dd>${o.quantity}</dd>${dead ? '' : html`<dt>${t.pay}</dt><dd><span class="price">${money(o.dueMinor)}</span> ${o.deliveryMinor === null ? t.plusDelivery : t.withDelivery}</dd>`}<dt>${t.deliverTo}</dt><dd>${o.fullName}<br>${t.gov[o.governorate]}${t.comma}${o.address}<br><span class="ltr">${spokenPhone(o.phone)}</span>${o.proof === 'proved' ? html`<br>${proofTag(true)}` : ''}</dd></dl></div>
   <ol class="log rows">${o.events.map(e => html`<li><strong>${t.step[e.step]}</strong><time class="muted small" datetime="${e.at}">${when(e.at)} <span class="ltr">${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></time></li>`)}</ol>
-  ${step === 'delivered' && carOf(o) ? html`<button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>` : ''}
+  ${
+    step === 'delivered'
+      ? html`<section class="panel stack">
+   <h2>${t.installTitle}</h2>
+   ${
+     vehicle
+       ? html`<p>${carText(vehicle, vehicle.nickname)}</p>
+   <p class="small muted">${t.installHint}</p>
+   <button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>`
+       : html`<p data-book-unlinked>${t.unlinkedBook}</p><a class="textlink" href="/garage">${t.garage}</a>`
+   }
+  </section>`
+      : ''
+  }
   ${alerts === 'off' ? html`<button class="btn plain" type="button" data-tell>${icon('bell')}${t.tellMe}</button>` : ''}
   ${step === 'placed' ? html`<button class="btn stop" type="button" data-cancel>${t.cancelOrder}</button>` : ''}${dead ? html`<a class="btn" href="/parts/${o.partId}">${t.pickOffer}</a>` : ''}
  <section class="panel stack"><h2>${help.title}</h2><p class="small muted">${help.note}</p>
@@ -70,7 +88,7 @@ export async function orderPage({ params, go, reload, refresh }) {
          const x = cases.find(c => c.kind === kind);
          return x
            ? html`<p data-case-state="${x.stage}">${help[kind]} · <b>${help[x.stage]}</b> ${x.outcome ? help[x.outcome] : ''}</p>`
-           : html`<button type="button" class="btn plain" data-case="${kind}">${help[kind]}</button>`;
+           : html`<button type="button" class="btn plain" data-case="${kind}">${kind === 'complaint' && step === 'delivered' ? t.deliveryIssue : help[kind]}</button>`;
        })
      : html`<button class="textlink" data-retry>${t.retry}</button>`
  }</section></div>`,
@@ -96,13 +114,13 @@ export async function orderPage({ params, go, reload, refresh }) {
             import('./book.js'),
             import('../domain/car-book.mjs'),
           ]);
-          startWriting(carOf(o).id, {
+          startWriting(vehicle.id, {
             topic: topicOfKind(o.kind),
             label: pick(o.name),
             cost: o.dueMinor,
             note: [pick(o.name), o.manufacturer, o.partNumber].filter(Boolean).join(' '),
           });
-          await go('/garage/' + carOf(o).id);
+          await go('/garage/' + vehicle.id);
         }),
       );
       const b = $('[data-cancel]', root);

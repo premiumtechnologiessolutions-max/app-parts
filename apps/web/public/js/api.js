@@ -105,7 +105,7 @@ export const api = {
   part: (id, variant, { condition, offer, page } = {}) =>
     call('GET', `/v1/shop/parts/${encodeURIComponent(id)}` + query({ variant, condition, offer, page })),
   me: () => mine('/v1/me', nobody),
-  /** The order to show on the home screen, if there is one. Most visits have none and ask nothing. */
+  /** The buyer feed ranks decisions first, before its page limit. Skip it on visits with no open order. */
   openOrder: async () =>
     ordering ? (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state)) : undefined,
   addCar: (variantId, { nickname, engine }) =>

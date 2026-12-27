@@ -8,6 +8,8 @@ import { kinds } from './domain/taxonomy.mjs';
 import { guide, guideSource } from './domain/guide.mjs';
 import { isMobile, spokenPhone } from './domain/phone.mjs';
 
+export const carText = (car, nickname) =>
+  [nickname, carName(car), car.year, car.engine && t.engineSize(car.engine)].filter(Boolean).join(' · ');
 export const carLabel = c =>
   html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span>${c.engine ? html`${t.comma}${t.engineSize(c.engine)}` : ''}</small></span>`;
 /** A used part may have lost its number. That is said, never left blank. */

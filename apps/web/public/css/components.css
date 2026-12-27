@@ -942,7 +942,11 @@ dialog p {
   border-top: 1px solid var(--color-line);
   font-weight: var(--weight-strong);
 }
+.panel [data-order-item] .shot {
+  width: var(--space-9);
+}
 .brief > div {
+  min-width: 0;
   flex: 1;
 }
 

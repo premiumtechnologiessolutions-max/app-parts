@@ -330,7 +330,7 @@ function coverage() {
   const current = store.car;
   const saved = current && current.make === c.make && current.model === c.model && current.year === c.year;
   const directory = saved
-    ? html`<a class="directory" href="/insurance?type=${cover}" target="_blank" rel="noopener">${tr('افتح دليل التأمين', 'Open insurance directory')} ↗</a>`
+    ? html`<a class="directory" href="/insurance?type=${cover}&amp;company=${provider}&amp;limit=${source?.limits[tier]}" target="_blank" rel="noopener">${tr('افتح دليل التأمين', 'Open insurance directory')} ↗</a>`
     : button(
         'garage',
         tr('احفظ السيارة بغاراج التجربة لفتح الدليل', 'Save car in demo garage to use directory'),

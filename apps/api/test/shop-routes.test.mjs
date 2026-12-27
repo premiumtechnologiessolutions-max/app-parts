@@ -107,6 +107,7 @@ test('part filters are checked before the database is asked', async t => {
     'kind=nope',
     'condition=broken',
     'fit=mine',
+    'fit=reviewed',
     'fit=verified&variant=' + offer,
     'sort=price',
     'page=0',

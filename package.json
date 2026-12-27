@@ -29,6 +29,7 @@
     "test:admin": "node apps/web/test/admin.mjs",
     "test:book": "node apps/web/test/book.mjs",
     "typecheck": "tsc --project jsconfig.json",
+    "test:search": "node apps/api/test/search-load.mjs",
     "test:catalogue": "node apps/api/test/catalogue.mjs",
     "test:resilience": "node apps/web/test/resilience.mjs",
     "test:global": "node apps/web/test/global.mjs",

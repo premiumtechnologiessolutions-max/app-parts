@@ -56,6 +56,8 @@ jobs:
         run: for f in database/tests/*.sql; do echo "$f"; psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f" || exit 1; done
       - name: Many people on one offer at once
         run: npm run seed:demo && npm run test:race && npm run test:catalogue
+      - name: Concurrent part number and OEM reference lookups in a disposable catalogue
+        run: npm run test:search
       - name: Many drivers at once, and every answer right
         run: |
           TRUST_PROXY=1 DEMO_DATA=1 npm start &

@@ -45,7 +45,7 @@ export async function checkout({ params, query, go }) {
     title: t.checkout,
     body: html`<div class="wrap checkout">
       <h1>${t.checkout}</h1>
-      <aside>${orderBrief({ ...p, fit: o.fit }, o, n)}</aside>
+      <aside>${orderBrief({ ...p, fit: o.fit, fitBasis: o.fitBasis }, o, n)}</aside>
       <form class="stack" data-no-draft novalidate>
         <div data-fix></div>
         ${fitAdvice(car, o.fit, o.fitBasis)}

@@ -129,7 +129,7 @@ const chip = (href, on, body) =>
 /** Tapping a filter that is on turns it off. `here` builds the link for a changed choice. */
 export const filters = ({ car, fit, condition, here }) =>
   html`<nav class="chips filters" aria-label="${t.filter}">
-    ${car ? chip(here({ fit: fit ? '' : 'mine' }), fit, t.fitsMine) : ''}${conditions
+    ${car ? ['reviewed', 'mine'].map(key => chip(here({ fit: fit === key ? '' : key }), fit === key, key === 'reviewed' ? t.partCheck.only : t.fitsMine)) : ''}${conditions
       .filter(c => c !== 'remanufactured' || condition === c)
       .map(c => chip(here({ condition: condition === c ? '' : c }), condition === c, t.condition[c]))}
   </nav>`;
@@ -249,6 +249,7 @@ export const partCard = (p, condition) =>
       <div>
         <h3>${p.manufacturer}</h3>
         <p class="small muted">${describe(p.description)}<br />${partNo(p)}</p>
+        ${referenceMatch(p.matchedReference)}
         ${fitTag(p.fit, p.fitBasis)}
         ${p.claim ? html`<p class="small">${t.condition[p.claim.condition]} · <bdi>${money(p.claim.unitMinor)}</bdi></p>` : ''}
         ${p.offers ? priceTags(p.prices) : html`<p class="small muted">${t.noOffers}</p>`}
@@ -256,6 +257,10 @@ export const partCard = (p, condition) =>
     >
   </li>`;
 
+export const referenceMatch = hit =>
+  hit && (hit.kind !== 'number' || hit.exact)
+    ? html`<p class="reference-hit small">${t.partCheck[hit.kind]} · ${hit.exact ? t.partCheck.same : t.partCheck.partial}<bdi dir="ltr">${hit.value}</bdi></p>`
+    : '';
 export const partCards = (items, condition) =>
   html`<ul class="cards">
     ${items.map(p => partCard(p, condition))}

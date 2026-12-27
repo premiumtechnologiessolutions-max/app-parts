@@ -175,7 +175,7 @@ async function chooseKind(zone, meant) {
 async function forSale(find, query, show) {
   const car = store.car,
     condition = conditions.includes(query.get('condition')) ? query.get('condition') : '',
-    fit = car && query.get('fit') === 'mine' ? 'mine' : '',
+    fit = car && ['reviewed', 'mine'].includes(query.get('fit')) ? query.get('fit') : '',
     side = find.kind && ['side_mirror', 'headlamp', 'tail_lamp'].includes(find.kind) ? sideOf(query) : '',
     here = change =>
       '/parts?' +

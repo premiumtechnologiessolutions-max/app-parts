@@ -111,12 +111,69 @@ try {
     "INSERT INTO fitment_evidence(id,part_id,variant_id,source,revision,status,reviewed) VALUES($1,$2,$3,'fixture','1','verified',true)",
     [evidenceId, id, variant],
   );
-  assert.equal((await detail()).fitBasis, 'unverified');
+  // A legacy flag cannot elevate any offer. The one supplier's own claim stays on its offer.
+  const unsupported = async () => {
+    const result = await detail({ offer: last });
+    assert.equal(result.fitBasis, 'supplier');
+    assert.equal(result.offers.find(x => x.id === last).fit, 'claimed');
+    assert.ok(
+      result.offers.filter(x => x.id !== last).every(x => x.fit === 'unknown' && x.fitBasis === 'unverified'),
+    );
+    assert.equal(result.fitReview, undefined);
+    assert.equal((await find({ fit: 'reviewed' })).items.length, 0);
+    assert.equal((await find({ fit: 'mine', condition: 'new' })).items.length, 0);
+  };
+  await unsupported();
   await db.query("INSERT INTO documented_fitment VALUES($1,$2,'Test page')", [evidenceId, source]);
-  assert.equal((await detail()).fitBasis, 'documented');
+  await db.query(
+    "INSERT INTO part_references VALUES($1,$2,'ZX-001234-B','oem'),($3,$2,'AZX-001234-B-extra','manufacturer')",
+    [id, source, parts[1].id],
+  );
+  const checked = await detail();
+  assert.equal(checked.fitBasis, 'documented');
+  assert.deepEqual(Object.keys(checked.fitReview).sort(), ['basis', 'publisher', 'reviewedAt', 'revision']);
+  assert.equal(checked.fitReview.publisher, 'Fixture');
+  assert.equal(checked.references.length, 2);
+  assert.ok(!JSON.stringify(checked).includes(actor));
+  assert.deepEqual(
+    (await find({ fit: 'reviewed' })).items.map(x => x.id),
+    [id],
+  );
+  for (const q of ['ZX-001234-B', 'zx001234b', 'ZX ٠٠١٢٣٤ B', 'ZX/۰۰۱۲۳۴/B']) {
+    const [hit] = (await find({ q })).items;
+    assert.equal(hit.id, id, q);
+    assert.deepEqual(hit.matchedReference, { kind: 'oem', value: 'ZX-001234-B', exact: true });
+    assert.equal(hit.offers, 53);
+  }
+  const compact = await find({ q: 'zx1234b' });
+  assert.equal(compact.items.length, 0, 'preserve leading zeros');
+  const fragments = await find({ q: '001234-B' });
+  assert.equal(fragments.items.length, 2);
+  assert.ok(fragments.items.every(x => !x.matchedReference.exact));
+  assert.deepEqual(
+    (await find({ q: 'ZX-001234-B', variant: '' })).items.map(x => x.id),
+    [id, parts[1].id],
+  );
+  assert.equal((await find({ q: 'ZX%001234-B' })).items.length, 0);
   await db.query('UPDATE catalogue_sources SET withdrawn_at=now() WHERE id=$1', [source]);
-  assert.equal((await detail()).fitBasis, 'unverified');
-  await db.query('UPDATE fitment_evidence SET active=false WHERE id=$1', [evidenceId]);
+  await unsupported();
+  assert.deepEqual((await detail()).references, []);
+  assert.equal((await find({ q: 'ZX-001234-B' })).items.length, 0);
+  await db.query(
+    "UPDATE catalogue_sources SET withdrawn_at=NULL,reviewed_at=now()-interval '3 days',review_due=now()-interval '1 day' WHERE id=$1",
+    [source],
+  );
+  await unsupported();
+  assert.equal((await find({ q: 'zx001234b' })).items.length, 0);
+  await db.query('UPDATE fitment_evidence SET reviewed_by=$2,reviewed_at=now() WHERE id=$1', [
+    evidenceId,
+    actor,
+  ]);
+  const reviewer = (await detail()).fitReview;
+  assert.deepEqual(Object.keys(reviewer).sort(), ['basis', 'reviewedAt']);
+  assert.equal(reviewer.basis, 'reviewer');
+  assert.equal((await find({ fit: 'reviewed' })).items[0].fitBasis, 'reviewer');
+  // A contradictory active negative must still block purchase, including by direct link.
   await db.query(
     "INSERT INTO fitment_evidence(id,part_id,variant_id,source,revision,status,reviewed) VALUES(gen_random_uuid(),$1,$2,'fixture','a','incompatible',true)",
     [id, variant],
@@ -135,7 +192,9 @@ try {
     (await db.query('SELECT reserved FROM inventory WHERE offer_id=$1', [last])).rows[0].reserved,
     '1',
   );
-  console.log('63 parts, 52 used offers, exact claims, direct checkout, replay and fitment change passed');
+  console.log(
+    '63 parts, 52 used offers, reference ranking, source expiry and withdrawal, exact claims, direct checkout, replay and fitment change passed',
+  );
 } finally {
   await db.query('ROLLBACK');
   await db.end();

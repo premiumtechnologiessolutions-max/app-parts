@@ -227,6 +227,21 @@ try {
     }
   await put('parts', 'id,manufacturer_id,part_number,numbered,added_by,description,kind', parts);
   await put('fitment_evidence', 'id,part_id,variant_id,source,revision,status,reviewed', evidence);
+  // Give synthetic fitment an explicit, visibly fictional source. An unattributed legacy flag is never proof.
+  const demoSource = id('catalogue:demo');
+  await db.query(
+    `INSERT INTO catalogue_sources(id,publisher,revision,source_url,reviewed_by,review_due)
+    VALUES($1,'DEMO · Test catalogue','1','https://example.test/demo',$2,now()+interval '1 year')
+    ON CONFLICT DO NOTHING`,
+    [demoSource, clerk],
+  );
+  await db.query(
+    `INSERT INTO documented_fitment(evidence_id,source_id,source_locator)
+    SELECT id,$1,'Synthetic fixture' FROM fitment_evidence
+    WHERE id=ANY($2::uuid[]) AND source='demo' AND revision='1' AND status='verified'
+    ON CONFLICT DO NOTHING`,
+    [demoSource, evidence.map(e => e.id)],
+  );
   await put('inventory', 'offer_id,on_hand', inventory);
   await put('supplier_offers', 'id,organization_id,part_id,condition,currency,unit_minor,status', offers);
   await put('supplier_fitment', 'organization_id,part_id,variant_id,actor_id', claims);

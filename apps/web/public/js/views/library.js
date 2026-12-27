@@ -1,3 +1,4 @@
+import { partCheck, mountPartCheck } from '../part-check.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { t, errorText } from '../i18n.js';
@@ -167,8 +168,18 @@ export async function library() {
           )}
         </div>`,
       )}
-      ${section(l.cards, c.partGroups([part('verified', 2), part('claimed', 1), part('unknown', 1), { ...part(null, 0), partNumber: null }]))}
+      ${section(l.cards, c.partGroups([part('verified', 2), part('claimed', 1), part('unknown', 1), { ...part(null, 0), partNumber: null, matchedReference: { kind: 'oem', value: 'DEMO-000', exact: true } }]))}
       ${section(l.catalogue, [
+        partCheck(
+          {
+            ...part('claimed', 1),
+            references: [
+              { kind: 'oem', value: 'DEMO-000', publisher: 'DEMO', revision: '1', reviewedAt: '2026-12-01' },
+            ],
+          },
+          car,
+          { condition: 'new', fit: 'claimed' },
+        ),
         c.finder('', true),
         c.pager({ page: 2, truncated: true }, page => '/parts?kind=brake_pads&page=' + page),
         c.sectionTiles(),
@@ -357,6 +368,7 @@ export async function library() {
       )}
     </div>`,
     mount(root) {
+      mountPartCheck(root, part('claimed', 1), car);
       k.drive(root);
       k.drawBars(root);
       mountCarPicker(root, makes, { years: async () => sampleYears });

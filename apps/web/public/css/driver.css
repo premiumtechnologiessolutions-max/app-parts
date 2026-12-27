@@ -691,3 +691,66 @@
   background: var(--color-warn-soft);
   color: var(--color-warn);
 }
+
+.part-check {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-raise);
+  padding-inline: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.part-check summary {
+  cursor: pointer;
+  font-weight: var(--weight-strong);
+  min-height: 44px;
+  padding-block: var(--space-3);
+}
+.part-check > div {
+  padding-block: var(--space-2) var(--space-4);
+}
+.part-check li {
+  padding-block: var(--space-3);
+}
+.fit-question > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+.part-check textarea {
+  margin-top: var(--space-2);
+  resize: vertical;
+  height: auto;
+  line-height: 1.6;
+}
+.reference-hit {
+  color: var(--color-ink);
+  background: var(--color-mist);
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  margin-block: var(--space-1);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.partcard > div,
+.partrow > div,
+.product > .facts {
+  min-width: 0;
+}
+.partcard .ltr,
+.partrow .ltr,
+.product .facts .ltr {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.reference-hit bdi {
+  display: block;
+  text-align: start;
+  font-weight: var(--weight-strong);
+  word-break: break-all;
+}

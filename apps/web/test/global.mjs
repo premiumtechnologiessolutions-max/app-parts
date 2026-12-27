@@ -119,6 +119,22 @@ async function journey(lang, width) {
       status: 'verified',
       source: 'Local fixture ' + stamp,
     });
+    const source = randomUUID(),
+      reference = 'RX-0018-' + stamp;
+    await db.query(
+      `INSERT INTO catalogue_sources(id,publisher,revision,source_url,reviewed_by,review_due)
+      SELECT $1,$3,'1','https://example.test',reviewed_by,now()+interval '1 day'
+      FROM fitment_evidence WHERE part_id=$2 AND reviewed_by IS NOT NULL LIMIT 1`,
+      [source, part.id, 'DEMO · ' + stamp],
+    );
+    await db.query("INSERT INTO part_references VALUES($1,$2,$3,'oem')", [part.id, source, reference]);
+    await driver.locator('.finder input').fill(reference.replaceAll('-', '').replace('0018', '٠٠١٨'));
+    await driver.keyboard.press('Enter');
+    await driver.locator('.reference-hit', { hasText: reference }).waitFor();
+    await driver.locator('.filters a[href*="fit=reviewed"]').click();
+    await driver.locator('.filters [aria-current]').waitFor();
+    await driver.locator('.reference-hit', { hasText: reference }).waitFor();
+    await snap(driver, 'by-number');
     await driver.locator('.finder input').fill(number);
     await driver.keyboard.press('Enter');
     await driver.locator('.partcard .fit[data-basis=reviewer]').first().click();
@@ -126,6 +142,43 @@ async function journey(lang, width) {
     assert.equal(await driver.locator('.segment').count(), 2);
     await driver.locator('.segment').nth(1).click();
     await snap(driver, 'compare');
+    const check = driver.locator('.part-check');
+    await check.locator('summary').click();
+    await check.locator('[data-reference]', { hasText: reference }).waitFor();
+    await check.locator('[data-proof]').waitFor();
+    const message = check.locator('[data-fit-message]');
+    await check.evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    assert.equal(await driver.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    if (shots) await driver.screenshot({ path: shots + '/fit-check-' + label + '.png' });
+    const used = await message.inputValue();
+    assert.ok(used.includes('2016') && used.includes(number.toUpperCase()) && !used.includes(car.id));
+    await driver.locator('.segment').first().click();
+    assert.notEqual(await message.inputValue(), used);
+    await driver.locator('.segment').nth(1).click();
+    assert.equal(await message.inputValue(), used);
+    await driver.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async text => {
+            window.copied = text;
+          },
+        },
+      }),
+    );
+    await check.locator('[data-fit-copy]').click();
+    assert.equal(await driver.evaluate(() => window.copied), used);
+    await driver.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }),
+    );
+    await check.locator('[data-fit-copy]').click();
+    assert.equal(
+      await message.evaluate(
+        el => el.selectionStart === 0 && el.selectionEnd === el.value.length && document.activeElement === el,
+      ),
+      true,
+    );
+    await check.locator('summary').click();
     await driver.locator('.buybar button').click();
     await driver.locator('#fullName').fill(ar ? 'زبون تجريبي' : 'Test Customer');
     await driver.locator('#phone').fill('01 234 567');

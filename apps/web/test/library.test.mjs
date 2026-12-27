@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { readTokens, renderTokens, target } from '../../../scripts/build-tokens.mjs';
 import { shared } from '../../../scripts/share-domain.mjs';
+import { partCheck, question } from '../public/js/part-check.js';
 import { dictionaries } from '../public/js/i18n.js';
 import { logo } from '../public/js/visuals.js';
 import { guideSource } from '../../../packages/domain/src/guide.mjs';
@@ -259,4 +260,34 @@ test('a missing number is said, a kind that nobody sells says so, and the guide 
   assert.match(tiles, /kind=radiator.*\$92.*kind=thermostat/s);
   assert.equal(tiles.split(dictionaries.ar.noOffers).length, 2);
   assert.ok(String(guideCard('radiator')).includes(dictionaries.ar.guide.source(guideSource.reviewedBy)));
+});
+
+test('a fit question shares only selected vehicle and part descriptors', () => {
+  const car = {
+    make: 'Make',
+    model: 'Model',
+    year: 2017,
+    engine: '1.6',
+    nickname: 'PRIVATE',
+    id: 'PRIVATE',
+    plate: 'PRIVATE',
+  };
+  const p = {
+    ...part('TEST-21', 'brake_pads'),
+    references: [
+      { kind: 'oem', value: '<script>', publisher: '<b>', revision: '1', reviewedAt: '2026-10-01' },
+    ],
+  };
+  const text = question(p, car, 'used');
+  assert.match(text, /Make Model/);
+  assert.match(text, /1\.6/);
+  assert.match(text, /2017/);
+  assert.match(text, /TEST-21/);
+  assert.doesNotMatch(text, /PRIVATE/);
+  const out = String(partCheck(p, car, { condition: 'new', fit: 'unknown' }));
+  assert.match(out, /data-fit-message/);
+  assert.match(out, /&lt;script&gt;/);
+  assert.doesNotMatch(out, /<script>/);
+  assert.doesNotMatch(String(partCheck(p, car, { fit: 'incompatible' })), /data-fit-message/);
+  assert.doesNotMatch(String(partCheck(p, null, { condition: 'new' })), /data-fit-message/);
 });

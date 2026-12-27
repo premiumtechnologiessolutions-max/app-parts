@@ -52,8 +52,12 @@ const live = `supplier_offers o JOIN inventory i ON i.offer_id=o.id AND i.on_han
 const evidence = (status, car = '$4') =>
   `EXISTS(SELECT 1 FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=${car} AND x.active AND x.reviewed AND x.status='${status}')`;
 // Never send a reviewer's identity or free-text notes to shoppers.
-const basisSql = `CASE WHEN x.reviewed_by IS NOT NULL AND x.reviewed_at IS NOT NULL THEN 'reviewer'
- WHEN EXISTS(SELECT 1 FROM documented_fitment d JOIN current_catalogue_sources z ON z.id=d.source_id WHERE d.evidence_id=x.id) THEN 'documented' ELSE 'unverified' END`;
+// A legacy reviewed flag alone is insufficient. A withdrawn document cannot confer a positive fit.
+const basisSql = `CASE WHEN z.id IS NOT NULL THEN 'documented'
+ WHEN x.reviewed_by IS NOT NULL AND x.reviewed_at<=now() THEN 'reviewer' END`;
+const proofTables = `fitment_evidence x
+ LEFT JOIN documented_fitment d ON d.evidence_id=x.id
+ LEFT JOIN current_catalogue_sources z ON z.id=d.source_id`;
 const fitBasis = (fit, source) =>
   fit === null
     ? null
@@ -68,11 +72,20 @@ const fitBasis = (fit, source) =>
 const claims = variant =>
   `LEFT JOIN supplier_fitment f ON f.organization_id=o.organization_id AND f.part_id=o.part_id AND f.variant_id=${variant}`;
 
-/** Parts whose number, maker or description holds what was typed. `$n` is the pattern from `piece`. */
-const named = n =>
-  `(SELECT id FROM parts WHERE numbered AND lower(part_number) LIKE $${n} UNION ALL SELECT id FROM parts WHERE lower(description) LIKE $${n}
-    UNION ALL SELECT r.part_id FROM part_references r JOIN current_catalogue_sources z ON z.id=r.source_id WHERE lower(r.reference) LIKE $${n}
-    UNION ALL SELECT x.id FROM parts x JOIN manufacturers y ON y.id=x.manufacturer_id WHERE lower(y.name) LIKE $${n})`;
+// One hit per part, even if multiple current catalogues contain the same reference.
+// Keep an exact number ahead of a cheaper substring. Only the public reference is exposed.
+const named = n => {
+  const pattern = '$' + n,
+    number = 'catalogue_number($' + (n + 1) + ')';
+  return `(SELECT DISTINCT ON (id) id,priority,reference,ref_kind FROM (
+ SELECT id,0 AS priority,part_number AS reference,'number' AS ref_kind FROM parts WHERE numbered AND catalogue_number(part_number)=${number}
+ UNION ALL SELECT r.part_id,1,r.reference,r.kind FROM part_references r JOIN current_catalogue_sources z ON z.id=r.source_id WHERE catalogue_number(r.reference)=${number}
+ UNION ALL SELECT id,2,part_number,'number' FROM parts WHERE numbered AND lower(part_number) LIKE ${pattern}
+ UNION ALL SELECT r.part_id,3,r.reference,r.kind FROM part_references r JOIN current_catalogue_sources z ON z.id=r.source_id WHERE lower(r.reference) LIKE ${pattern}
+ UNION ALL SELECT id,4,NULL,NULL FROM parts WHERE lower(description) LIKE ${pattern}
+ UNION ALL SELECT x.id,4,NULL,NULL FROM parts x JOIN manufacturers y ON y.id=x.manufacturer_id WHERE lower(y.name) LIKE ${pattern}
+ ) matches ORDER BY id,priority,reference,ref_kind)`;
+};
 const piece = typed => '%' + typed.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
 
 export function createShop(client, { memo = createMemo() } = {}) {
@@ -145,43 +158,57 @@ export function createShop(client, { memo = createMemo() } = {}) {
       if (f.zone && !zones.includes(f.zone)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.kind && !Object.hasOwn(kinds, f.kind)) throw new ServiceError('INVALID_FILTER', 400);
       if (f.condition && !conditions.includes(f.condition)) throw new ServiceError('INVALID_FILTER', 400);
-      if (f.fit && (f.fit !== 'mine' || !f.variant)) throw new ServiceError('INVALID_FILTER', 400);
+      if (f.fit && (!['mine', 'reviewed'].includes(f.fit) || !f.variant))
+        throw new ServiceError('INVALID_FILTER', 400);
       if (f.q && f.q.length > 80) throw new ServiceError('INVALID_FILTER', 400);
       const page = pageNumber(f.page);
       let wanted = f.kind ? [f.kind] : f.zone ? kindsInZone(f.zone) : Object.keys(kinds);
       const matched = f.q ? matchKinds(f.q) : null;
       // A recognised word narrows by kind; anything else is treated as a part number or maker.
       const text = f.q && !matched.length ? f.q.trim() : null;
+      const selective = text && /[0-9٠-٩۰-۹]/.test(text) && text.length >= 4;
+      const fromParts = !text
+        ? 'parts p'
+        : selective
+          ? `${named(7)} hit JOIN LATERAL (SELECT * FROM parts WHERE id=hit.id OFFSET 0) p ON true`
+          : `${named(7)} hit JOIN parts p ON p.id=hit.id`;
       if (matched?.length) wanted = wanted.filter(k => matched.includes(k));
+      // For number searches keep the hit → part → offers order. The two OFFSET 0 boundaries prevent
+      // PostgreSQL from flattening lateral lookups into a scan of every offer and inventory row.
       const r = await client.query(
         `SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer,
+     ${text ? 'hit.priority, hit.reference, hit.ref_kind,' : ''}
      count(o.id)::int AS offers,min(o.unit_minor)::text AS "fromMinor",
      jsonb_strip_nulls(jsonb_build_object(${conditions.map(c => `'${c}',(min(o.unit_minor) FILTER (WHERE o.condition='${c}'))::text`).join()})) AS prices,
-     CASE WHEN $4::uuid IS NULL THEN NULL WHEN ${evidence('verified')} THEN 'verified'
+     CASE WHEN $4::uuid IS NULL THEN NULL WHEN proof.basis IS NOT NULL THEN 'verified'
           WHEN bool_or(o.claimed) THEN 'claimed' ELSE 'unknown' END AS fit,
-     (SELECT ${basisSql} FROM fitment_evidence x WHERE x.part_id=p.id AND x.variant_id=$4 AND x.status='verified' AND x.active AND x.reviewed ORDER BY 1 LIMIT 1) AS basis,
+     proof.basis,
      (array_agg(o.id ORDER BY o.unit_minor,o.id) FILTER (WHERE o.claimed))[1] AS "claimedOffer",
      min(o.unit_minor) FILTER (WHERE o.claimed) AS "claimedMinor",
      (array_agg(o.condition ORDER BY o.unit_minor,o.id) FILTER (WHERE o.claimed))[1] AS "claimedCondition"
-    FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
-    LEFT JOIN (SELECT o.id,o.part_id,o.unit_minor,o.condition,f.part_id IS NOT NULL AS claimed
+    FROM ${fromParts}
+    JOIN manufacturers m ON m.id=p.manufacturer_id
+    LEFT JOIN LATERAL (SELECT ${basisSql} AS basis FROM ${proofTables}
+      WHERE x.part_id=p.id AND x.variant_id=$4 AND x.status='verified' AND x.active AND x.reviewed
+      ORDER BY basis NULLS LAST LIMIT 1) proof ON true
+    LEFT JOIN ${selective ? 'LATERAL' : ''} (SELECT o.id,o.part_id,o.unit_minor,o.condition,f.part_id IS NOT NULL AS claimed
       FROM ${live} ${claims('$4')}
-      WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5)) o ON o.part_id=p.id
-    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${f.side ? ' AND p.description ~* $' + (text ? 8 : 7) : ''}${text ? ` AND p.id IN ${named(7)}` : ''}
+      WHERE o.currency=$3 AND ($5::text IS NULL OR o.condition=$5) ${selective ? 'AND o.part_id=p.id OFFSET 0' : ''}) o ON o.part_id=p.id
+    WHERE p.hidden_at IS NULL AND p.kind=ANY($1::text[])${f.side ? ' AND p.description ~* $' + (text ? 9 : 7) : ''}
      AND ($4::uuid IS NULL OR NOT ${evidence('incompatible')})
-     AND (NOT $2::boolean OR ${evidence('verified')} OR o.claimed)
-    GROUP BY p.id,m.name HAVING $5::text IS NULL OR count(o.id)>0
-    ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 WHEN ${evidence('verified')} THEN 0 WHEN bool_or(o.claimed) THEN 1 ELSE 2 END,
+     AND ($2::text IS NULL OR proof.basis IS NOT NULL OR ($2='mine' AND o.claimed))
+    GROUP BY p.id,m.name,proof.basis${text ? ',p.kind,p.numbered,p.part_number,p.description,hit.priority,hit.reference,hit.ref_kind' : ''} HAVING $5::text IS NULL OR count(o.id)>0
+    ORDER BY ${text ? 'hit.priority,' : ''}CASE WHEN $4::uuid IS NULL THEN 0 WHEN proof.basis IS NOT NULL THEN 0 WHEN bool_or(o.claimed) THEN 1 ELSE 2 END,
       count(o.id)>0 DESC,min(o.unit_minor),p.id
     LIMIT ${PAGE + 1} OFFSET $6`,
         [
           wanted,
-          !!f.fit,
+          f.fit ?? null,
           CURRENCY,
           f.variant ?? null,
           f.condition ?? null,
           (page - 1) * PAGE,
-          ...(text ? [piece(text)] : []),
+          ...(text ? [piece(text), text] : []),
           ...(f.side
             ? [
                 f.side === 'left'
@@ -194,6 +221,9 @@ export function createShop(client, { memo = createMemo() } = {}) {
       return {
         items: r.rows.slice(0, PAGE).map(x => ({
           ...present(x),
+          ...(x.reference && {
+            matchedReference: { kind: x.ref_kind, value: x.reference, exact: x.priority <= 1 },
+          }),
           offers: x.offers,
           fromMinor: x.fromMinor,
           prices: x.prices ?? {},
@@ -236,8 +266,8 @@ export function createShop(client, { memo = createMemo() } = {}) {
       admit();
       // The driver's car may have hidden it. Then the word was understood and only the part does not fit.
       await client.query(
-        `SELECT note_missed_search($1) WHERE NOT EXISTS(SELECT 1 FROM parts p WHERE p.hidden_at IS NULL AND p.kind IS NOT NULL AND p.id IN ${named(2)})`,
-        [term, piece(term)],
+        `SELECT note_missed_search($1) WHERE NOT EXISTS(SELECT 1 FROM parts p WHERE p.hidden_at IS NULL AND p.kind IS NOT NULL AND p.id IN (SELECT id FROM ${named(2)} hits))`,
+        [term, piece(q.trim()), q.trim()],
       );
     },
     async part(id, query) {
@@ -251,7 +281,14 @@ export function createShop(client, { memo = createMemo() } = {}) {
         throw new ServiceError('INVALID_FILTER', 400);
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       const p = await client.query(
-        'SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=$1 AND p.kind IS NOT NULL AND p.hidden_at IS NULL',
+        `SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer,
+          (SELECT coalesce(jsonb_agg(ref),'[]') FROM (
+            SELECT r.kind,r.reference AS value,z.publisher,z.revision,z.reviewed_at AS "reviewedAt"
+            FROM part_references r JOIN current_catalogue_sources z ON z.id=r.source_id
+            WHERE r.part_id=p.id ORDER BY r.kind,r.reference,z.reviewed_at DESC,z.id LIMIT 12
+          ) ref) AS refs
+          FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
+          WHERE p.id=$1 AND p.kind IS NOT NULL AND p.hidden_at IS NULL`,
         [id],
       );
       if (!p.rows[0] || !kinds[p.rows[0].kind]) throw new ServiceError('NOT_FOUND', 404);
@@ -261,7 +298,10 @@ export function createShop(client, { memo = createMemo() } = {}) {
       const [review, o] = await Promise.all([
         f.variant
           ? client.query(
-              `SELECT part_id AS "partId",variant_id AS "variantId",source,revision,status,active,reviewed,${basisSql} AS basis FROM fitment_evidence x WHERE part_id=$1 AND variant_id=$2 AND active AND reviewed ORDER BY basis`,
+              `SELECT x.part_id AS "partId",x.variant_id AS "variantId",x.source,x.revision,x.status,x.active,x.reviewed,
+              ${basisSql} AS basis,z.publisher,z.revision AS edition,coalesce(z.reviewed_at,x.reviewed_at) AS "reviewedAt"
+              FROM ${proofTables} WHERE x.part_id=$1 AND x.variant_id=$2 AND x.active AND x.reviewed
+              ORDER BY basis NULLS LAST,"reviewedAt" DESC,x.id`,
               [id, f.variant],
             )
           : null,
@@ -282,8 +322,12 @@ export function createShop(client, { memo = createMemo() } = {}) {
           [id, CURRENCY, f.variant ?? null, f.offer ?? null, f.condition ?? null, page],
         ),
       ]);
-      const resolved = review && resolveFitment(part.id, f.variant, review.rows);
-      const basis = review?.rows.find(r => r.status === 'verified')?.basis;
+      // The order function blocks any current incompatibility, even in the presence of conflicting claims.
+      const excluded = review?.rows.filter(r => r.status === 'incompatible');
+      const supported = review?.rows.filter(r => r.status === 'verified' && r.basis);
+      const resolved = review && resolveFitment(part.id, f.variant, excluded.length ? excluded : supported);
+      const proof = resolved?.status === 'verified' ? supported[0] : null;
+      const basis = proof?.basis;
       const fit = claimed => (resolved ? fitWithClaim(resolved, claimed) : null);
       const groups = {};
       const offers = o.rows.map(
@@ -310,6 +354,14 @@ export function createShop(client, { memo = createMemo() } = {}) {
       );
       return {
         ...present(part),
+        references: part.refs,
+        ...(proof && {
+          fitReview: {
+            basis,
+            reviewedAt: proof.reviewedAt,
+            ...(basis === 'documented' && { publisher: proof.publisher, revision: proof.edition }),
+          },
+        }),
         fit: fit(o.rows[0]?.any_claim),
         fitBasis: fitBasis(fit(o.rows[0]?.any_claim), basis),
         offers,
@@ -324,6 +376,10 @@ export function createShop(client, { memo = createMemo() } = {}) {
     vehicles: () => once('vehicles', [], () => shop.vehicles()),
     years: query => once('years', query, () => shop.years(query)),
     stock: query => once('stock', query, () => shop.stock(query)),
-    parts: query => once('parts', query, () => shop.parts(query)),
+    // Owner withdrawals and review deadlines can change independently of an API write.
+    parts: query =>
+      query.has('variant') || query.has('q')
+        ? shop.parts(query)
+        : once('parts', query, () => shop.parts(query)),
   };
 }

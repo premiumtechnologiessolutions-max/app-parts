@@ -280,6 +280,7 @@ export const ar = {
   sections: 'الأقسام',
   photoNote: 'الصور للتوضيح، ممكن تختلف عن سيارتك.',
   search: 'اسم القطعة أو رقمها',
+  partHint: 'اسم أو رقم القطعة',
   searchGo: 'فتّش',
   offered: 'قطع بهالاسم',
   addCar: 'زيد سيارتك',

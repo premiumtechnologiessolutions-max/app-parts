@@ -266,6 +266,17 @@ try {
         );
       });
       assert.ok(good, 'Language switch must fit on one line at ' + width);
+      const readable = await driver.locator('.finder input[name=q]').evaluate(input => {
+        const style = getComputedStyle(input);
+        const ink = document.createElement('canvas').getContext('2d');
+        ink.font = style.font;
+        const space =
+          input.getBoundingClientRect().width -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight);
+        return ink.measureText(input.placeholder).width <= space;
+      });
+      assert.ok(readable, 'Search hint must fit at ' + width);
     }
   };
   await checkHeader();

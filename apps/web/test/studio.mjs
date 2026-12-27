@@ -232,13 +232,19 @@ try {
     await ceiling.selectOption('1');
     assert.equal(await note.textContent(), request);
     assert.equal(new URL(directory.url()).search, '?type=m&company=medgulf&limit=750000');
-    await directory.locator('.lang').click();
-    await directory
-      .locator('html[lang=' + (lang === 'ar' ? 'en' : 'ar') + '] [data-letter]', { hasText: '750,000' })
-      .waitFor();
+    // The shell changes language while ratings are still loading. Wait for the translated draft itself.
+    const switchTo = async target => {
+      await directory.locator('.lang').click();
+      await directory
+        .locator('html[lang=' + target + '] [data-letter]', {
+          hasText: target === 'ar' ? /^مرحبا MEDGULF/ : /^Hello MEDGULF/,
+        })
+        .waitFor();
+      assert.match(await note.textContent(), /USD 750,000/);
+    };
+    await switchTo(lang === 'ar' ? 'en' : 'ar');
     assert.notEqual(await note.textContent(), request);
-    await directory.locator('.lang').click();
-    await directory.locator('html[lang=' + lang + '] [data-letter]', { hasText: '750,000' }).waitFor();
+    await switchTo(lang);
     assert.equal(await note.textContent(), request);
     assert.equal(await directory.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await directory.evaluate(() =>

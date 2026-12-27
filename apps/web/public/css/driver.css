@@ -754,3 +754,24 @@
   font-weight: var(--weight-strong);
   word-break: break-all;
 }
+
+/* Make room for both scripts before the language switch can split inside a word. */
+@media (max-width: 459px) {
+  .large-type .top {
+    padding-inline: var(--space-2);
+  }
+  .large-type .top .logo {
+    gap: var(--space-1);
+  }
+  .large-type .top .logo b {
+    font-size: var(--text-sm);
+  }
+  .large-type .top .stuck {
+    padding-inline: var(--space-2);
+  }
+  .large-type .top .lang {
+    min-width: 44px;
+    padding-inline: var(--space-1);
+    white-space: nowrap;
+  }
+}

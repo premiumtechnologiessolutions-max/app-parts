@@ -49,7 +49,7 @@ Scores are engineering judgments, not adoption measurements or certificates. Eac
 
 ## Local performance
 
-Windows, Node 24.18.0, PostgreSQL 16, limited app role, synthetic catalogue, loopback. Release GvvWvY_yrsJX started with 44 distinct versioned shell references and 101,069 Brotli-encoded response bytes across them. This measures the resources in the HTML, not total page bytes, photographs, LCP or an entire cold install. Prior baseline was 90,401 bytes. The additional 10,668 bytes require follow-up if the shell grows further.
+Windows, Node 24.18.0, PostgreSQL 16, limited app role, synthetic catalogue, loopback. Release hfuOOvX-gg6H started with 44 distinct versioned shell references and 101,156 Brotli-encoded response bytes across them. This measures the resources in the HTML, not total page bytes, photographs, LCP or an entire cold install. Prior baseline was 90,401 bytes. The additional 10,755 bytes require follow-up if the shell grows further.
 
 npm run test:load ran before the final copy-button layout adjustment for 10 seconds with 64 concurrent drivers. 3,014 visits generated 12,056 responses, all with HTTP 200. That is about 301 visits/second locally. The load harness checks status codes. Semantic and transactional correctness are tested separately. Another local run returned 2,189 complete visits with part p99 of 557 ms, demonstrating variability.
 
@@ -78,6 +78,10 @@ Run npm run test:search against a local test PostgreSQL installation with databa
 | Missing number | 64.2 / 158.5 | 28.9 / 42.2 |
 
 Baseline used bc00838 and the same test workload before migration 0062. A sample EXPLAIN ANALYZE on the old single-number plan scanned all 20,000 offers and inventory rows. The revised plan looked up the candidate part and its available offer by index. These runs were on the same workstation in separate sessions. Timings include normal resource variation. Production catalogues with many suppliers, sparse data, broad queries, mixed writes and realistic traffic still need profiling. A passing service test does not prove that the earlier mixed-browser timeout can never recur.
+
+An additional local HTTP run used the same synthetic catalogue plus the demo seed. The API ran with its restricted database login on loopback before the final header-only styling change. During a 15-second run of the existing 64-client browsing workload, ten additional search clients exercised the same 240 number, OEM, fragment and absent queries. All returned 200 and the expected results during the overlap. Search p95 times in that order were 162.5, 150.9, 131.7 and 297.1 ms. The slowest request was a miss at 432.6 ms. The batch took 3.738 seconds. The simultaneous browse run completed 3,776 visits with no non-200 responses. This was a separate local exercise, not a CI throughput requirement or public capacity assessment.
+
+A visual review at 320 px with enlarged text found a split language label that page-width assertions did not detect. The header now adjusts spacing and the book journey checks the actual rendered text range, button dimensions and page width in both languages at 320, 360, 380, 381, 390 and 460 px.
 
 ## Release blockers
 

@@ -249,10 +249,30 @@ try {
   await driver.reload();
   await driver.locator('[data-type][aria-pressed=true]').waitFor();
   await snap(driver, 'large');
-  await driver.setViewportSize({ width: 320, height: 740 });
+  const checkHeader = async () => {
+    for (const width of [460, 390, 381, 380, 360, 320]) {
+      await driver.setViewportSize({ width, height: 740 });
+      const good = await driver.locator('.top .lang').evaluate(async button => {
+        await document.fonts.ready;
+        const label = document.createRange();
+        label.selectNodeContents(button);
+        const box = button.getBoundingClientRect();
+        return (
+          label.getBoundingClientRect().height <= parseFloat(getComputedStyle(button).lineHeight) + 1 &&
+          button.scrollWidth <= button.clientWidth + 1 &&
+          box.width >= 44 &&
+          box.height >= 44 &&
+          document.documentElement.scrollWidth <= innerWidth
+        );
+      });
+      assert.ok(good, 'Language switch must fit on one line at ' + width);
+    }
+  };
+  await checkHeader();
   await snap(driver, 'large-320');
   await driver.locator('.lang').click();
   await driver.locator('html[lang=en]').waitFor();
+  await checkHeader();
   await snap(driver, 'large-en-320');
   await driver.locator('.lang').click();
   await driver.locator('html[lang=ar]').waitFor();

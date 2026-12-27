@@ -102,6 +102,7 @@ try {
   const supplierOrder = (await customer.supplierOrders({ accountId: actor })).find(x => x.id === placed.id);
   assert.ok(supplierOrder);
   assert.ok(!Object.hasOwn(supplierOrder, 'vehicleId'));
+  assert.ok(!Object.hasOwn(supplierOrder, 'installation'));
   assert.ok(!JSON.stringify(supplierOrder).includes(car));
   await db.query('SAVEPOINT archived_vehicle');
   await customer.removeVehicle({ accountId }, car);

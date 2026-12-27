@@ -19,6 +19,7 @@ const refuse = e => {
     throw new ServiceError('KM_BACKWARDS', 422, { km: 'KM_BACKWARDS', ...near(e.detail) });
   const known = {
     P0002: ['NOT_FOUND', 404],
+    AP010: ['INSTALLATION_RECORDED', 409],
     22023: ['INVALID_DAY', 422],
     22008: ['INVALID_DAY', 422],
     54000: ['BOOK_FULL', 409],
@@ -88,7 +89,7 @@ export function createCarBook(client) {
     async addEntry(ctx, id, input) {
       const { value: v, errors } = checkEntry(input ?? {}, today());
       first(errors);
-      const [row] = await ask('SELECT add_car_entry($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id', [
+      const args = [
         ctx.accountId,
         mustBe(id),
         v.topic,
@@ -99,7 +100,14 @@ export function createCarBook(client) {
         v.cost,
         v.everyKm,
         v.everyMonths,
-      ]);
+      ];
+      const [row] =
+        input.orderId === undefined
+          ? await ask('SELECT add_car_entry($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id', args)
+          : await ask('SELECT add_order_installation($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id', [
+              ...args,
+              mustBe(input.orderId),
+            ]);
       return row;
     },
     async removeEntry(ctx, id, entry) {

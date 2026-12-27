@@ -68,12 +68,17 @@ export async function orderPage({ params, go, reload, refresh }) {
   ${
     step === 'delivered'
       ? html`<section class="panel stack">
-   <h2>${t.installTitle}</h2>
+   <h2>${o.installation ? t.installed : t.installTitle}</h2>
    ${
      vehicle
        ? html`<p>${carText(vehicle, vehicle.nickname)}</p>
-   <p class="small muted">${t.installHint}</p>
-   <button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>`
+   ${
+     o.installation
+       ? html`<p data-installed><time datetime="${o.installation.on}">${when(o.installation.on + 'T12:00:00')}</time>${o.installation.costMinor === null ? '' : html` · <bdi dir="ltr">${money(o.installation.costMinor)}</bdi>`}</p>
+       <a class="textlink" href="/garage/${vehicle.id}">${t.history}${icon('next')}</a>`
+       : html`<p class="small muted">${t.installHint}</p>
+       <button class="btn" type="button" data-book>${icon('pen')}${t.toBook}</button>`
+   }`
        : html`<p data-book-unlinked>${t.unlinkedBook}</p><a class="textlink" href="/garage">${t.garage}</a>`
    }
   </section>`
@@ -115,6 +120,7 @@ export async function orderPage({ params, go, reload, refresh }) {
             import('../domain/car-book.mjs'),
           ]);
           startWriting(vehicle.id, {
+            orderId: o.id,
             topic: topicOfKind(o.kind),
             label: pick(o.name),
             cost: o.dueMinor,

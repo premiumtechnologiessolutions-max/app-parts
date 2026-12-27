@@ -175,7 +175,7 @@ export const entryForm = (d, km) => {
   const paper = isPaper(d.topic),
     money$ = field(
       'cost',
-      b.cost,
+      d.orderId ? t.installedCost : b.cost,
       text(
         'cost',
         'text',
@@ -186,7 +186,7 @@ export const entryForm = (d, km) => {
     <div class="head">
       <h2>${d.topic ? html`${topicFace(d.topic)}${planFor(d.topic)[store.lang]}` : b.notUnderstood}</h2>
       <div class="actions">
-        ${d.topic ? html`<button class="textlink" type="button" data-retopic>${b.change}</button>` : ''}<button
+        ${d.topic && !d.orderId ? html`<button class="textlink" type="button" data-retopic>${b.change}</button>` : ''}<button
           class="textlink"
           type="button"
           data-cancel
@@ -195,6 +195,7 @@ export const entryForm = (d, km) => {
         </button>
       </div>
     </div>
+    ${d.orderId ? html`<p class="small muted" data-install-hint>${t.installedHint}</p>` : ''}
     <div data-fix></div>
     ${d.topic ? html`<input type="hidden" name="topic" value="${d.topic}" />` : topicPick(null)}
     ${d.topic === 'other' ? field('label', b.whatLabel, text('label', 'text', html`maxlength="80" autocomplete="off" aria-describedby="label-e" value="${d.label ?? ''}"`)) : ''}

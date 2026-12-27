@@ -83,6 +83,14 @@ An additional local HTTP run used the same synthetic catalogue plus the demo see
 
 A visual review at 320 px with enlarged text found a split language label that page-width assertions did not detect. The header now adjusts spacing and the book journey checks the actual rendered text range, button dimensions and page width in both languages at 320, 360, 380, 381, 390 and 460 px.
 
+## Buyer journey verification · 28 December 2026
+
+On a new database with schema 0063 and the restricted web login, both languages at 390 and 1360 pixels passed a second order arriving while the first awaited delivery approval. The earlier decision remained visible with its original 1.6 L vehicle and USD 14.95 total. After delivery, adding another Corolla of the same year with a 1.8 L engine did not redirect the maintenance draft. A supplier, a different car and an order still awaiting delivery could not use the installation link.
+
+Two concurrent writes for one delivered order produced a single USD 14.95 entry and one conflict. Deleting it permitted a corrected USD 19.95 installation. The order still showed USD 14.95 due, the supplier response excluded maintenance and vehicle keys, and a separate USD 45 expense brought the book to USD 64.95. Archival disabled the shortcut. These checks cover entries linked from the order. Independent manual entries remain the driver's responsibility.
+
+The isolated directory test carried a USD 750,000 MEDGULF property limit through language changes, clipboard success and manual selection. Switching to ADIR removed the inapplicable limit. Moving the browser clock beyond the review window blocked copying the expired figure. The amounts used in tests are fixtures or published illustrations. The release blockers and department judgments above still apply.
+
 ## Release blockers
 
 No actual supply, workshop contract, dispatch network, live insurer access, licensed fitment feed, professional legal sign-off, authorized payment provider, live device validation, staffed support, regional incident owner or protected off-site recovery evidence has been established here. See [country decisions](COUNTRY-READINESS.md) and [operations](GLOBAL-OPERATIONS.md).

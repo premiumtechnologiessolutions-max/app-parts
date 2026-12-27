@@ -13,9 +13,9 @@ import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 // The private garage key is only projected into buyer reads. An archived or transferred car must not be substituted.
 const orderSelect = (buyer = false) => `SELECT ${
   buyer
-    ? `(SELECT v.id FROM vehicles v
- WHERE v.id=c.selected_vehicle AND v.owner_id=o.buyer_id AND v.variant_id=c.variant_id
- AND v.archived_at IS NULL) AS "vehicleId",`
+    ? `v.id AS "vehicleId",CASE WHEN installed.id IS NOT NULL THEN jsonb_build_object(
+      'on',to_char(installed.performed_at AT TIME ZONE 'Asia/Beirut','YYYY-MM-DD'),
+      'costMinor',installed.cost_minor::text) END AS installation,`
     : ''
 } o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
   c.agreed_at IS NOT NULL AS agreed,c.delivery_minor::text AS "deliveryMinor",(l.quantity*l.unit_minor+coalesce(c.delivery_minor,0))::text AS "dueMinor",
@@ -30,7 +30,13 @@ const orderSelect = (buyer = false) => `SELECT ${
  FROM cod_orders c JOIN orders o ON o.id=c.order_id JOIN order_lines l ON l.order_id=o.id
  JOIN inventory_reservations ir ON ir.id=l.reservation_id JOIN supplier_offers so ON so.id=ir.offer_id
  JOIN parts p ON p.id=so.part_id JOIN manufacturers m ON m.id=p.manufacturer_id JOIN organizations s ON s.id=c.organization_id
- LEFT JOIN vehicle_variants x ON x.id=c.variant_id`;
+ LEFT JOIN vehicle_variants x ON x.id=c.variant_id${
+   buyer
+     ? ` LEFT JOIN vehicles v ON v.id=c.selected_vehicle AND v.owner_id=o.buyer_id
+        AND v.variant_id=c.variant_id AND v.archived_at IS NULL
+       LEFT JOIN maintenance_records installed ON installed.vehicle_id=v.id AND installed.source_order=o.id`
+     : ''
+ }`;
 const present = o => ({
   ...o,
   name: kinds[o.kind]

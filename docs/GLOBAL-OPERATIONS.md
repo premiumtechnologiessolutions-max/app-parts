@@ -1,6 +1,6 @@
 # Installation, safety and recovery
 
-Updated 27 December 2026. This is a review build. Keep live deployment, communications and commerce disabled until the [country gates](COUNTRY-READINESS.md) and operational acceptance are signed. The defaults support the existing Lebanon deployment. The public preview explicitly serves no application API.
+Updated 28 December 2026. This is a review build. Keep live deployment, communications and commerce disabled until the [country gates](COUNTRY-READINESS.md) and operational acceptance are signed. The defaults support the existing Lebanon deployment. The public preview explicitly serves no application API.
 
 ## Map and ownership
 
@@ -36,6 +36,8 @@ New code keeps the modular monolith. Files follow existing design tokens, Arabic
 
 Migration 0062 adds catalogue_number and indexes for compact product numbers, compact references and substring reference search. The new function is immutable, uses the caller's privileges and reads no tables. It folds only identifiers containing digits and an explicit set of Latin letters, numeric scripts and common separators. Keep the raw field for display. Index builds use the existing transactional migration runner. Schedule a write maintenance window and review available disk on a production-sized copy. On application rollback retain the indexes and function until all installations using the new queries have drained.
 
+Migration 0063 adds a nullable source_order foreign key to maintenance_records, a partial unique index and the caller-privileged add_order_installation function. Schedule the table lock and index build before updating the web processes. Existing book rows remain unlinked. Never infer an order from a date, description, engine or price. Older application versions ignore the additional column. Leave the migration applied on rollback, and disable the old order-to-book shortcut if duplicate protection is required during a rollback. Manual entries have no order key and cannot be deduplicated against a purchase.
+
 All write endpoints use the existing session, content type, application write header and rate controls. Keep the existing success and error envelope. New fields are additive. Public versioned assets remain immutable and the old LB client may omit X-Market. The deliberate safety change for unsupported dispatch is described below.
 
 | Route | Contract |
@@ -45,6 +47,8 @@ All write endpoints use the existing session, content type, application write he
 | GET /v1/shop/vehicles/years | Adds source, market and up to 50 sourced specifications per variant. Curated model years can be broad candidates. A driver's engine selection is separate from confirmed data. |
 | GET /v1/shop/parts and /v1/shop/parts/{id} | Keeps v1 fit. Adds fitBasis for documented, reviewer, supplier, unverified and incompatible. Part number search includes current OEM and manufacturer references. Side is an optional textual filter. An incompatible decision suppresses listing and blocks vehicle-bound checkout. A disagreement is never a guarantee. Queries with q or variant bypass the application memo so a withdrawn reference cannot remain eligible on the next lookup. Other lists can lag by up to 15 seconds. |
 | GET or POST /v1/me/cars/{id}/expenses, DELETE .../expenses/{expense} | Owner-only. Input fields id, category, currency, amount string, on. Read by month YYYY-MM and zero-based page. Write retry with identical UUID and payload is idempotent. |
+| GET /v1/me/orders and GET /v1/me/orders/{id} | The buyer receives vehicleId only for the exact active car still owned by the buyer and matching the ordered variant. The buyer's installation summary contains the Beirut date and costMinor as a string or null. Both fields are null for a missing or archived car. Both keys are absent from supplier responses. The 50-row buyer list prioritizes pending decisions, then other open orders, then history, newest first within each group. |
+| POST /v1/me/cars/{id}/entries | Optional orderId links an installation to one delivered order. The vehicle lock serializes removal and writes. A different buyer, wrong vehicle, absent or undelivered order returns 404. A repeat returns 409 INSTALLATION_RECORDED without changing reminders or spending. Deleting the entry permits correction. The saved cost can include labour and never changes the cash due on the order. |
 | GET or POST /v1/me/orders/{id}/cases | Body contains kind only. Repeat opens return the same case. Read is owner scoped. A queue failure leaves order tracking usable. |
 | GET /v1/admin/cases?page=1, POST /v1/admin/cases/{id} | 25 open cases per page. Excludes buyer and seller conflicts. Review action first, followed by contact_supplier, outside_terms or resolved. No customer address, contact or payment credentials. |
 | GET /v1/supplier/performance | Active membership only. Rolling 30-day placed, delivered, cancelled and awaiting counts by shop. No sales revenue, estimated profit or inferred settlement. |

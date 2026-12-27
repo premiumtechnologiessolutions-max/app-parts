@@ -74,7 +74,8 @@ export async function book({ params, query, reload }) {
           <div><p class="muted">${b.title}</p><h1>${carLabel(car)}</h1></div>
           ${carPhoto(car, { eager: true })}
         </div>
-        <a class="textlink" href="/garage/${car.id}/expenses">${w.title}</a>${c.quickLine()} ${c.topicChips()}
+        <a class="textlink" href="/garage/${car.id}/expenses">${w.title}</a>
+        <div class="stack" data-start-entry>${c.quickLine()} ${c.topicChips()}</div>
         <div data-writing></div>
         <section class="section">
           <h2>${b.next}</h2><p class="small muted">${w.personal}</p>
@@ -153,6 +154,7 @@ export async function book({ params, query, reload }) {
           asked: !!last || before || !!d.everyKm || !!d.everyMonths,
         };
         writing = { car: car.id, draft: d, key };
+        root.querySelector('[data-start-entry]').hidden = !!d.orderId;
         box.innerHTML = c.entryForm(draft, km).s;
         mountEntry(draft);
         if (still) return;
@@ -175,6 +177,7 @@ export async function book({ params, query, reload }) {
           if (e.target.closest('[data-cancel]')) {
             writing = null;
             box.innerHTML = '';
+            root.querySelector('[data-start-entry]').hidden = false;
             $('#line', root).focus();
           } else if (e.target.closest('[data-retopic]')) write({ ...typed(form), topic: null });
         });
@@ -213,7 +216,7 @@ export async function book({ params, query, reload }) {
             try {
               if (paper)
                 await api.setReminder(car.id, { ...values, everyMonths: planFor(d.topic).months[0] });
-              else await api.addEntry(car.id, values);
+              else await api.addEntry(car.id, d.orderId ? { ...values, orderId: d.orderId } : values);
             } catch (err) {
               if (err.fields) watch.mark(err.fields);
               const said = wordOf(err);

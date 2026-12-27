@@ -449,6 +449,10 @@ export const en = {
   removed: 'Removed from your garage',
   notListed: 'Car not listed? You can still search parts without adding it.',
   history: 'Car book',
+  installed: 'Installation recorded',
+  installedCost: 'Part and installation cost in USD',
+  installedHint:
+    'The amount includes delivery. Adjust it to what you paid, including labour. Check the installation date before saving.',
   installTitle: 'Installed the part?',
   installHint: 'Check the installation date, mileage and actual cost. Nothing is saved until you confirm.',
   deliveryIssue: 'Missing delivery or another issue? File a complaint',
@@ -556,6 +560,7 @@ export const en = {
       'This device belongs to a shop or an admin, so it gives no code. Use another phone for your car.',
     ENOUGH_DEVICES: 'The garage is open on 10 devices, which is the limit.',
     GARAGE_FULL: 'You have 20 cars, which is the limit. Remove one to add another.',
+    INSTALLATION_RECORDED: 'This order is already in the car book. Your changes were not saved.',
     BOOK_FULL: 'The book is full. Delete something old first.',
     INVALID_SERVICE: 'Pick what they do.',
     INVALID_PLACE_NAME: 'Write the name, at least two letters.',

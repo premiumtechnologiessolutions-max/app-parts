@@ -203,6 +203,12 @@ async function journey(lang, width) {
     await driver.locator('.trip').waitFor();
     const id = driver.url().split('/').at(-1),
       row = seller.locator('[data-order="' + id + '"]');
+    const record = (p = driver, vehicle = car.id) =>
+      p.context().request.post(base + '/v1/me/cars/' + vehicle + '/entries', {
+        headers: { 'X-App-Parts': '1' },
+        data: { orderId: id, topic: 'other', label: 'Fixture', on: today(), cost: '14.95' },
+      });
+    assert.equal((await record()).status(), 404);
     await seller.goto(base + '/supplier');
     await row.locator('[data-fee] .input').fill('2.50');
     await row.locator('[data-fee] .btn').click();
@@ -257,14 +263,52 @@ async function journey(lang, width) {
     });
     await driver.goto(base + '/orders/' + id);
     await driver.locator('[data-order-car]', { hasText: '1.6' }).waitFor();
+    assert.equal((await record(driver, second.id)).status(), 404);
+    assert.equal((await record(seller)).status(), 404);
+    const bookPath = '/v1/me/cars/' + car.id;
+    const book = () => call(driver, 'GET', bookPath);
+    assert.equal((await book()).entries.length, 0);
+    // Two tabs race the same installation. Only one record and one cost can survive.
+    const attempts = await Promise.all([record(), record()]);
+    assert.equal(attempts.filter(r => r.ok()).length, 1);
+    const duplicate = attempts.find(r => r.status() === 409);
+    assert.equal((await duplicate.json()).error.code, 'INSTALLATION_RECORDED');
+    const first = await book();
+    assert.equal(first.entries.length, 1);
+    assert.equal(first.spent[0].cost, 1495);
+    // Removing a mistaken entry allows an explicit correction.
+    await call(driver, 'DELETE', bookPath + '/entries/' + first.entries[0].id);
+    await driver.reload();
+    await driver.locator('[data-book]').waitFor();
     assert.doesNotMatch(await driver.locator('[data-order-car]').textContent(), /1\.8/);
     await snap(driver, 'delivered');
     await driver.locator('[data-book]').click();
     await driver.locator('[data-writing] form').waitFor();
     assert.equal(new URL(driver.url()).pathname, '/garage/' + car.id);
     assert.notEqual(car.id, second.id);
+    await driver.locator('[data-install-hint]').waitFor();
+    assert.equal(await driver.locator('[data-quick]').isVisible(), false);
+    assert.equal(await driver.locator('#cost').inputValue(), '14.95');
+    await driver.locator('#cost').fill(ar ? '١٩٫٩٥' : '19.95');
     await snap(driver, 'installation');
+    for (const choice of await driver.locator('[data-entry] input[type=radio][value=""]').all())
+      await choice.locator('..').click();
+    await driver.locator('[data-entry] .btn.wide').click();
+    await driver.locator('.booklog .entry').first().waitFor();
+    assert.equal((await book()).spent[0].cost, 1995);
+    const sale = (await call(seller, 'GET', '/v1/supplier/orders')).find(x => x.id === id);
+    assert.ok(sale && !Object.hasOwn(sale, 'installation') && !Object.hasOwn(sale, 'vehicleId'));
     await driver.goto(base + '/orders/' + id);
+    const saved = driver.locator('[data-installed]', { hasText: '$19.95' });
+    await saved.waitFor();
+    assert.equal(await driver.locator('[data-book]').count(), 0);
+    const receipt = await call(driver, 'GET', '/v1/me/orders/' + id);
+    assert.equal(receipt.dueMinor, '1495');
+    assert.equal(receipt.installation.costMinor, '1995');
+    if (shots) {
+      await saved.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await driver.screenshot({ path: shots + '/saved-' + label + '.png' });
+    }
     await driver.locator('[data-case=return]').click();
     await yes(driver);
     await driver.locator('[data-case-state=open]').waitFor();
@@ -281,7 +325,7 @@ async function journey(lang, width) {
     await driver.goto(base + '/garage/' + car.id + '/expenses');
     await driver.locator('[data-amount]').fill(ar ? '٤٥' : '45');
     await driver.locator('[data-expense] button').click();
-    await driver.locator('[data-summary]', { hasText: '45' }).waitFor();
+    await driver.locator('[data-summary]', { hasText: '64.95' }).waitFor();
     await snap(driver, 'expenses');
     const place = randomUUID(),
       mandate = randomUUID();
@@ -318,13 +362,14 @@ async function journey(lang, width) {
     await call(driver, 'DELETE', '/v1/me/vehicles/' + car.id);
     await driver.goto(base + '/orders/' + id);
     await driver.locator('[data-book-unlinked]').waitFor();
+    assert.equal((await call(driver, 'GET', '/v1/me/orders/' + id)).installation, null);
     assert.equal(await driver.locator('[data-book]').count(), 0);
     await driver.goto(base + '/roadside');
     await driver.locator('a[href="tel:140"]').waitFor();
     await snap(driver, 'emergency');
     console.log(
       label,
-      'country, garage, fit, offers, COD, approval priority, exact car, archived car, delivery, return review, costs, service, emergency passed',
+      'country, garage, fit, offers, COD, approval priority, exact car, concurrent installation, correction, archived car, delivery, return review, costs, service, emergency passed',
     );
   } finally {
     await Promise.all([driver, seller, admin].map(p => p.context().close()));

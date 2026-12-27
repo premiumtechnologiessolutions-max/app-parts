@@ -286,8 +286,18 @@ test('a fit question shares only selected vehicle and part descriptors', () => {
   assert.doesNotMatch(text, /PRIVATE/);
   const out = String(partCheck(p, car, { condition: 'new', fit: 'unknown' }));
   assert.match(out, /data-fit-message/);
-  assert.match(out, /&lt;script&gt;/);
-  assert.doesNotMatch(out, /<script>/);
+  // Check the exact text node in its actual wrapper, including mixed case and attributes.
+  for (const [value, escaped] of [
+    ['<script>', '&lt;script&gt;'],
+    ['<SCRIPT>', '&lt;SCRIPT&gt;'],
+    ['<ScRiPt data-label="A&B">', '&lt;ScRiPt data-label=&quot;A&amp;B&quot;&gt;'],
+  ]) {
+    const item = { ...p, references: [{ ...p.references[0], value }] };
+    const rendered = String(partCheck(item, car, { condition: 'new', fit: 'unknown' }));
+    assert.ok(rendered.includes(`<bdi dir="ltr">${escaped}</bdi>`));
+    assert.ok(rendered.includes('&lt;b&gt;'));
+    assert.equal(rendered.includes(value), false);
+  }
   assert.doesNotMatch(String(partCheck(p, car, { fit: 'incompatible' })), /data-fit-message/);
   assert.doesNotMatch(String(partCheck(p, null, { condition: 'new' })), /data-fit-message/);
 });

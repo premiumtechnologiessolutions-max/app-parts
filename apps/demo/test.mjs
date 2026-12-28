@@ -8,6 +8,8 @@ import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { models } from '../../scripts/studio/cars.js';
+import { partNames } from '../../scripts/studio/offers.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)),
   shots = process.env.SCREENSHOT_DIR;
@@ -158,6 +160,23 @@ try {
   const action = a => step('[data-action="' + a + '"]');
   const state = async () =>
     page.evaluate(async () => JSON.parse((await window.ask('driver', '/v1/me/orders')).text).data);
+  const seen = new Map();
+  const checkOverlay = async name => {
+    const modal = tour.locator('dialog[open]');
+    await modal.waitFor();
+    await snap(name);
+    assert.deepEqual(
+      await modal.evaluate(el => ({
+        overflow: el.scrollWidth - el.clientWidth,
+        small: [...el.querySelectorAll('button,a')]
+          .filter(t => t.offsetWidth < 44 || t.offsetHeight < 44)
+          .map(t => t.textContent),
+      })),
+      { overflow: 0, small: [] },
+    );
+  };
+  const displayedOffers = () =>
+    tour.locator('[data-offer]').evaluateAll(nodes => nodes.map(n => [n.dataset.offer, n.textContent]));
   for (const [width, lang, car, kind] of [
     [390, 'ar', 0, 'brake_pads'],
     [1360, 'en', 1, 'oil_filter'],
@@ -181,7 +200,32 @@ try {
     await ready();
     assert.equal(await tour.locator('html').getAttribute('lang'), lang);
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    await action('cars');
+    assert.equal(await tour.locator('[data-pick]').count(), models.length);
+    await checkOverlay(prefix + '-vehicles');
+    await page.keyboard.press('Escape');
+    await tour.locator('dialog').waitFor({ state: 'detached' });
     if (delay) {
+      // With the database request held back, exercise every starting offer and photograph.
+      for (const [i, model] of models.entries()) {
+        await action('cars');
+        await step('[data-pick="' + i + '"]');
+        const image = tour.locator('.car-photo');
+        await image.evaluate(el => el.decode());
+        assert.equal(await image.getAttribute('alt'), model.ar);
+        for (const item of Object.keys(partNames)) {
+          await step('[data-kind="' + item + '"]');
+          await action('offers');
+          const rows = await displayedOffers();
+          assert.ok(rows.length >= 2);
+          seen.set(i + '|' + item, rows);
+          await action('back');
+        }
+      }
+      assert.equal(seen.size, 36);
+      assert.equal(await page.evaluate(() => !!window.demoReady), false);
+      await action('cars');
+      await step('[data-pick="0"]');
       await step('nav [data-action=insurance]');
       await action('preview');
       assert.match(await tour.locator('.brief').textContent(), /MEDGULF/);
@@ -194,15 +238,73 @@ try {
     assert.ok((await photo.getAttribute('src')).endsWith('.jpg'));
     assert.equal(await tour.locator('html').evaluate(el => el.scrollWidth <= el.clientWidth), true);
     await snap(prefix + '-tour');
+    await action('offers');
+    const firstOffers = await displayedOffers();
+    assert.ok(firstOffers.length >= 2);
+    await snap(prefix + '-offers');
+    if (delay) {
+      await tour.locator('[data-action="place"]').click();
+      await page.locator('.resume').waitFor();
+      await page.locator('.resume').click();
+      await ready();
+      assert.deepEqual(await displayedOffers(), firstOffers);
+    }
     gate.resolve();
     await page.waitForFunction(() => window.demoReady, null, { timeout: 60000 });
     assert.equal((await state())?.length ?? 0, 0);
-    await action('offers');
+    if (delay) {
+      // Compare public listing text and offer IDs against fresh, live API reads after boot.
+      await action('back');
+      for (const [i] of models.entries()) {
+        await action('cars');
+        await step('[data-pick="' + i + '"]');
+        for (const item of Object.keys(partNames)) {
+          await step('[data-kind="' + item + '"]');
+          await action('offers');
+          assert.deepEqual(await displayedOffers(), seen.get(i + '|' + item));
+          await action('back');
+        }
+      }
+      await action('cars');
+      await step('[data-pick="0"]');
+      await step('[data-kind="brake_pads"]');
+      await action('offers');
+      assert.deepEqual(await displayedOffers(), firstOffers);
+      console.log('All 36 vehicle and part combinations matched the loaded shop');
+      const offer = await tour.locator('[data-offer][aria-pressed=true]').getAttribute('data-offer');
+      const setStatus = async status =>
+        page.evaluate(
+          async ({ offer, status }) => {
+            const url = '/v1/supplier/offers/' + offer;
+            const { version } = JSON.parse((await window.ask('shop', url)).text).data;
+            return (
+              await window.ask('shop', url + '/status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-App-Parts': '1' },
+                body: JSON.stringify({ version, status }),
+              })
+            ).status;
+          },
+          { offer, status },
+        );
+      assert.equal(await setStatus('paused'), 200);
+      await tour.locator('[data-action=place]').click();
+      await tour.locator('#alert').filter({ hasText: 'تغيّر العرض' }).waitFor();
+      assert.equal((await state())?.length ?? 0, 0);
+      assert.equal(await setStatus('active'), 200);
+      await action('offers');
+    }
     assert.ok((await tour.locator('[data-offer]').count()) >= 2);
+    const region = width === 390 ? 'south' : width === 320 ? 'keserwan_jbeil' : 'bekaa';
+    assert.equal(await tour.locator('[name=destination] option').count(), 9);
+    await tour.locator('[name=destination]').selectOption(region);
+    await step('[data-offer][aria-pressed=true]');
+    assert.equal(await tour.locator('[name=destination]').inputValue(), region);
     await action('place');
     assert.match(await tour.locator('[data-stock]').textContent(), /1 (reserved|محجوز)/);
     const [before] = await state();
     assert.equal(before.state, 'processing');
+    assert.equal(before.governorate, region);
     await step('[data-fee="5.00"]');
     if (width === 390) {
       await turn('shop');
@@ -241,8 +343,27 @@ try {
     }
     assert.equal((await state())[0].state, width === 320 ? 'cancelled' : 'delivered');
     await step('nav [data-action=insurance]');
+    await action('providers');
+    await checkOverlay(prefix + '-comparison');
+    assert.equal(await tour.locator('[data-choose]').count(), 4);
+    assert.equal(await tour.locator('.provider-list a[href^="https://"]').count(), 5);
+    await step('[data-choose=adir]');
+    assert.equal(await tour.locator('.cost').count(), 0);
+    await step('[data-provider=medgulf]');
+    await action('cars');
+    await step('[data-pick="7"]');
+    await action('preview');
+    assert.match(await tour.locator('.brief').textContent(), /Honda Civic 2022/);
+    await step('nav [data-action=parts]');
+    assert.ok((await tour.locator('.vehicle').textContent()).includes(String(models[car].year)));
+    await step('nav [data-action=insurance]');
+    await action('cars');
+    await step('[data-pick="' + car + '"]');
     await step('[data-tier="1"]');
     assert.match(await tour.locator('.delta').textContent(), /250,000/);
+    await action('providers');
+    assert.match(await tour.locator('.provider-list article').first().textContent(), /750,000/);
+    await step('[data-dismiss]');
     await action('preview');
     const brief = await tour.locator('.brief').textContent();
     assert.match(brief, /MEDGULF/);
@@ -278,6 +399,9 @@ try {
   await ready();
   assert.equal(await tour.locator('nav [data-action=insurance]').getAttribute('aria-pressed'), 'true');
   assert.equal(await tour.locator('.cost').count(), 0);
+  await action('providers');
+  assert.doesNotMatch(await tour.locator('.provider-list').textContent(), /\$|RTF/);
+  await step('[data-dismiss]');
   assert.deepEqual(errors, []);
   console.log(`The demo works at ${process.env.BASE_URL ?? 'dist/demo'}`);
 } catch (err) {

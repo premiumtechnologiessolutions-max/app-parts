@@ -60,7 +60,7 @@ body {
 }
 .sides button[aria-pressed='true'] {
   background: var(--color-red-deep);
-  color: var(--color-on-fill);
+  color: var(--color-white);
 }
 .sides button:disabled {
   opacity: 0.45;
@@ -138,14 +138,19 @@ figcaption a {
   align-items: center;
   min-height: 44px;
 }
+.resume,
 .retry {
   background: var(--color-red-deep);
-  color: var(--color-on-fill);
+  color: var(--color-white);
   padding: 12px 22px;
   border: none;
   font: inherit;
   border-radius: 12px;
   cursor: pointer;
+}
+.resume {
+  background: var(--color-mist);
+  color: var(--color-ink);
 }
 .wait h1 {
   font-size: 27px;

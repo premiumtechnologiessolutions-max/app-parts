@@ -13,20 +13,33 @@ let server, quiet, current;
 // Only a feature which actually needs it waits for the remaining download.
 async function waitForStock() {
   if (!server) {
-    $('.wait').hidden = false;
-    $('.wait h1').textContent = tr('عم نحضّر العروض', 'Loading the catalogue');
-    $('[data-note]').textContent = tr(
-      'اختياراتك محفوظة بهالجولة.',
-      'Your selections are saved for this visit.',
-    );
-    if ($('.retry').hidden)
-      $('[data-what]').textContent = tr(
-        'أول زيارة بتنزل حوالي ١٢ ميغابايت.',
-        'About 12 MB on your first visit.',
+    const wait = $('.wait'),
+      resume = $('.resume');
+    wait.hidden = false;
+    wait.querySelector('figure').hidden = true;
+    if ($('.retry').hidden) {
+      $('.wait h1').textContent = tr('عم نجهّز المخزون', 'Loading demo stock');
+      $('[data-note]').textContent = tr(
+        'ما تسجّل أي طلب بعد. فيك ترجع للجولة وتخلّي التحميل يكمّل.',
+        'No order has been placed. Return to the tour to keep browsing while it loads.',
       );
+      showDownload(bar.parentNode.getAttribute('aria-valuenow') || '0');
+    }
     for (const f of frames.values()) f.inert = true;
     for (const b of sides) b.disabled = true;
-    await boot;
+    resume.textContent = tr('ارجع للجولة', 'Back to tour');
+    resume.hidden = false;
+    resume.focus();
+    const cancelled = new Promise(resolve => {
+      resume.onclick = () => {
+        wait.hidden = true;
+        for (const f of frames.values()) f.inert = false;
+        for (const b of sides) b.disabled = false;
+        frames.get(current)?.focus();
+        resolve(false);
+      };
+    });
+    return Promise.race([boot.then(() => (server ? true : cancelled)), cancelled]);
   }
   return !!server;
 }
@@ -72,7 +85,7 @@ window.demoStorage = memory();
 window.demoForms = Object.fromEntries(sides.map(b => [b.dataset.side, memory()]));
 window.demoStorage.setItem('ap.lang', lang);
 window.ask = async (side, path, options = {}) => {
-  if (!server && !(await waitForStock())) return { status: 503, text: '{}' };
+  if (!server && !(await waitForStock())) return { status: 409, text: '{"error":{"code":"DEMO_CANCELLED"}}' };
   const answer = await server.ask(side, path, options);
   if (
     (side === 'driver' || side === 'tour') &&
@@ -141,12 +154,18 @@ $('[data-note]').textContent = tr(
   'Sample shops and orders. Reload the page to start fresh.',
 );
 $('[data-what]').textContent = tr('أول زيارة بتنزل حوالي ١٢ ميغابايت.', 'About 12 MB on your first visit.');
+function showDownload(p) {
+  $('[data-what]').textContent =
+    Number(p) === 100
+      ? tr('عم نشغّل الكتالوغ…', 'Opening the catalogue…')
+      : tr('أول زيارة · حوالي ١٢ ميغابايت', 'First visit · about 12 MB') + ' · ' + p + '%';
+}
 const tell = part => {
   const p = Math.round(part * 100);
   bar.style.width = p + '%';
   bar.parentNode.setAttribute('aria-valuenow', p);
   $('.sides').style.setProperty('--progress', p + '%');
-  if (p === 100) $('[data-what]').textContent = tr('عم نجهّز السيارات والعروض…', 'Preparing cars and offers…');
+  if (!$('.wait').hidden) showDownload(p);
 };
 if (startSide === 'tour') {
   $('.wait').hidden = true;

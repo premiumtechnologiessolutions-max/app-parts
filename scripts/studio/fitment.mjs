@@ -2,7 +2,7 @@ import { carId } from '../../packages/catalog/variants.mjs';
 import { models } from './cars.js';
 
 export async function prepareFitment(db) {
-  // These three demonstration years belong to the pictured generations. Never infer a real fit from a photograph.
+  // Synthetic evidence for the guided demo only. Never infer a real fit from a photograph.
   for (const car of models) {
     const variant = carId(car.make, car.model, car.year);
     await db.query(

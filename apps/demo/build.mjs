@@ -21,6 +21,8 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { countrySite } from '../api/src/country-site.mjs';
 import { market, markets } from '../../packages/domain/src/market.mjs';
 import { prepareFitment } from '../../scripts/studio/fitment.mjs';
+import { models } from '../../scripts/studio/cars.js';
+import { catalogue } from './catalogue.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)),
   here = join(root, 'apps/demo'),
@@ -55,6 +57,7 @@ for (const script of ['migrate', 'import-cars', 'seed-demo'])
   );
 const db = await PGlite.create(dir, { extensions: { pg_trgm } });
 await prepareFitment(db);
+const listings = await catalogue(db);
 // The log of how it was filled is three times its size and of no use to a visitor.
 const shrink = ['CHECKPOINT', 'SELECT pg_switch_wal()'];
 for (const step of [
@@ -191,7 +194,11 @@ writeFileSync(
 const tourSource = change(
   readFileSync(join(studio, 'demo.js'), 'utf8'),
   [/from '\/js\//g, "from './js/"],
-  ['src="/img/insurance/${p.logo}"', 'src="${logos[p.logo]}"'],
+  [
+    'const openingOffers = null;',
+    'const openingOffers = () => parent.demoReady ? null : ' + JSON.stringify(listings) + '[active][kind];',
+  ],
+  [/src="\/img\/insurance\/\$\{p\.logo\}"/g, 'src="${logos[p.logo]}"'],
   [/\bsessionStorage\b/g, 'parent.demoForms.tour'],
   [
     'async function restore() {',
@@ -214,9 +221,11 @@ await build({
     {
       name: 'tour-assets',
       setup(b) {
-        b.onResolve({ filter: /^\.\/cars\.js$/ }, () => ({ path: join(studio, 'cars.js') }));
+        b.onResolve({ filter: /^\.\/(cars|offers)\.js$/ }, args => ({ path: join(studio, args.path) }));
         b.onLoad({ filter: /[\\/]visuals\.js$/ }, ({ path }) => {
-          const badges = images('makes', ['bmw.png', 'toyota.png', 'kia.png']);
+          const badges = images('makes', [
+            ...new Set(models.map(c => c.make.toLowerCase().replace(/[^a-z0-9]/g, '') + '.png')),
+          ]);
           const parts = images('parts', ['oil_filter.webp', 'brake_pads.webp', 'headlamp.webp']);
           const visuals = change(
             readFileSync(path, 'utf8'),

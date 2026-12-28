@@ -1,10 +1,16 @@
 import { html } from '/js/html.js';
 import { api } from '/js/api.js';
 import { store } from '/js/store.js';
+import { t } from '/js/i18n.js';
+import { governorates } from '/js/domain/contact.mjs';
 import { icon, logo, makeLogo, modelId, partPhoto } from '/js/visuals.js';
 import { usdText } from '/js/domain/money.mjs';
 import { plans, example, tierChange } from '/js/insurance-data.js';
 import { models } from './cars.js';
+import { findPart, partNames, validSelection } from './offers.js';
+
+// The Vercel build supplies the opening offers from the seeded database until it is ready in this tab.
+const openingOffers = null;
 
 const main = document.querySelector('main'),
   alertBox = document.querySelector('#alert');
@@ -29,6 +35,8 @@ const step = () =>
 const key = '961.rehearsal.v1';
 let stock;
 let active = 0,
+  destination = 'beirut',
+  insuranceCar,
   kind = 'brake_pads',
   part,
   selected,
@@ -42,13 +50,9 @@ let active = 0,
   preview = false,
   tier = 0;
 let insurance = location.hash === '#insurance';
-const car = () => models[active];
+const selectedCar = () => (insurance && insuranceCar != null ? insuranceCar : active);
+const car = () => models[selectedCar()];
 const modelName = c => tr(c.ar, c.make + ' ' + c.model);
-const partNames = {
-  brake_pads: ['كوليهات بريك', 'Brake pads'],
-  oil_filter: ['فلتر زيت', 'Oil filter'],
-  headlamp: ['ضوّ أمامي', 'Headlamp'],
-};
 const shops = { الدورة: 'Dora', زحلة: 'Zahle', صيدا: 'Saida' };
 const supplier = o => {
   const place = o.supplier.split('، ').at(-1);
@@ -60,12 +64,16 @@ const button = (action, label, cls = 'primary') =>
   html`<button type="button" class="${cls}" data-action="${action}">${label}${cls === 'primary' ? icon('next') : ''}</button>`;
 const carRow = c =>
   html`<div class="vehicle" aria-live="polite">${makeLogo(c.make)}<div><strong>${modelName(c)}</strong><span>${c.year} · ${tr('لبنان', 'Lebanon')}</span></div></div>`;
+const changeCar = () =>
+  html`<button type="button" data-action="cars" aria-haspopup="dialog" class="switch-car">${icon('pen')}${tr('غيّر السيارة', 'Change car')}</button>`;
 const chosen = () => part.offers.find(o => o.id === selected);
 const save = () =>
   sessionStorage.setItem(
     key,
     JSON.stringify({
       active,
+      destination,
+      insuranceCar,
       kind,
       selected,
       requestId,
@@ -82,26 +90,19 @@ const reset = () => {
   fee = '2.50';
   save();
 };
-const lookup = async () => {
-  const c = car();
+const lookup = async (c = car()) => {
   variant = (await api.years(c.make, c.model)).find(x => x.year === c.year);
   if (!variant) throw Error('Missing vehicle');
 };
 async function offers() {
-  await lookup();
-  const results = await api.parts({ variant: variant.id, kind, fit: 'reviewed' });
-  const matches = results.items
-    .filter(i => i.fit === 'verified' && i.offers)
-    .sort((a, b) => b.offers - a.offers || a.partNumber.localeCompare(b.partNumber));
-  for (const match of matches) {
-    const details = await api.part(match.id, variant.id);
-    if (details.fit !== 'verified' || !details.offers.length) continue;
-    part = details;
-    selected = (details.offers.find(x => x.condition === 'new') || details.offers[0]).id;
-    save();
-    return;
+  const initial = openingOffers?.();
+  if (initial) part = initial;
+  else {
+    await lookup();
+    part = await findPart(api, variant.id, kind);
   }
-  throw Error('No reviewed offers');
+  selected = (part.offers.find(x => x.condition === 'new') || part.offers[0]).id;
+  save();
 }
 async function loadGarage() {
   const config = await api.config();
@@ -121,6 +122,14 @@ async function useVehicle() {
 }
 async function place() {
   const o = chosen();
+  // Recheck even if the shop changed price or fit in another view. A retry keeps its idempotency key.
+  if (!requestId) {
+    await lookup();
+    const fresh = await api.part(part.id, variant.id);
+    if (!validSelection(part, fresh, selected))
+      throw Object.assign(Error('Check the offer'), { code: 'OFFER_CHANGED' });
+    part = fresh;
+  }
   const vehicle = await useVehicle();
   requestId ??= crypto.randomUUID();
   save();
@@ -133,11 +142,11 @@ async function place() {
     vehicleId: vehicle.id,
     fullName: '961 Demo',
     phone: '01 000 029',
-    governorate: 'beirut',
-    address: 'Beirut · Demo only',
+    governorate: destination,
+    address: '961 Demo · ' + t.gov[destination],
     note: '',
   });
-  sessionStorage.setItem(key, JSON.stringify({ active, kind, id: result.id }));
+  sessionStorage.setItem(key, JSON.stringify({ active, insuranceCar, destination, kind, id: result.id }));
   await updateOrder(result.id);
   save();
 }
@@ -196,31 +205,37 @@ function hero() {
   return html`<div class="poster ${insurance ? 'coast' : ''}">${
     insurance
       ? html`<div class="scenic"><span>${tr('بيروت · لبنان', 'Beirut · Lebanon')}</span><h2>${tr('شو بتغطّي البوليصة؟', 'What does the policy cover?')}</h2><p>${tr('قارن سقف التغطية والتحمّل والاستثناءات قبل ما تختار.', 'Compare limits, deductibles and exclusions before deciding.')}</p></div>`
-      : html`<div class="poster-title">${carRow(c)}<span class="plate" dir="ltr"><b>LB</b>961</span></div>
+      : html`<div class="poster-title">${carRow(c)}${step() === 'cars' ? changeCar() : html`<span class="plate" dir="ltr"><b>LB</b>961</span>`}</div>
  <div class="camera"><img class="car-photo" fetchpriority="high" src="/img/models/${id}.jpg" alt="${modelName(c)}"></div>
  <div class="caption"><a aria-label="${tr('مصدر صورة الموديل', 'Model photo credit')}" href="/photos?car=${id}" target="_blank" rel="noopener">© <span>${tr('صورة مرجعية للموديل', 'Model reference photo')} ↗</span></a>${icon('home')}</div>`
   }
- ${step() === 'cars' && !insurance ? '' : html`<div class="poster-detail">${insurance ? carRow(c) : html`${partPhoto(kind)}<div><strong>${tr(...partNames[kind])}</strong><span dir="ltr">${order?.partNumber ?? part?.partNumber}</span></div>`}</div>`}</div>`;
+ ${step() === 'cars' && !insurance ? '' : html`<div class="poster-detail">${insurance ? html`${carRow(c)}${!preview ? changeCar() : ''}` : html`${partPhoto(kind)}<div><strong>${tr(...partNames[kind])}</strong><span dir="ltr">${order?.partNumber ?? part?.partNumber}</span></div>`}</div>`}</div>`;
 }
 const title = (text, detail) => html`<h1 tabindex="-1">${text}</h1><p class="sub">${detail}</p>`;
 function start() {
+  const shortlist = [0, 1, active > 2 ? active : 2];
   return html`${title(tr('شو بدها سيّارتك؟', 'What does your car need?'), tr('اختار سيارة وقطعة، ومنفرجيك العروض المتوفّرة إلها.', 'Pick a car and a part to see available offers.'))}
- <div class="choices" role="group" aria-label="${tr('السيارة', 'Vehicle')}">${models.map((c, i) => html`<button data-car="${i}" aria-label="${c.make} ${c.model} ${c.year}" aria-pressed="${String(i === active)}">${makeLogo(c.make)}<span><bdi>${c.make}</bdi></span></button>`)}</div>
+ <div class="choices" role="group" aria-label="${tr('السيارة', 'Vehicle')}">${shortlist.map(i => {
+   const c = models[i];
+   return html`<button data-car="${i}" aria-label="${c.make} ${c.model} ${c.year}" aria-pressed="${String(i === active)}">${makeLogo(c.make)}<span><bdi>${c.make === 'Mercedes-Benz' ? 'Mercedes' : c.make}</bdi></span></button>`;
+ })}</div>
  <div class="choices kinds" role="group" aria-label="${tr('نوع القطعة', 'Part type')}">${Object.entries(partNames).map(([id, name]) => html`<button data-kind="${id}" aria-pressed="${String(id === kind)}">${partPhoto(id)}${tr(...name)}</button>`)}</div>
  ${button('offers', tr('شوف العروض', 'Compare offers'))}`;
 }
 function compare() {
-  return html`${title(tr('من أيّ مورّد؟', 'Choose a supplier'), tr('كلّ العروض لنفس رقم القطعة. التوافق بهالجولة تجريبي.', 'Same part number across offers. Fitment is illustrative.'))}
+  return html`${title(tr('من أيّ مورّد؟', 'Choose a supplier'), tr('نفس رقم القطعة. التوافق للتجربة بس.', 'Same part number. Sample fitment only.'))}
  <div class="offers" role="group" aria-label="${tr('العروض', 'Offers')}">${part.offers.map(o => html`<button aria-pressed="${String(o.id === selected)}" data-offer="${o.id}"><span class="radio"></span><span><strong>${supplier(o)}</strong><small>${conditions(o)} · ${o.available} ${tr('بالمخزون', 'in stock')}</small></span><strong>${money(o.unitMinor)}</strong></button>`)}</div>
- <p class="note">${tr('طلب تجريبي لبيروت. إذا في بدل توصيل، إنت بتوافق عَ المجموع قبل الشحن.', 'Demo order to Beirut. If delivery costs extra, you approve the new total before shipping.')}</p>
- ${button('place', tr('ابعت الطلب التجريبي', 'Place demo order'))}${button('back', tr('غيّر السيارة أو القطعة', 'Change car or part'), 'plain')}`;
+ <label class="destination">${icon('pin')}<span>${tr('التوصيل', 'Deliver to')}</span>
+ <select name="destination" ${requestId ? html`disabled` : ''}>${governorates.map(g => html`<option value="${g}" ${g === destination ? html`selected` : ''}>${t.gov[g]}</option>`)}</select></label>
+ <p class="note">${tr('السعر قبل التوصيل. بتوافق عَ أي زيادة قبل الشحن.', 'Price before delivery. You approve any extra fee before shipping.')}</p>
+ <button type="button" class="primary" data-action="place"><span>${tr('اطلب للتجربة', 'Place demo order')}</span>${money(chosen().unitMinor)}${icon('next')}</button>${button('back', tr('غيّر السيارة أو القطعة', 'Change car or part'), 'plain')}`;
 }
 function desk() {
   const phase = step(),
     seller = ['placed', 'agreed', 'sent'].includes(phase);
   const text = {
     placed: [
-      tr('قدّيش التوصيل لبيروت؟', 'Delivery fee to Beirut?'),
+      tr('قدّيش كلفة التوصيل؟', 'How much is delivery?'),
       tr(
         'وصلك طلب قطعة واحدة. إذا في كلفة توصيل، السائق لازم يوافق عَ المجموع قبل الشحن.',
         'One part ordered. If delivery costs extra, the driver must approve the new total before shipping.',
@@ -288,20 +303,23 @@ function desk() {
  ${sending ? html`<div class="choices fees" role="group" aria-label="${tr('بدل التوصيل', 'Delivery fee')}">${Object.entries(delivery).map(([f, n]) => html`<button data-fee="${f}" aria-pressed="${String(fee === f)}">${n ? money(n) : tr('مجّاني', 'Free')}</button>`)}</div>` : ''}
  <dl class="bill">
  <div><dt>${supplier(order)} · ${conditions(order)}</dt><dd>${money(order.totalMinor)}</dd></div>
- <div><dt>${tr('توصيل لبيروت', 'Delivery to Beirut')}</dt><dd>${money(sending ? delivery[fee] : (order.deliveryMinor ?? 0))}</dd></div>
+ <div><dt>${tr('التوصيل', 'Delivery')} · ${t.gov[order.governorate]}</dt><dd>${money(sending ? delivery[fee] : (order.deliveryMinor ?? 0))}</dd></div>
  <div aria-live="polite"><dt>${tr('المجموع', 'Total')}</dt><dd>${money(amount)}</dd></div>
  </dl>
  ${button(text[2], text[3])}
  ${sending ? button('cancel', tr('إلغاء الطلب كسائق', 'Cancel as driver'), 'plain') : phase === 'confirmed' ? html`${button('cancel', tr('ارفض الكلفة وألغِ الطلب', 'Decline total and cancel order'), 'plain')}${button('declined', tr('جرّب الإلغاء من جهة المورّد', 'Simulate supplier cancellation'), 'plain')}` : phase === 'done' ? html`<div class="ends"><a href="/orders/${order.id}" target="_blank" rel="noopener">${tr('سجلّ الطلب', 'Order history')}</a>${button('reset', tr('جولة جديدة', 'Start again'), 'plain')}</div>` : ''}`;
 }
 
-function coverage() {
-  const types = {
+function coverTypes() {
+  return {
     b: tr('إلزامي', 'Mandatory'),
     m: tr('ضدّ الغير', 'Third party'),
     t: tr('خسارة كلّية', 'Total loss'),
     a: tr('شامل', 'All risks'),
   };
+}
+function coverage() {
+  const types = coverTypes();
   const hints = {
     b: tr(
       'للإصابات الجسدية عند الغير. تصليح سيارتك مش مشمول.',
@@ -320,7 +338,7 @@ function coverage() {
       'Check deductibles, exclusions, dealer repairs and theft cover.',
     ),
   };
-  const source = example(provider, cover, car().make === 'Kia' ? 'suv' : 'sedan');
+  const source = example(provider, cover, car().body);
   if (!source || tier >= source.amounts.length) tier = 0;
   const delta = source && tierChange(source, tier);
   const companies = Object.entries(plans).filter(([, p]) => p.covers.includes(cover));
@@ -371,7 +389,7 @@ function coverage() {
   }
   return html`${title(tr('أي تغطية بتناسبك؟', 'Which cover do you need?'), hints[cover])}
  <div class="choices covers" role="group" aria-label="${tr('نوع التغطية', 'Coverage type')}">${Object.entries(types).map(([id, n]) => html`<button aria-pressed="${String(id === cover)}" data-cover="${id}">${n}</button>`)}</div>
- <p class="available-cover" id="companies">${tr('اختار شركة من الدليل', 'Select a listed company')}</p>
+ <div class="row provider-head"><p class="available-cover" id="companies">${tr('اختار شركة', 'Choose an insurer')}</p><button type="button" data-action="providers" aria-haspopup="dialog">${tr('قارن الشركات', 'Compare insurers')}${icon('next')}</button></div>
  <div role="group" aria-labelledby="companies" class="companies">${companies.map(([id, p]) => html`<button class="logo-${id}" data-provider="${id}" aria-pressed="${String(id === provider)}"><img src="/img/insurance/${p.logo}" alt="${p.name}"></button>`)}</div>
  ${
    source
@@ -419,6 +437,9 @@ async function restore() {
   )
     return;
   active = saved.active;
+  destination = governorates.includes(saved.destination) ? saved.destination : 'beirut';
+  insuranceCar =
+    Number.isInteger(saved.insuranceCar) && models[saved.insuranceCar] ? saved.insuranceCar : undefined;
   kind = saved.kind;
   if (
     ['b', 'm', 't', 'a'].includes(saved.cover) &&
@@ -436,7 +457,7 @@ async function restore() {
     return;
   }
   if (saved.partId) {
-    await lookup();
+    await lookup(models[active]);
     const item = await api.part(saved.partId, variant.id);
     const match = item.offers.find(o => o.id === saved.selected);
     if (!match || item.fit !== 'verified' || item.kind !== kind) {
@@ -466,6 +487,12 @@ async function change(b) {
     await useVehicle();
     save();
     focus = '.directory';
+  } else if (d.choose) {
+    if (!plans[d.choose]?.covers.includes(cover)) return;
+    if (provider !== d.choose) tier = 0;
+    provider = d.choose;
+    save();
+    focus = '[data-provider="' + provider + '"]';
   } else if (d.cover || d.provider || d.tier != null) {
     if (d.cover) {
       cover = d.cover;
@@ -474,8 +501,15 @@ async function change(b) {
     if (d.provider) provider = d.provider;
     tier = Number(d.tier ?? 0);
     save();
-  } else if (d.car != null) {
-    active = Number(d.car);
+  } else if (d.car != null || d.pick != null) {
+    const index = Number(d.car ?? d.pick);
+    if (!models[index]) return;
+    if (insurance && (order || part)) insuranceCar = index;
+    else {
+      active = index;
+      insuranceCar = undefined;
+    }
+    if (d.pick != null) focus = '[data-action="cars"]';
     save();
   } else if (d.kind) {
     kind = d.kind;
@@ -507,18 +541,28 @@ async function run(b) {
     const focus = b ? await change(b) : await restore();
     draw(focus);
   } catch (e) {
-    if (e.status === 404 || e.status === 401 || e.code === 'OFFER_UNAVAILABLE' || e.code === 'OFFER_CHANGED')
-      reset();
+    if (e.code === 'DEMO_CANCELLED') {
+      b?.removeAttribute('aria-disabled');
+      b?.focus();
+      return;
+    }
+    const offerChanged = ['OFFER_UNAVAILABLE', 'OFFER_CHANGED'].includes(e.code);
+    if (e.status === 404 || e.status === 401 || offerChanged) reset();
     try {
       await restore();
     } catch {
       /* Keep the last known state while offline. */
     }
     draw();
-    alertBox.textContent = tr(
-      'تأكّد من الاتصال وحدّث الطلب قبل ما تكمّل.',
-      'Check your connection and refresh the order before continuing.',
-    );
+    alertBox.textContent = offerChanged
+      ? tr(
+          'تغيّر العرض. ما تسجّل طلب جديد. راجع السعر والمخزون وجرّب من جديد.',
+          'Offer changed. No new order was placed. Review the price and stock before trying again.',
+        )
+      : tr(
+          'تأكّد من الاتصال وحدّث الطلب قبل ما تكمّل.',
+          'Check your connection and refresh the order before continuing.',
+        );
     alertBox.tabIndex = -1;
     alertBox.focus();
   } finally {
@@ -526,8 +570,49 @@ async function run(b) {
     inFlight = false;
   }
 }
+function showChoices(cars) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'chooser';
+  dialog.setAttribute('aria-labelledby', 'dialog-title');
+  dialog.setAttribute('aria-describedby', 'dialog-note');
+  const types = coverTypes();
+  const options = cars
+    ? html`<div class="car-grid">${models.map((c, i) => html`<button type="button" data-pick="${i}" aria-pressed="${String(i === selectedCar())}"><img src="/img/models/${modelId(c)}.jpg" alt=""><span><strong>${modelName(c)}</strong><small dir="ltr">${c.year}</small></span>${i === selectedCar() ? icon('check') : ''}</button>`)}</div>`
+    : html`<div class="provider-list">${Object.entries(plans)
+        .filter(([, p]) => p.covers.includes(cover))
+        .sort(([a], [b]) => Number(b === provider) - Number(a === provider))
+        .map(([id, p]) => {
+          const sample = example(id, cover, car().body);
+          const level = sample && id === provider && sample.amounts[tier] != null ? tier : 0;
+          return html`<article><div class="row"><strong class="insurer-name"><img class="logo-${id}" src="/img/insurance/${p.logo}" alt=""><bdi>${p.name}</bdi></strong><a href="${p.url}" target="_blank" rel="noopener noreferrer" aria-label="${tr('مصدر التغطيات', 'Coverage source')} · ${p.name}">${tr('المصدر', 'Source')} ↗</a></div>
+        <p>${[...p.covers].map(code => types[code]).join(' · ')}</p>
+        <div class="row quote-line"><span>${sample ? html`${tr('مثال سنوي', 'Annual example')} <bdi dir="ltr">$${sample.amounts[level]}</bdi><br>${tr('سقف', 'Limit')} <bdi dir="ltr">$${sample.limits[level].toLocaleString('en-US')}</bdi> <a href="${sample.source}" target="_blank" rel="noopener noreferrer">RTF ↗</a>` : tr('السعر بطلب عرض', 'Request a price')}</span><button type="button" aria-pressed="${String(id === provider)}" aria-label="${tr('اختار', 'Select')} ${p.name}" data-choose="${id}">${id === provider ? icon('check') : ''}${id === provider ? tr('مختارة', 'Selected') : tr('اختار', 'Select')}</button></div></article>`;
+        })}</div>`;
+  dialog.innerHTML =
+    html`<div class="row chooser-head"><h2 id="dialog-title">${cars ? tr('اختار سيّارتك', 'Choose your car') : tr('شركات التأمين', 'Compare insurers')}</h2><button type="button" data-dismiss aria-label="${tr('سكّر', 'Close')}" autofocus>×</button></div>
+  <p id="dialog-note">${cars ? tr('سيّارات الجولة · الصور مرجع للموديل.', 'Tour vehicles · Model reference photos.') : html`<strong>${types[cover]} · ${modelName(car())}</strong><br>${tr('منعرض التغطيات المذكورة بمصادرنا لكل شركة. أكّد الشروط والسعر مع الشركة.', 'Other listed cover is shown for each insurer. Confirm terms and pricing with the insurer.')}`}</p>${options}`.s;
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+document.addEventListener('change', e => {
+  if (e.target.name !== 'destination') return;
+  if (inFlight || requestId || !governorates.includes(e.target.value)) {
+    e.target.value = destination;
+    return;
+  }
+  destination = e.target.value;
+  save();
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
+  if (!b || inFlight) return;
+  const dialog = b.closest('dialog');
+  if (dialog) {
+    dialog.close();
+    if (b.hasAttribute('data-dismiss')) return;
+  }
+  if (['cars', 'providers'].includes(b.dataset.action)) return showChoices(b.dataset.action === 'cars');
   if (b?.dataset.action === 'print') window.print();
   else if (b) void run(b);
 });

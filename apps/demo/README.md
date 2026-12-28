@@ -21,7 +21,13 @@ npm run test:demo
 npm run demo:stage
 ```
 
-The build runs the migrations, vehicle import and fictional catalogue seed against an embedded, disposable database. It excludes the service worker, legacy vehicle illustrations and the local studio server. The tour and insurance draft are usable while the compressed database loads. The full database requires WebAssembly and DecompressionStream. See docs/DEMO-STUDIO.md for the separate loopback-only presentation.
+The build runs the migrations, vehicle import and fictional catalogue seed against an embedded, disposable database. It excludes the service worker, legacy vehicle illustrations and the local studio server. The full database requires WebAssembly and DecompressionStream. See docs/DEMO-STUDIO.md for the separate loopback-only presentation.
+
+The tour opens with 12 photographed model references, three part categories and a choice of nine Lebanese delivery governorates. The insurer comparison lists only product categories documented for the selected type. Only eligible, unexpired price examples appear. Quote requests stay in the browser.
+
+During the build, the shop reads all 36 car and part combinations from the same embedded database. The tour uses those public listing fields while the rest of the database loads. The full shop takes over as soon as it is ready. Before placing an order, the demo reads fit, stock, condition, price, supplier and version again. A changed offer requires a new selection. The database enforces stock and version constraints on the write. Returning to the tour during loading cancels the pending action.
+
+The local browser test holds the database download, compares all 36 opening results to the loaded shop, then pauses an offer to confirm that a stale selection cannot place an order. Browser tests also check both languages, vehicle and quote changes, expiry, role switching, inventory, cancellation and delivery.
 
 ## Publish an approved release
 

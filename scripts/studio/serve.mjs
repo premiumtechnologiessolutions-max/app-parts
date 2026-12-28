@@ -141,6 +141,7 @@ const files = new Map([
   ['/demo.css', ['demo.css', 'text/css']],
   ['/demo.js', ['demo.js', 'text/javascript']],
   ['/cars.js', ['cars.js', 'text/javascript']],
+  ['/offers.js', ['offers.js', 'text/javascript']],
 ]);
 async function boot() {
   await owner.connect();

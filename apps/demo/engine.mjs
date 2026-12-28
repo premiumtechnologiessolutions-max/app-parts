@@ -130,11 +130,13 @@ export async function start(pieces, tell) {
     const order = JSON.parse(result.text).data;
     if (order.id !== id || order.version !== version) return fail(409);
     if (step === 'stock') {
-      const offers = await ask('shop', '/v1/supplier/offers');
-      if (offers.status !== 200) return offers;
-      const matches = JSON.parse(offers.text).data.filter(
-        row =>
-          row.supplier === order.supplier && row.partId === order.partId && row.condition === order.condition,
+      // The inbox spans three shops and the general list stops at 500. Read the exact reservation.
+      const { rows: matches } = await client.query(
+        `SELECT i.on_hand::int AS "onHand",i.reserved::int AS reserved
+          FROM order_lines l
+          JOIN inventory_reservations r ON r.id=l.reservation_id
+          JOIN inventory i ON i.offer_id=r.offer_id WHERE l.order_id=$1`,
+        [id],
       );
       if (matches.length !== 1) return fail(409);
       const { onHand, reserved } = matches[0];

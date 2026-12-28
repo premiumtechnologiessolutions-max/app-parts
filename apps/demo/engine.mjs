@@ -12,44 +12,120 @@ globalThis.Buffer ??= {
   from: (s, how) => (how === 'hex' ? Uint8Array.from(s.match(/../g), x => parseInt(x, 16)) : text.encode(s)),
 };
 
-/** Brings the pieces and unpacks them, telling how much of the whole is here. */
+// Each part has a release-independent URL. Check it before unpacking it and retry only the missing part.
+// Limit parallel requests to leave room for photos and keep the progress counter monotonic.
 async function bring(pieces, tell) {
-  const whole = pieces.reduce((n, p) => n + p.size, 0);
-  let here = 0;
-  return Promise.all(
-    pieces.map(async ({ path, packed }) => {
-      const res = await fetch(new URL(path, document.baseURI), { priority: 'low' });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      const chunks = [],
-        reader = res.body.getReader();
-      for (let part = await reader.read(); !part.done; part = await reader.read()) {
-        chunks.push(part.value);
-        here += part.value.length;
-        tell(Math.min(1, here / whole));
+  const total = pieces.reduce((n, p) => n + p.size, 0);
+  const todo = pieces.flatMap(p => p.chunks);
+  const results = new Map();
+  let loaded = 0;
+  async function download({ path, size }) {
+    const url = new URL('/' + path, self.location.origin);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 30000);
+        try {
+          const response = await fetch(url, {
+            cache: attempt ? 'reload' : 'default',
+            signal: controller.signal,
+          });
+          if (!response.ok) throw Error(path + ' ' + response.status);
+          const bytes = await response.arrayBuffer();
+          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+          const hex = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('');
+          if (bytes.byteLength !== size || !path.endsWith('-' + hex + '.bin'))
+            throw Error('Incomplete demo asset');
+          results.set(path, bytes);
+          loaded += size;
+          tell(loaded / total, 'download');
+          return;
+        } finally {
+          clearTimeout(timeout);
+        }
+      } catch (error) {
+        if (attempt >= 2) throw error;
+        await new Promise(resolve => setTimeout(resolve, 400 * 2 ** attempt));
       }
-      const blob = new Blob(chunks);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: 5 }, async () => {
+      while (todo.length) await download(todo.shift());
+    }),
+  );
+  tell(0, 'install');
+  return Promise.all(
+    pieces.map(({ chunks, packed }) => {
+      const blob = new Blob(chunks.map(c => results.get(c.path)));
       return packed ? new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob() : blob;
     }),
   );
 }
 const compiled = async blob => WebAssembly.compile(await blob.arrayBuffer());
 
+// Only the public seed is cacheable. This runs to completion before sessions or request handlers exist.
+async function openShop(options, pieces, data, tell) {
+  const restore = async blob =>
+    clientOf(
+      await PGlite.create({
+        ...options,
+        loadDataDir: new File([blob], 'demo.tar.gz', { type: 'application/x-gzip' }),
+      }),
+    );
+  if (pieces.snapshot) return restore(data);
+  const fingerprint = await crypto.subtle.digest('SHA-256', text.encode(JSON.stringify(pieces)));
+  const key = new URL(
+    '/engine/seed-' + Array.from(new Uint8Array(fingerprint), n => n.toString(16).padStart(2, '0')).join(''),
+    self.location.origin,
+  );
+  let cache;
+  try {
+    cache = await caches.open('961-public-seed-v1');
+    const entry = await cache.match(key);
+    if (entry) {
+      const snapshot = await entry.blob();
+      if (snapshot.size > 0 && snapshot.size < 24000000) return await restore(snapshot);
+    }
+  } catch {
+    // Private browsing, storage limits or a damaged cache must not prevent the demo from opening.
+    await cache?.delete(key).catch(() => {});
+  }
+  const db = await PGlite.create(options);
+  const client = clientOf(db);
+  const setup = JSON.parse(await data.text());
+  for (const [index, [sql, values]] of setup.entries()) {
+    if (index % 20 === 0 || index >= setup.length - 28) tell(index / setup.length, 'catalogue');
+    await client.query(sql, values);
+  }
+  await client.query('ANALYZE');
+  if (cache) {
+    try {
+      const snapshot = await db.dumpDataDir('gzip');
+      await cache.put(key, new Response(snapshot));
+      for (const old of await cache.keys()) if (old.url !== key.href) await cache.delete(old);
+    } catch {
+      // No dependency on persistent storage.
+    }
+  }
+  return client;
+}
+
 export async function start(pieces, tell) {
-  const { postgres, initdb, system, trgm, demo } = pieces,
-    [wasm, first, files, words, data] = await bring([postgres, initdb, system, trgm, demo], tell),
+  const { postgres, initdb, system, trgm, demo, snapshot } = pieces,
+    [wasm, first, files, words, data] = await bring([postgres, initdb, system, trgm, snapshot ?? demo], tell),
     // It looks at the end of the address to know what the file is.
     bundlePath = new URL(URL.createObjectURL(words) + '#pg_trgm.tar.gz');
-  const client = clientOf(
-    await PGlite.create({
-      pgliteWasmModule: await compiled(wasm),
-      initdbWasmModule: await compiled(first),
-      fsBundle: files,
-      loadDataDir: new File([data], 'demo.tar.gz', { type: 'application/x-gzip' }),
-      extensions: {
-        pg_trgm: { name: 'pg_trgm', setup: async (_, emscriptenOpts) => ({ emscriptenOpts, bundlePath }) },
-      },
-    }),
-  );
+  const options = {
+    pgliteWasmModule: await compiled(wasm),
+    initdbWasmModule: await compiled(first),
+    fsBundle: files,
+    extensions: {
+      pg_trgm: { name: 'pg_trgm', setup: async (_, emscriptenOpts) => ({ emscriptenOpts, bundlePath }) },
+    },
+  };
+  const client = await openShop(options, pieces, data, tell);
+  URL.revokeObjectURL(bundlePath.href.split('#')[0]);
   const sessions = createSessions(client),
     cookies = { driver: '', shop: '', admin: '' }; // three people share this tab
   const route = createAppRoutes({

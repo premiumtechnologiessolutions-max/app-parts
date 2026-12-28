@@ -5,7 +5,18 @@ import { t } from '/js/i18n.js';
 import { governorates } from '/js/domain/contact.mjs';
 import { icon, logo, makeLogo, modelId, partPhoto } from '/js/visuals.js';
 import { usdText } from '/js/domain/money.mjs';
-import { plans, example, tierChange } from '/js/insurance-data.js';
+import { quoteKey } from '/js/quote-storage.js';
+import { market } from '/js/domain/market.mjs';
+import {
+  plans,
+  example,
+  tierChange,
+  decimal,
+  quoteExpired,
+  quoteFromFields,
+  readPolicies,
+  savePolicy,
+} from '/js/insurance-data.js';
 import { models } from './cars.js';
 import { findPart, partNames, validSelection } from './offers.js';
 
@@ -348,7 +359,7 @@ function coverage() {
   const current = store.car;
   const saved = current && current.make === c.make && current.model === c.model && current.year === c.year;
   const directory = saved
-    ? html`<a class="directory" href="/insurance?type=${cover}&amp;company=${provider}&amp;limit=${source?.limits[tier]}" target="_blank" rel="noopener">${tr('افتح دليل التأمين', 'Open insurance directory')} ↗</a>`
+    ? html`<a class="directory" href="/insurance?type=${cover}&amp;company=${provider}${source ? html`&amp;limit=${source.limits[tier]}` : ''}" target="_blank" rel="noopener">${tr('افتح دليل التأمين', 'Open insurance directory')} ↗</a>`
     : button(
         'garage',
         tr('احفظ السيارة بغاراج التجربة لفتح الدليل', 'Save car in demo garage to use directory'),
@@ -401,6 +412,7 @@ function coverage() {
      : html`<div class="example"><strong><bdi>${company.name}</bdi></strong><p class="note">${tr('ما في سعر منشور ساري بالدليل لهالخيار. حضّر أسئلتك لتعرف القسط وشروط التغطية.', 'No current price in the directory for this selection. Prepare questions about the premium and terms.')}</p></div>`
  }
  ${button('preview', tr('حضّر طلب عرض', 'Draft quote request'))}
+ <button class="plain" type="button" data-action="quotes" aria-haspopup="dialog">${saved ? tr('سجّل عروضك وقارن', 'Record & compare your quotes') : tr('احفظ السيارة وقارن عروضك', 'Save car & compare your quotes')}</button>
  ${directory}`;
 }
 function draw(focus) {
@@ -483,10 +495,10 @@ async function change(b) {
   } else if (a === 'preview' || a === 'edit') {
     preview = a === 'preview';
     focus = 'title';
-  } else if (a === 'garage') {
+  } else if (a === 'garage' || a === 'quotes') {
     await useVehicle();
     save();
-    focus = '.directory';
+    focus = a === 'quotes' ? '[data-action=quotes]' : '.directory';
   } else if (d.choose) {
     if (!plans[d.choose]?.covers.includes(cover)) return;
     if (provider !== d.choose) tier = 0;
@@ -540,6 +552,7 @@ async function run(b) {
   try {
     const focus = b ? await change(b) : await restore();
     draw(focus);
+    if (b?.dataset.action === 'quotes') showQuotes();
   } catch (e) {
     if (e.code === 'DEMO_CANCELLED') {
       b?.removeAttribute('aria-disabled');
@@ -570,6 +583,125 @@ async function run(b) {
     inFlight = false;
   }
 }
+// Use the garage ID and current cover, exactly as the driver's directory does.
+// Never copy a published illustration into a personal quote.
+function showQuotes() {
+  const current = store.car;
+  if (!current || current.make !== car().make || current.model !== car().model || current.year !== car().year)
+    return;
+  const storage = quoteKey(current.id, cover);
+  const words = t.quoteTerms;
+  const title = tr('عروضي بالدولار', 'My quotes in USD');
+  const until = tr('آخر يوم للعرض', 'Valid through');
+  const eligible = Object.entries(plans).filter(([, company]) => company.covers.includes(cover));
+  const dialog = document.createElement('dialog');
+  dialog.className = 'chooser personal';
+  dialog.setAttribute('aria-labelledby', 'personal-title');
+  dialog.setAttribute('aria-describedby', 'personal-note');
+  dialog.innerHTML = html`
+    <div class="row chooser-head"><h2 id="personal-title">${title}</h2>
+    <button type="button" data-dismiss aria-label="${tr('سكّر', 'Close')}" autofocus>×</button></div>
+    <p id="personal-note"><strong>${modelName(car())} · ${current.year} · ${coverTypes()[cover]}</strong><br>
+    ${tr('العروض بهالجولة مؤقّتة. ما بينبعت شي للشركات.', 'Temporary demo quotes. Nothing goes to insurers.')}</p>
+    <p role="status" tabindex="-1"></p><div class="your-prices"></div>
+    <form novalidate>
+    <label>${tr('شركة التأمين', 'Insurer')}<select name="company">${eligible.map(([id, company]) => html`<option value="${id}" ${provider === id ? html`selected` : ''}>${company.name}</option>`)}</select></label>
+    <label>${words.premium} *<input required dir="ltr" inputmode="decimal" name="premium" maxlength="20" aria-describedby="price-error"></label>
+    <p>${words.hint}</p>
+    ${['deductible', 'limit'].map(f => html`<label>${words[f]}<input dir="ltr" inputmode="decimal" name="${f}" maxlength="20" aria-describedby="price-error"></label>`)}
+    <label>${until}<input name="validUntil" type="date" dir="ltr" aria-describedby="price-error"></label>
+    <label>${words.exclusions}<textarea name="exclusions" rows="2" dir="auto" maxlength="200"></textarea></label>
+    <p id="price-error" role="alert"></p>
+    <button class="primary" type="submit">${tr('احفظ وقارِن', 'Save & compare')}</button>
+    <button class="plain" data-remove type="button" hidden>${tr('امحِ هالعرض', 'Remove quote')}</button>
+    </form>`.s;
+  const form = dialog.querySelector('form'),
+    fields = form.elements;
+  const list = dialog.querySelector('.your-prices'),
+    message = dialog.querySelector('[role=status]'),
+    error = dialog.querySelector('[role=alert]');
+  const clearError = () => {
+    error.textContent = '';
+    form.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid');
+  };
+  const display = () => {
+    const records = readPolicies(storage);
+    const relevant = eligible.filter(([id]) => records[id]);
+    list.innerHTML = html`${relevant.map(([id, p]) => {
+      const q = records[id],
+        expired = quoteExpired(q, market.zone);
+      const amount = n =>
+        n == null ? words.unknown : html`<bdi dir="ltr">$${usdText(n, { group: true })}</bdi>`;
+      return html`<article data-personal="${id}"><div class="row"><strong><bdi>${p.name}</bdi></strong><button type="button" data-edit="${id}" aria-label="${tr('عدّل', 'Edit')} ${p.name}">${tr('عدّل', 'Edit')}</button></div>
+      ${
+        q.state === 'requested'
+          ? html`<p>${words.pending}</p>`
+          : html`
+      <dl>${['premium', 'deductible', 'limit'].map(f => html`<div class="row"><dt>${words[f]}</dt><dd>${amount(q[f])}</dd></div>`)}
+      <dt>${words.exclusions}</dt><dd dir="auto">${q.exclusions || words.unknown}</dd></dl>
+      <p data-validity class="${expired ? 'outdated' : ''}">${expired ? tr('انتهى العرض', 'Expired') : until} · <bdi>${q.validUntil || words.unknown}</bdi></p>`
+      }
+      </article>`;
+    })}`.s;
+    const q = records[fields.company.value];
+    for (const name of ['premium', 'deductible', 'limit']) fields[name].value = decimal(q?.[name]);
+    fields.exclusions.value = q?.exclusions ?? '';
+    fields.validUntil.value = q?.validUntil ?? '';
+    form.querySelector('[data-remove]').hidden = !q;
+    clearError();
+  };
+  const save = record => {
+    try {
+      savePolicy(storage, fields.company.value, record);
+      display();
+      message.textContent = record
+        ? tr('انحفظ العرض. فيك تضيف عرض لشركة تانية.', 'Saved. Choose another insurer to add a quote.')
+        : tr('انمحى العرض.', 'Quote removed.');
+      message.focus();
+      dialog.scrollTop = 0;
+    } catch {
+      error.textContent = tr('ما قدرنا نحفظ العرض.', 'Could not save this quote.');
+    }
+  };
+  form.oninput = clearError;
+  form.onsubmit = e => {
+    e.preventDefault();
+    const result = quoteFromFields(Object.fromEntries(new FormData(form)));
+    const issue = fields.validUntil.validity.badInput ? 'validUntil' : result.error;
+    if (issue) {
+      error.textContent =
+        issue === 'validUntil'
+          ? tr('تأكّد من التاريخ.', 'Check the date.')
+          : issue === 'premium'
+            ? tr('اكتب القسط بين ٠٫٠١ و٩٩٩٬٩٩٩ دولار.', 'Enter a premium from $0.01 to $999,999.')
+            : words.error;
+      fields[issue].setAttribute('aria-invalid', 'true');
+      fields[issue].focus();
+      return;
+    }
+    save(result.record);
+  };
+  fields.company.onchange = () => {
+    message.textContent = '';
+    display();
+  };
+  dialog.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-dismiss')) dialog.close();
+    if (b.hasAttribute('data-remove')) save(null);
+    if (b.dataset.edit) {
+      fields.company.value = b.dataset.edit;
+      display();
+      fields.premium.focus();
+    }
+  });
+  display();
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function showChoices(cars) {
   const dialog = document.createElement('dialog');
   dialog.className = 'chooser';
@@ -608,6 +740,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || inFlight) return;
   const dialog = b.closest('dialog');
+  if (dialog?.classList.contains('personal')) return;
   if (dialog) {
     dialog.close();
     if (b.hasAttribute('data-dismiss')) return;

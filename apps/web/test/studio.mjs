@@ -160,6 +160,11 @@ try {
     await click('[data-tier="1"]');
     assert.match(await find('.delta').textContent(), /250,000/);
     await snap('08-insurance');
+    await action('quotes');
+    await find('dialog.personal').waitFor();
+    await snap('09-quote-entry');
+    await p.keyboard.press('Escape');
+    await find('dialog.personal').waitFor({ state: 'detached' });
     await action('preview');
     await snap('11-request');
     const brief = await find('.brief').textContent();

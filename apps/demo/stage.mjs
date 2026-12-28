@@ -18,6 +18,11 @@ const routes = [
     headers: { 'Content-Type': 'application/javascript; charset=utf-8' },
     continue: true,
   },
+  {
+    src: headers[1].source,
+    headers: Object.fromEntries(headers[1].headers.map(({ key, value }) => [key, value])),
+    continue: true,
+  },
   { src: '/', dest: '/index.html' },
   ...rewrites.map(({ source, destination }) => ({ src: source + '/?', dest: destination })),
   { handle: 'filesystem' },

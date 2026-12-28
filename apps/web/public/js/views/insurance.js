@@ -13,7 +13,8 @@ import {
   readPolicies,
   savePolicy,
   decimal,
-  parseLimit,
+  quoteFromFields,
+  quoteExpired,
   checkedRatings,
 } from '../insurance-data.js';
 
@@ -104,6 +105,12 @@ export async function insurancePage({ query }) {
   const key = quoteKey(car?.id, kind);
   let quotes = readPolicies(key);
   const words = t.quoteTerms;
+  const privacy = store.demo
+    ? txt('عروض التجربة مؤقّتة. ما بينبعت شي للشركات.', 'Temporary demo quotes. Nothing goes to insurers.')
+    : words.local;
+  const validity = txt('آخر يوم للعرض', 'Valid through');
+  const expired = txt('انتهت الصلاحية · اطلب عرض جديد', 'Expired · request a new quote');
+  const validHint = txt('الصلاحية مش محدّدة', 'Validity unknown');
   const locale = store.lang === 'ar' ? 'ar-LB' : 'en-GB';
   const dollars = amount => amount.toLocaleString(locale);
   const link = (href, label) =>
@@ -136,8 +143,9 @@ export async function insurancePage({ query }) {
  <form data-quote data-draft="${scope}.quote" novalidate><label>${txt('عرضك السنوي بالدولار', 'Your annual quote in USD')}<input class="input" dir="ltr" type="text" required maxlength="20" aria-describedby="error-${k}" inputmode="decimal" name="premium" value="${decimal(quotes[k]?.premium)}"></label>
  <p class="small muted">${words.hint}</p>
  ${['deductible', 'limit'].map(f => html`<label>${words[f]}<input class="input" dir="ltr" inputmode="decimal" maxlength="20" aria-describedby="error-${k}" name="${f}" value="${decimal(quotes[k]?.[f])}"></label>`)}
+ <label>${validity}<input class="input" name="validUntil" type="date" dir="ltr" value="${quotes[k]?.validUntil ?? ''}" aria-describedby="error-${k}"></label>
  <label>${words.exclusions}<textarea class="input" name="exclusions" maxlength="200" dir="auto">${quotes[k]?.exclusions ?? ''}</textarea></label>
- <p class="small muted">${words.local}</p>
+ <p class="small muted">${privacy}</p>
  <p class="error" id="error-${k}" hidden role="alert"></p><button class="btn sm">${txt('احفظ', 'Save')}</button><button type="button" class="textlink" data-clear>${txt('امحِ', 'Clear')}</button><button type="button" class="textlink" data-request ${quotes[k] ? html`hidden` : ''}>${words.mark}</button></form>
  ${car || r?.mine ? html`<form data-rate data-draft="${scope}.rating"><label>${txt('كيف كانت تجربتك؟', 'How was your experience?')}<select class="input" name="stars" required><option value="">${txt('اختار تقييم', 'Select rating')}</option>${[5, 4, 3, 2, 1, 0].map(n => html`<option value="${n}" ${r?.mine === n ? html`selected` : ''}>${n ? n + ' / 5 ' + '★'.repeat(n) : txt('احذف تقييمي', 'Remove my rating')}</option>`)}</select></label><button class="btn sm">${txt('ثبّت تقييمي', 'Submit rating')}</button></form>` : html`<a class="textlink" href="/garage/add">${txt('زيد سيّارتك لتقيّم', 'Add your car to rate')}</a>`}</details>
  </article>`;
@@ -167,9 +175,10 @@ export async function insurancePage({ query }) {
         <div class="terms-grid">${saved.map(k => {
           const q = quotes[k];
           return html`<section><h3>${plans[k].name}</h3>
+        ${q.state === 'received' ? html`<p class="small" data-validity>${!q.validUntil ? validHint : html`<strong>${quoteExpired(q, market.zone) ? expired : validity}</strong> · <bdi>${q.validUntil}</bdi>`}</p>` : ''}
         ${q.state === 'requested' ? html`<strong>${words.pending}</strong>` : html`<dl>${['premium', 'deductible', 'limit', 'exclusions'].map(f => html`<dt>${words[f]}</dt><dd dir="auto">${f === 'exclusions' ? q.exclusions || words.unknown : q[f] == null ? words.unknown : html`<bdi>USD ${decimal(q[f])}</bdi>`}</dd>`)}</dl>`}
         ${q.recorded ? html`<small>${words.date} · ${new Date(q.recorded).toLocaleDateString(locale, { timeZone: market.zone })}</small>` : ''}</section>`;
-        })}</div><small>${words.local}</small></section>`.s
+        })}</div><small>${privacy}</small></section>`.s
           : '';
       };
       summary();
@@ -272,10 +281,11 @@ export async function insurancePage({ query }) {
         const save = record => {
           try {
             quotes = savePolicy(key, k, record);
-            for (const f of ['premium', 'deductible', 'limit', 'exclusions']) {
+            for (const f of ['premium', 'deductible', 'limit', 'exclusions', 'validUntil']) {
               const input = q.elements[f];
-              input.defaultValue = input.value =
-                f === 'exclusions' ? (record?.exclusions ?? '') : decimal(record?.[f]);
+              input.defaultValue = input.value = ['exclusions', 'validUntil'].includes(f)
+                ? (record?.[f] ?? '')
+                : decimal(record?.[f]);
             }
             pending.hidden = !!record;
             warn('');
@@ -305,27 +315,21 @@ export async function insurancePage({ query }) {
         };
         q.onsubmit = e => {
           e.preventDefault();
-          const premium = parseLimit(field.value);
-          if (!premium || premium > 99999900)
+          const result = quoteFromFields(Object.fromEntries(new FormData(q)));
+          if ('error' in result) {
+            const input = q.elements[result.error];
             return warn(
-              txt('اكتب مبلغ بين ٠٫٠١ و٩٩٩٬٩٩٩ دولار.', 'Enter USD 0.01 to 999,999.') + ' ' + words.error,
-              field,
+              result.error === 'premium'
+                ? txt('اكتب مبلغ بين ٠٫٠١ و٩٩٩٬٩٩٩ دولار.', 'Enter USD 0.01 to 999,999.') + ' ' + words.error
+                : result.error === 'validUntil'
+                  ? txt('تأكّد من تاريخ العرض', 'Check the date')
+                  : words.error,
+              input,
             );
-          const record = {
-            premium,
-            state: 'received',
-            recorded: new Date().toISOString(),
-            exclusions: q.elements.exclusions.value.trim(),
-          };
-          for (const f of ['deductible', 'limit']) {
-            const input = q.elements[f],
-              value = input.value.trim(),
-              n = parseLimit(value);
-            if (value && (n === null || (f === 'limit' ? n === 0 : n > 99999999)))
-              return warn(words.error, input);
-            record[f] = n;
           }
-          save(record);
+          if (q.elements.validUntil.validity.badInput)
+            return warn(txt('تأكّد من تاريخ العرض', 'Check the date'), q.elements.validUntil);
+          save(result.record);
         };
         el.querySelector('[data-clear]').onclick = () => save(null);
         if (rate)

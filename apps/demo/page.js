@@ -5,44 +5,55 @@ const sides = [...document.querySelectorAll('[data-side]')];
 const frames = new Map();
 const params = new URLSearchParams(location.search);
 const startSide = sides.some(b => b.dataset.side === params.get('view')) ? params.get('view') : 'tour';
-let insurance = location.hash === '#insurance' || location.pathname === '/insurance';
+let insurance = location.hash === '#insurance' || location.pathname.replace(/\/$/, '') === '/insurance';
 let lang = params.get('lang') === 'en' ? 'en' : 'ar';
 const tr = (ar, en) => (lang === 'en' ? en : ar);
 let server, quiet, current;
-// Choosing cars, comparing cover and printing a draft do not require the database.
-// Only a feature which actually needs it waits for the remaining download.
-async function waitForStock() {
-  if (!server) {
-    const wait = $('.wait'),
-      resume = $('.resume');
-    wait.hidden = false;
-    wait.querySelector('figure').hidden = true;
-    if ($('.retry').hidden) {
-      $('.wait h1').textContent = tr('عم نجهّز المخزون', 'Loading demo stock');
-      $('[data-note]').textContent = tr(
-        'ما تسجّل أي طلب بعد. فيك ترجع للجولة وتخلّي التحميل يكمّل.',
-        'No order has been placed. Return to the tour to keep browsing while it loads.',
-      );
-      showDownload(bar.parentNode.getAttribute('aria-valuenow') || '0');
-    }
-    for (const f of frames.values()) f.inert = true;
-    for (const b of sides) b.disabled = true;
-    resume.textContent = tr('ارجع للجولة', 'Back to tour');
-    resume.hidden = false;
-    resume.focus();
-    const cancelled = new Promise(resolve => {
-      resume.onclick = () => {
-        wait.hidden = true;
-        for (const f of frames.values()) f.inert = false;
-        for (const b of sides) b.disabled = false;
-        frames.get(current)?.focus();
-        resolve(false);
-      };
-    });
-    return Promise.race([boot.then(() => (server ? true : cancelled)), cancelled]);
-  }
-  return !!server;
+// Keep choices on interrupted downloads. Only a ready worker may receive an order.
+let pending,
+  progress = 0,
+  phase = 'download',
+  lost = false;
+function enableViews(enabled) {
+  for (const f of frames.values()) f.inert = !enabled;
+  for (const b of sides) b.disabled = !enabled;
 }
+function loadingText() {
+  $('.wait h1').textContent = tr('عم نجهّز المخزون', 'Loading demo stock');
+  $('[data-note]').textContent = pending
+    ? tr(
+        'ما تسجّل طلب بعد. فيك ترجع للجولة وتخلّي التحميل يكمّل.',
+        'No order yet. Going back cancels this request and keeps the download running.',
+      )
+    : tr(
+        'فيك تجرّب السيارات والتأمين بالجولة ريثما يجهز المخزون.',
+        'You can explore cars and insurance in the tour while the catalogue loads.',
+      );
+  showDownload();
+}
+function waitForStock() {
+  if (server) return Promise.resolve(true);
+  if (pending || lost) return Promise.resolve(false);
+  const resume = $('.resume');
+  $('.wait').hidden = false;
+  $('.wait figure').hidden = true;
+  enableViews(false);
+  resume.textContent = tr('ارجع للجولة', 'Back to tour');
+  resume.hidden = false;
+  resume.focus();
+  return new Promise(resolve => {
+    pending = resolve;
+    if ($('.retry').hidden) loadingText();
+  });
+}
+$('.resume').onclick = () => {
+  $('.wait').hidden = true;
+  enableViews(true);
+  if (!current) show('tour');
+  else frames.get(current)?.focus();
+  pending?.(false);
+  pending = undefined;
+};
 const title = () => {
   document.documentElement.lang = lang;
   document.documentElement.dir = tr('rtl', 'ltr');
@@ -148,56 +159,125 @@ const show = (window.show = async (side, route) => {
 $('.sides').addEventListener('click', e => e.target.dataset.side && show(e.target.dataset.side));
 const bar = $('.bar i');
 $('.bar').setAttribute('aria-label', tr('التحميل', 'Loading'));
-$('.wait h1').textContent = tr('عم نحضّر جولتك', 'Getting your demo ready');
-$('[data-note]').textContent = tr(
-  'المحلّات والطلبات للتجربة. بتبلّش جولة جديدة كلّ ما تعيد تحميل الصفحة.',
-  'Sample shops and orders. Reload the page to start fresh.',
-);
-$('[data-what]').textContent = tr('أول زيارة بتنزل حوالي ١٢ ميغابايت.', 'About 12 MB on your first visit.');
-function showDownload(p) {
+const megabytes = Math.ceil(Object.values(pieces).reduce((n, p) => n + p.size, 0) / 1e6);
+function showDownload() {
   $('[data-what]').textContent =
-    Number(p) === 100
-      ? tr('عم نشغّل الكتالوغ…', 'Opening the catalogue…')
-      : tr('أول زيارة · حوالي ١٢ ميغابايت', 'First visit · about 12 MB') + ' · ' + p + '%';
+    phase === 'download'
+      ? (pieces.snapshot
+          ? tr('تجهيز المخزون', 'Preparing stock')
+          : tr(
+              'تحميل المخزون · أقلّ من ' + megabytes + ' ميغابايت',
+              'Stock download · under ' + megabytes + ' MB',
+            )) +
+        ' · ' +
+        progress +
+        '%'
+      : phase === 'install'
+        ? tr('عم نشغّل الكتالوغ…', 'Opening the catalogue…')
+        : tr('عم نجهّز السيارات والقطع…', 'Preparing vehicles and parts…');
 }
-const tell = part => {
-  const p = Math.round(part * 100);
-  bar.style.width = p + '%';
-  bar.parentNode.setAttribute('aria-valuenow', p);
-  $('.sides').style.setProperty('--progress', p + '%');
-  if (!$('.wait').hidden) showDownload(p);
-};
+function tell(fraction, stage) {
+  phase = stage;
+
+  progress = Math.round(stage === 'download' ? fraction * 85 : stage === 'install' ? 86 : 88 + fraction * 11);
+  bar.style.width = progress + '%';
+  bar.parentNode.setAttribute('aria-valuenow', progress);
+  $('.sides').style.setProperty('--progress', progress + '%');
+  if (!$('.wait').hidden) showDownload();
+}
+function connect() {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker('/engine/engine.js', { type: 'module' });
+    const active = new Map();
+    let next = 0;
+    let online = false;
+    const fail = () => {
+      worker.terminate();
+      if (!online) return reject(Error('Could not start local catalogue'));
+      for (const finish of active.values()) finish({ status: 503, text: '{"error":{"code":"OFFLINE"}}' });
+      active.clear();
+      server = undefined;
+      window.demoReady = false;
+      // An empty database cannot contain this session's orders. Never retry writes on a fresh one.
+      lost = true;
+      showFailure();
+      $('.resume').hidden = true;
+    };
+    worker.onerror = worker.onmessageerror = fail;
+    worker.onmessage = ({ data }) => {
+      if (data.failed) return fail();
+      if (data.stage) return tell(data.fraction, data.stage);
+      if (data.ready) {
+        online = true;
+        resolve({
+          ask(...args) {
+            return new Promise(done => {
+              const id = ++next;
+              active.set(id, done);
+              worker.postMessage({ id, args });
+            });
+          },
+        });
+        return;
+      }
+      active.get(data.id)?.(data.answer);
+      active.delete(data.id);
+    };
+    worker.postMessage({ pieces });
+  });
+}
+function showFailure() {
+  $('.sides').style.removeProperty('--progress');
+  if (lost || !current) {
+    $('.wait').hidden = false;
+    enableViews(false);
+  }
+  const retry = $('.retry');
+  $('.wait h1').textContent = lost
+    ? tr('توقّفت جلسة التجربة', 'Demo session ended')
+    : tr('ما قدرنا نحمّل المخزون', 'Stock download interrupted');
+  $('[data-what]').textContent = lost
+    ? tr('إعادة التشغيل بتفتح جولة جديدة.', 'Restarting opens a fresh demo.')
+    : tr('تأكّد من الاتصال وجرّب من جديد.', 'Check your connection and retry.');
+  $('[data-note]').textContent = lost
+    ? tr('الطلبات مؤقتة وبتنمسح مع الجلسة.', 'Temporary orders only last for this session.')
+    : tr(
+        'ما تسجّل أي طلب. اختياراتك بعدها محفوظة بالجولة.',
+        'No order placed. Your choices are still in the tour.',
+      );
+  bar.parentNode.hidden = true;
+  retry.textContent = lost ? tr('جولة جديدة', 'Start again') : tr('جرّب مرّة تانية', 'Try again');
+  retry.hidden = false;
+  retry.onclick = lost ? () => location.reload() : boot;
+  if (!$('.wait').hidden) retry.focus();
+}
+async function boot() {
+  $('.retry').hidden = true;
+  bar.parentNode.hidden = false;
+  if (!$('.wait').hidden) loadingText();
+  tell(0, 'download');
+  try {
+    server = await connect();
+  } catch {
+    showFailure();
+    return;
+  }
+  window.demoReady = true;
+  $('.wait').hidden = true;
+  $('.sides').style.removeProperty('--progress');
+  enableViews(true);
+  if (!current) show(startSide);
+  pending?.(true);
+  pending = undefined;
+}
 if (startSide === 'tour') {
   $('.wait').hidden = true;
-  for (const b of sides) b.disabled = false;
+  enableViews(true);
   show(startSide);
+} else {
+  $('.resume').hidden = false;
+  $('.resume').textContent = tr('افتح الجولة', 'Explore the tour');
 }
-const boot = (async () => {
-  try {
-    // Give the small tour and its photos the connection before beginning the large stock download.
-    if (startSide === 'tour' && document.readyState !== 'complete')
-      await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
-    const { start } = await import('./engine/engine.js');
-    server = await start(pieces, tell);
-    window.demoReady = true;
-    $('.wait').remove();
-    $('.sides').style.removeProperty('--progress');
-    for (const f of frames.values()) f.inert = false;
-    for (const b of sides) b.disabled = false;
-    if (!current) show(startSide);
-  } catch (e) {
-    console.error(e);
-    $('.sides').style.removeProperty('--progress');
-    if (!current) $('.wait').hidden = false;
-    $('.wait h1').textContent = tr('ما قدرنا نشغّل التطبيق هون', 'Couldn’t load the demo');
-    $('[data-what]').textContent = tr(
-      'تأكّد من الإنترنت أو جرّب متصفّح أحدث.',
-      'Check your connection or try a newer browser.',
-    );
-    $('.bar').remove();
-    const retry = $('.retry');
-    retry.textContent = tr('جرّب مرّة تانية', 'Try again');
-    retry.hidden = false;
-    retry.onclick = () => location.reload();
-  }
-})();
+if (startSide === 'tour' && document.readyState !== 'complete')
+  window.addEventListener('load', boot, { once: true });
+else boot();

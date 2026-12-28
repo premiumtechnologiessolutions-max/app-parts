@@ -30,7 +30,17 @@ for (const item of readdirSync(dir, { recursive: true, withFileTypes: true })) {
 }
 for (const route of ['/', '/demo', '/insurance', '/demo/', '/insurance/'])
   files.set(route, files.get('/index.html'));
-if (!files.get('/') || !files.get('/engine/demo.bin')) throw Error('Incomplete release');
+const manifest = files
+  .get('/page.js')
+  ?.data.toString()
+  .match(/engine\/assets\/[a-z0-9]+-[a-f0-9]{64}\.bin/g);
+if (
+  !files.has('/') ||
+  !files.has('/engine/engine.js') ||
+  !manifest ||
+  !manifest.every(f => files.has('/' + f))
+)
+  throw Error('Incomplete release');
 const host = '127.0.0.1';
 let address;
 const server = createServer((req, res) => {

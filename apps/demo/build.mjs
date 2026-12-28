@@ -1,6 +1,7 @@
 // Makes dist/demo: the whole app as plain files, with its server and database inside the page. Anyone can try it from
 // a link, on any host for files, and nothing they do reaches anybody. Usage: npm run demo:build
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
@@ -43,42 +44,75 @@ const change = (text, ...changes) =>
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'engine'), { recursive: true });
 
-// 1. The database, filled by the same scripts as a real one.
+// Generate the opening offers from the actual migrated shop. The seed already imports the cars.
+// Ship the successful setup inputs instead of duplicating PostgreSQL's template databases on every phone.
 const dir = mkdtempSync(join(tmpdir(), '961-'));
-for (const script of ['migrate', 'import-cars', 'seed-demo'])
-  execFileSync(
-    process.execPath,
-    ['--import', pathToFileURL(join(here, 'stand-ins/embedded.mjs')).href, `scripts/${script}.mjs`],
-    {
-      cwd: root,
-      stdio: 'inherit',
-      env: { ...process.env, DEMO_DATABASE: dir, DATABASE_URL: 'postgres://demo/demo' },
-    },
-  );
-const db = await PGlite.create(dir, { extensions: { pg_trgm } });
-await prepareFitment(db);
-const listings = await catalogue(db);
-// The log of how it was filled is three times its size and of no use to a visitor.
-const shrink = ['CHECKPOINT', 'SELECT pg_switch_wal()'];
-for (const step of [
-  'VACUUM FULL',
-  'VACUUM ANALYZE',
-  'SET wal_recycle=off',
-  ...shrink,
-  ...shrink,
-  'CHECKPOINT',
-])
-  await db.exec(step);
-const filled = Buffer.from(await (await db.dumpDataDir('gzip')).arrayBuffer());
-await db.close();
-rmSync(dir, { recursive: true, force: true });
-
-// 2. What runs it.
+const setup = [];
+let listings, snapshot;
+try {
+  const database = join(dir, 'shop');
+  for (const script of ['migrate', 'seed-demo']) {
+    const record = join(dir, script + '.json');
+    execFileSync(
+      process.execPath,
+      ['--import', pathToFileURL(join(here, 'stand-ins/embedded.mjs')).href, `scripts/${script}.mjs`],
+      {
+        cwd: root,
+        stdio: 'inherit',
+        env: {
+          ...process.env,
+          MARKET_CODE: 'LB',
+          DEMO_DATABASE: database,
+          DEMO_RECORD: record,
+          DATABASE_URL: 'postgres://demo/demo',
+        },
+      },
+    );
+    setup.push(...JSON.parse(readFileSync(record, 'utf8')));
+  }
+  const db = await PGlite.create(database, { extensions: { pg_trgm } });
+  try {
+    await prepareFitment({
+      query: async (text, values) => {
+        const result = await db.query(text, values);
+        setup.push([text, values]);
+        return result;
+      },
+    });
+    listings = await catalogue(db);
+    // Local presentation kits have no network cost. Save the pristine database before any user session.
+    for (const sql of [
+      'VACUUM FULL',
+      'VACUUM ANALYZE',
+      'SET wal_recycle=off',
+      'CHECKPOINT',
+      'SELECT pg_switch_wal()',
+      'CHECKPOINT',
+      'SELECT pg_switch_wal()',
+      'CHECKPOINT',
+    ])
+      await db.exec(sql);
+    snapshot = Buffer.from(await (await db.dumpDataDir('gzip')).arrayBuffer());
+  } finally {
+    await db.close();
+  }
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+const filled = gzipSync(JSON.stringify(setup), { level: 9 });
 const pieces = {};
-const piece = (name, bytes, packed) => {
-  const path = `engine/${name}.bin`;
-  writeFileSync(join(out, path), bytes);
-  pieces[name] = { path, size: bytes.length, packed };
+const piece = (name, bytes, packed, directory = out) => {
+  const chunks = [];
+  const block = 384 * 1024;
+  for (let i = 0; i < bytes.length; i += block) {
+    const part = bytes.subarray(i, i + block);
+    const hash = createHash('sha256').update(part).digest('hex');
+    const path = `engine/assets/${name}-${hash}.bin`;
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
+    writeFileSync(join(directory, path), part);
+    chunks.push({ path, size: part.length });
+  }
+  pieces[name] = { chunks, size: bytes.length, packed };
 };
 const shipped = file => readFileSync(join(postgres, file));
 for (const [name, file] of [
@@ -88,9 +122,14 @@ for (const [name, file] of [
 ])
   piece(name, gzipSync(shipped(file), { level: 9 }), true);
 piece('trgm', shipped('pg_trgm.tar.gz'), false);
-piece('demo', filled, false);
+piece('demo', filled, true);
+const weight = Object.values(pieces).reduce((sum, p) => sum + p.size, 0);
+if (weight > 7300000) throw Error('Stock download exceeded budget: ' + weight);
+console.log(
+  'Embedded stock runtime and fixtures: ' + weight + ' bytes (' + filled.length + ' for the catalogue)',
+);
 await build({
-  entryPoints: [join(here, 'engine.mjs')],
+  entryPoints: [join(here, 'worker.js')],
   outfile: join(out, 'engine/engine.js'),
   bundle: true,
   minify: true,
@@ -272,6 +311,11 @@ for (const { code } of markets)
   }
 const page = readFileSync(join(here, 'page.js'), 'utf8');
 writeFileSync(join(out, 'page.js'), change(page, [/\/\*.*?\*\/ null/, JSON.stringify(pieces)]));
+const kit = join(root, 'dist/local-seed');
+rmSync(kit, { recursive: true, force: true });
+delete pieces.demo;
+piece('snapshot', snapshot, false, kit);
+writeFileSync(join(kit, 'page.js'), change(page, [/\/\*.*?\*\/ null/, JSON.stringify(pieces)]));
 const files = every(out);
 console.log(
   `dist/demo: ${files.length} files, ${Math.round(files.reduce((n, f) => n + statSync(f).size, 0) / 1e6)} MB`,

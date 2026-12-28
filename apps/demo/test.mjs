@@ -168,8 +168,8 @@ try {
     assert.deepEqual(
       await modal.evaluate(el => ({
         overflow: el.scrollWidth - el.clientWidth,
-        small: [...el.querySelectorAll('button,a')]
-          .filter(t => t.offsetWidth < 44 || t.offsetHeight < 44)
+        small: [...el.querySelectorAll('button,a,input,textarea,select')]
+          .filter(t => !t.hidden && (t.offsetWidth < 44 || t.offsetHeight < 44))
           .map(t => t.textContent),
       })),
       { overflow: 0, small: [] },
@@ -189,7 +189,7 @@ try {
     const gate = Promise.withResolvers();
     if (delay)
       await page.route(
-        '**/engine/demo.bin',
+        '**/engine/assets/demo-*.bin',
         async route => {
           await gate.promise;
           await route.continue();
@@ -370,6 +370,55 @@ try {
     assert.match(brief, /750,000/);
     await snap(prefix + '-insurance');
     await action('edit');
+    // Driver-entered quotes have separate storage from public examples, scoped to this car and cover.
+    await action('quotes');
+    const personal = tour.locator('.personal');
+    const field = name => personal.locator('[name="' + name + '"]');
+    const saveQuote = () => personal.locator('[type=submit]').click();
+    assert.equal(await field('premium').inputValue(), '');
+    assert.equal(await personal.locator('article').count(), 0);
+    await field('premium').fill('1e4');
+    await saveQuote();
+    assert.equal(await field('premium').getAttribute('aria-invalid'), 'true');
+    await field('premium').fill('١٣٤٫٢٥');
+    await field('deductible').fill('0');
+    await field('limit').fill('٧٥٠٬٠٠٠');
+    await field('validUntil').fill('2027-01-08');
+    await field('exclusions').fill('TEST · <b>notes</b>');
+    await saveQuote();
+    const first = personal.locator('[data-personal=medgulf]');
+    assert.match(await first.textContent(), /134.25/);
+    assert.match(await first.textContent(), /750,000/);
+    assert.equal(await first.locator('b').count(), 0);
+    assert.match(await first.textContent(), /<b>notes<\/b>/);
+    await field('exclusions').fill(lang === 'ar' ? 'بيانات للتجربة' : 'Test data');
+    await saveQuote();
+    await field('company').selectOption('adir');
+    assert.equal(await field('premium').inputValue(), '');
+    await field('premium').fill('129.99');
+    await field('exclusions').fill(lang === 'ar' ? 'بيانات للتجربة' : 'Test data');
+    await field('validUntil').fill('2026-12-27');
+    await saveQuote();
+    assert.equal(await personal.locator('article').count(), 2);
+    assert.match(
+      await personal.locator('[data-personal=adir] [data-validity]').textContent(),
+      /Expired|انتهى/,
+    );
+    await checkOverlay(prefix + '-quotes');
+    await personal.locator('[data-remove]').click();
+    assert.equal(await personal.locator('article').count(), 1);
+    await page.keyboard.press('Escape');
+    await personal.waitFor({ state: 'detached' });
+    await step('[data-cover=b]');
+    await action('quotes');
+    assert.equal(await personal.locator('article').count(), 0);
+    await personal.locator('[data-dismiss]').click();
+    await step('[data-cover=m]');
+    await step('[data-tier="1"]');
+    await action('quotes');
+    assert.equal(await field('premium').inputValue(), '134.25');
+    await personal.locator('[data-dismiss]').click();
+    assert.match(await tour.locator('.cost').textContent(), /65/);
     if (width !== 320)
       await driver
         .locator('main')
@@ -378,6 +427,8 @@ try {
         );
     await tour.locator('a.directory').click();
     await driver.locator('[data-company=medgulf] [data-limit="1"][aria-pressed=true]').waitFor();
+    assert.match(await driver.locator('[data-summary]').textContent(), /134.25/);
+    assert.match(await driver.locator('[data-summary]').textContent(), /2027-01-08/);
     await driver.locator('[data-company=medgulf] [data-prepare]').click();
     assert.match(await driver.locator('[data-letter]').textContent(), /750,000/);
     await turn('tour');
@@ -403,6 +454,47 @@ try {
   assert.doesNotMatch(await tour.locator('.provider-list').textContent(), /\$|RTF/);
   await step('[data-dismiss]');
   assert.deepEqual(errors, []);
+  if (!process.env.BASE_URL) {
+    // A corrupted part must not reach the setup parser. Cancel, retry in place, preserve the selection,
+    // and verify the pristine cache never contains a previous customer's order.
+    const fresh = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const frame = fresh.frameLocator('iframe[name=tour]');
+    let key,
+      attempts = 0;
+    await fresh.route('**/engine/assets/demo-*.bin', async route => {
+      key ??= route.request().url();
+      if (route.request().url() === key && attempts++ < 3)
+        return route.fulfill({ status: 200, body: 'damaged' });
+      return route.continue();
+    });
+    await fresh.goto(new URL('/?view=shop&lang=en', base).href);
+    await fresh.locator('.resume').click();
+    await frame.locator('[data-car="1"]').click();
+    await frame.locator('[data-action=offers]').click();
+    await frame.locator('[name=destination]').selectOption('south');
+    await frame.locator('[data-action=place]').click();
+    await fresh.locator('.retry').waitFor({ timeout: 20000 });
+    assert.equal(attempts, 3);
+    await fresh.locator('.resume').click();
+    assert.equal(await frame.locator('[name=destination]').inputValue(), 'south');
+    await frame.locator('[data-action=place]').click();
+    await fresh.locator('.retry').click();
+    await frame.locator('[data-action=confirm]').waitFor({ timeout: 30000 });
+    const orders = () =>
+      fresh.evaluate(async () => JSON.parse((await window.ask('driver', '/v1/me/orders')).text).data ?? []);
+    const placed = await orders();
+    assert.equal(placed.length, 1);
+    assert.equal(placed[0].governorate, 'south');
+    assert.equal(
+      await fresh.evaluate(async () => (await (await caches.open('961-public-seed-v1')).keys()).length),
+      1,
+    );
+    await fresh.reload();
+    await fresh.waitForFunction(() => window.demoReady, null, { timeout: 30000 });
+    assert.equal((await orders()).length, 0);
+    await fresh.close();
+    console.log('Damaged download, role fallback, cancellation, retry, single order and clean reload passed');
+  }
   console.log(`The demo works at ${process.env.BASE_URL ?? 'dist/demo'}`);
 } catch (err) {
   console.error(errors);

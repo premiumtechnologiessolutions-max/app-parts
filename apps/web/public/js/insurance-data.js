@@ -55,7 +55,7 @@ export function example(company, type, body, now = Date.now()) {
   };
 }
 
-/** @typedef {{state:'requested'|'received',premium:number|null,deductible:number|null,limit:number|null,exclusions:string,recorded:string|null}} Quote */
+/** @typedef {{state:'requested'|'received',premium:number|null,deductible:number|null,limit:number|null,exclusions:string,recorded:string|null,validUntil?:string}} Quote */
 /** @param {number|null|undefined} n */
 export const decimal = n => (n == null ? '' : usdText(n));
 /** @param {unknown} amount */
@@ -67,6 +67,7 @@ export function validAmount(amount) {
 function valid(q) {
   if (
     !q ||
+    (q.validUntil !== undefined && (q.state !== 'received' || !isQuoteDate(q.validUntil))) ||
     typeof q.exclusions !== 'string' ||
     q.exclusions.length > 200 ||
     !(q.recorded === null || (typeof q.recorded === 'string' && Number.isFinite(Date.parse(q.recorded))))
@@ -154,7 +155,8 @@ export function parseLimit(raw) {
     .trim()
     .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
     .replace('٫', '.');
-  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(s);
+  const plain = /^\d{1,3}(?:[,٬]\d{3}){1,2}(?:\.\d{1,2})?$/.test(s) ? s.replace(/[,٬]/g, '') : s;
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(plain);
   return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
 }
 /** @typedef {{insurer:string,score:number,votes:number,mine:number|null}} Rating */
@@ -193,4 +195,55 @@ export function tierChange(source, index) {
   )
     throw new RangeError('Invalid comparison');
   return { premium: amounts[index] - amounts[0], limit: limits[index] - limits[0] };
+}
+
+/** @param {string} raw @returns {boolean} */
+export function isQuoteDate(raw) {
+  return (
+    typeof raw === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(raw) &&
+    !raw.startsWith('0000') &&
+    Number.isFinite(Date.parse(raw)) &&
+    new Date(raw).toISOString().slice(0, 10) === raw
+  );
+}
+/** Valid through the last local calendar day, even when the user travels.
+ * @param {Quote} quote @param {string} zone @param {Date} now */
+export function quoteExpired(quote, zone, now = new Date()) {
+  if (!quote.validUntil || !isQuoteDate(quote.validUntil)) return false;
+  const local = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  return quote.validUntil < local;
+}
+
+/** Shared input rules for the driver directory and the presentation. Amounts are exact USD cents.
+ * @param {{premium:string,deductible:string,limit:string,exclusions:string,validUntil:string}} fields
+ * @returns {{error:'premium'|'deductible'|'limit'|'validUntil'|'exclusions'} | {record:Quote}} */
+export function quoteFromFields(fields) {
+  const premium = parseLimit(fields.premium);
+  const deductible = fields.deductible.trim() ? parseLimit(fields.deductible) : null;
+  const limit = fields.limit.trim() ? parseLimit(fields.limit) : null;
+  const validUntil = fields.validUntil.trim();
+  const exclusions = fields.exclusions.trim();
+  if (!premium || premium > 99999900) return { error: 'premium' };
+  if (fields.deductible.trim() && (deductible === null || deductible > 99999999))
+    return { error: 'deductible' };
+  if (fields.limit.trim() && !limit) return { error: 'limit' };
+  if (validUntil && !isQuoteDate(validUntil)) return { error: 'validUntil' };
+  if (exclusions.length > 200) return { error: 'exclusions' };
+  return {
+    record: {
+      state: 'received',
+      premium,
+      deductible,
+      limit,
+      exclusions,
+      recorded: new Date().toISOString(),
+      ...(validUntil ? { validUntil } : {}),
+    },
+  };
 }

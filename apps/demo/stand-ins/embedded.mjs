@@ -4,6 +4,6 @@ import { registerHooks } from 'node:module';
 registerHooks({
   resolve: (name, context, next) =>
     name === 'pg'
-      ? { url: new URL('./pg.mjs', import.meta.url).href, shortCircuit: true }
+      ? { url: new URL('./record.mjs', import.meta.url).href, shortCircuit: true }
       : next(name, context),
 });

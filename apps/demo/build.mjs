@@ -163,9 +163,19 @@ writeFileSync(
   ),
 );
 for (const f of ['bridge.js', 'demo.css', 'index.html']) cpSync(join(here, f), join(out, f));
-// The presentation uses the exact same driver and supplier accounts as the full app.
+// Deliver the tour as one module, including the small badges and product photos used by its buttons.
+// Keep licensed vehicle photos separate, with the original photo credit links.
 const studio = join(root, 'scripts/studio');
-cpSync(join(studio, 'cars.js'), join(out, 'cars.js'));
+function images(folder, names) {
+  const dir = join(out, 'img', folder);
+  const urls = Object.fromEntries(
+    (names ?? readdirSync(dir)).map(name => {
+      const type = name.endsWith('.svg') ? 'svg+xml' : name.split('.').at(-1);
+      return [name, 'data:image/' + type + ';base64,' + readFileSync(join(dir, name)).toString('base64')];
+    }),
+  );
+  return JSON.stringify(urls);
+}
 cpSync(join(studio, 'demo.css'), join(out, 'tour.css'));
 writeFileSync(
   join(out, 'tour.html'),
@@ -178,21 +188,57 @@ writeFileSync(
     ],
   ),
 );
-writeFileSync(
-  join(out, 'tour.js'),
-  change(
-    readFileSync(join(studio, 'demo.js'), 'utf8'),
-    [/\bsessionStorage\b/g, 'parent.demoForms.tour'],
-    [
-      'async function restore() {',
-      'async function restore() {\n  if (!parent.demoReady && !parent.demoForms.tour.getItem(key)) return;',
-    ],
-    [
-      "history.replaceState(null, '', insurance ? '/demo#insurance' : '/demo');",
-      'parent.setInsurance(insurance);',
-    ],
-  ),
+const tourSource = change(
+  readFileSync(join(studio, 'demo.js'), 'utf8'),
+  [/from '\/js\//g, "from './js/"],
+  ['src="/img/insurance/${p.logo}"', 'src="${logos[p.logo]}"'],
+  [/\bsessionStorage\b/g, 'parent.demoForms.tour'],
+  [
+    'async function restore() {',
+    'async function restore() {\n  if (!parent.demoReady && !parent.demoForms.tour.getItem(key)) return;',
+  ],
+  [
+    "history.replaceState(null, '', insurance ? '/demo#insurance' : '/demo');",
+    'parent.setInsurance(insurance);',
+  ],
 );
+await build({
+  stdin: { contents: 'const logos=' + images('insurance') + ';\n' + tourSource, resolveDir: out },
+  outfile: join(out, 'tour.js'),
+  bundle: true,
+  minify: true,
+  platform: 'browser',
+  format: 'esm',
+  target: 'safari16.4',
+  plugins: [
+    {
+      name: 'tour-assets',
+      setup(b) {
+        b.onResolve({ filter: /^\.\/cars\.js$/ }, () => ({ path: join(studio, 'cars.js') }));
+        b.onLoad({ filter: /[\\/]visuals\.js$/ }, ({ path }) => {
+          const badges = images('makes', ['bmw.png', 'toyota.png', 'kia.png']);
+          const parts = images('parts', ['oil_filter.webp', 'brake_pads.webp', 'headlamp.webp']);
+          const visuals = change(
+            readFileSync(path, 'utf8'),
+            [
+              'loading="lazy" src="/img/makes/${markKey(make)}.png"',
+              'src="${badges[markKey(make)+\'.png\']}"',
+            ],
+            [
+              'src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy"',
+              'src="${parts[kind+\'.webp\']}" width="480" height="480" alt=""',
+            ],
+          );
+          return {
+            contents: 'const badges=' + badges + ', parts=' + parts + ';\n' + visuals,
+            loader: 'js',
+            resolveDir: dirname(path),
+          };
+        });
+      },
+    },
+  ],
+});
 // Render the standalone country directory without starting the local-only studio server.
 const countries = countrySite({ pack: market, preview: false });
 for (const { code } of markets)

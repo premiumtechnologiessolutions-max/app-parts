@@ -155,6 +155,9 @@ if (startSide === 'tour') {
 }
 const boot = (async () => {
   try {
+    // Give the small tour and its photos the connection before beginning the large stock download.
+    if (startSide === 'tour' && document.readyState !== 'complete')
+      await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
     const { start } = await import('./engine/engine.js');
     server = await start(pieces, tell);
     window.demoReady = true;

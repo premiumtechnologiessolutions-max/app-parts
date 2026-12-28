@@ -1,0 +1,41 @@
+# 961 Auto Parts on Vercel
+
+This public demo runs the LB catalogue, sample orders and supplier transitions in a temporary PostgreSQL database inside one browser tab. The guided tour and driver share a synthetic customer. The shop controls three sample warehouses. The admin view controls only this tab. Reloading the outer page discards the session. Use synthetic information only.
+
+## Demo links
+
+- [Arabic tour](https://961-auto-parts.vercel.app/) and [English tour](https://961-auto-parts.vercel.app/?lang=en)
+- [Insurance](https://961-auto-parts.vercel.app/insurance)
+- [Driver](https://961-auto-parts.vercel.app/?view=driver), [supplier](https://961-auto-parts.vercel.app/?view=shop) and [admin](https://961-auto-parts.vercel.app/?view=admin)
+
+Use the buttons across the top to switch roles without losing the order. Separate links open fresh sessions. The insurance reference expires automatically on the configured date. A quote draft is never submitted. The country pages outside Lebanon are informational previews.
+
+## Build and test
+
+Use Node 24 and a local checkout. Install a compatible Chromium browser for Playwright, or set CHROMIUM_PATH to its executable. Run from the repository root in a development environment without live database or messaging credentials.
+
+```sh
+npm ci --ignore-scripts
+npm run demo:build
+npm run test:demo
+npm run demo:stage
+```
+
+The build runs the migrations, vehicle import and fictional catalogue seed against an embedded, disposable database. It excludes the service worker, legacy vehicle illustrations and the local studio server. The tour and insurance draft are usable while the compressed database loads. The full database requires WebAssembly and DecompressionStream. See docs/DEMO-STUDIO.md for the separate loopback-only presentation.
+
+## Publish an approved release
+
+Use a clean directory outside Git. Link that directory to the existing 961-auto-parts Vercel project and verify the project and team before uploading. Keep any CLI credentials and project metadata outside the static files. Copy only dist/vercel/.vercel/output to the linked directory's .vercel/output. Never upload a local database, .env file or workstation folder.
+
+From the linked directory record the current production deployment ID. Create a staged production build and review it while signed into Vercel. Check the tour, photos, both languages, pricing and order progression. Promote the exact deployment you tested.
+
+```sh
+vercel inspect 961-auto-parts.vercel.app
+vercel deploy --prebuilt --prod --skip-domain --archive=tgz
+vercel inspect <new-deployment-id>
+vercel promote <new-deployment-id>
+```
+
+Verify the public alias without authentication. From the repository root set BASE_URL to https://961-auto-parts.vercel.app and run npm run test:demo. The test exercises only simulated activity, including stock reservations and order status changes. Confirm no external API requests were made. Verify noindex and the security policy on the HTML pages.
+
+For rollback, run `vercel rollback <recorded-production-id>` from the linked directory. Confirm the previous deployment is serving the production domain with `vercel inspect 961-auto-parts.vercel.app` and repeat the checks applicable to that version.

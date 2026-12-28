@@ -1,0 +1,291 @@
+// Tries dist/demo as a visitor would, with the headers it will be served with: an order goes from the customer to the
+// shop and back, and the admin's side opens. Usage: npm run demo:build && npm run test:demo, or BASE_URL=… to try one
+// that is already on the internet.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = fileURLToPath(new URL('../../', import.meta.url)),
+  shots = process.env.SCREENSHOT_DIR;
+if (shots) mkdirSync(shots, { recursive: true });
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml' },
+  script = new Set(['.js', '.mjs']),
+  [{ headers }] = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8')).headers;
+const server = createServer(async (req, res) => {
+  const { pathname } = new URL(req.url, 'http://localhost'),
+    path = ['/', '/demo', '/insurance'].includes(pathname) ? '/index.html' : pathname;
+  for (const { key, value } of headers) res.setHeader(key, value);
+  try {
+    const body = await readFile(join(root, 'dist/demo', path));
+    res.setHeader(
+      'Content-Type',
+      script.has(extname(path)) ? 'text/javascript' : (types[extname(path)] ?? 'image/webp'),
+    );
+    res.end(body);
+  } catch {
+    res.statusCode = 404;
+    res.end();
+  }
+});
+await new Promise(done => server.listen(0, '127.0.0.1', done));
+const base = process.env.BASE_URL ?? `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined }),
+  errors = [];
+try {
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  ).newPage();
+  page.setDefaultTimeout(20000);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  page.on('response', r => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+  page.on('requestfailed', r => errors.push(`failed ${r.url()} ${r.failure()?.errorText}`));
+  page.on('request', r => {
+    const u = new URL(r.url());
+    if (['blob:', 'data:'].includes(u.protocol)) return;
+    if (
+      u.origin !== new URL(base).origin ||
+      /^\/(v1\/|health\/|demo-action)/.test(u.pathname) ||
+      r.method() !== 'GET'
+    )
+      errors.push('Unexpected network request: ' + u.pathname);
+  });
+  const side = name => page.frameLocator(`iframe[name=${name}]`),
+    turn = name => page.locator(`[data-side=${name}]`).click(),
+    snap = async name => {
+      await Promise.all(
+        page.frames().map(frame =>
+          frame.evaluate(async () => {
+            await document.fonts.ready;
+            await Promise.all([...document.images].filter(i => i.loading !== 'lazy').map(i => i.decode()));
+          }),
+        ),
+      );
+      if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
+    };
+  await page.goto(new URL('/?view=driver', base).href);
+  const driver = side('driver');
+  await driver.locator('.bay .btn').waitFor({ timeout: 60000 });
+  // The app warms up the roadside modules on idle. Let those finish before
+  // navigating the frame away from the driver document.
+  await driver
+    .locator('main')
+    .evaluate(() =>
+      Promise.all([import('/js/views/lights.js'), import('/js/service-components.js')]).then(() => true),
+    );
+  await snap('home');
+  await driver.locator('.country-link').click();
+  await driver.locator('a[href="/JO-ar.html"]').click();
+  await driver.locator('a[aria-current=page][href="/JO-ar.html"]').waitFor();
+  await driver.locator('.market-page .btn').click();
+  await driver.locator('.bay .btn').waitFor();
+
+  // A car, and the first line in its book. Coming back works though the address bar never moves.
+  await driver.locator('.bay .btn').click();
+  for (const name of ['تويوتا', 'كورولا', '2016'])
+    await driver.getByRole('link', { name, exact: true }).first().click();
+  await driver.locator('#nick').waitFor();
+  await page.evaluate(() => history.back());
+  await driver.getByRole('link', { name: '2016', exact: true }).click();
+  await driver.locator('form .btn.wide').click();
+  await driver.locator('.mycar').waitFor();
+  await driver.locator('#line').fill('غيرت زيت مبارح 84000 ب 45$');
+  await driver.locator('[data-quick] .btn').click();
+  await driver.locator('#remind label').first().click();
+  await driver.locator('[data-entry] .btn.wide').click();
+  await driver.locator('.booklog li').first().waitFor();
+  await snap('book');
+
+  // An order. Every photograph on the way was found.
+  await driver.locator('.tabs a[href="/parts"]').click();
+  await driver.locator('.finder input').fill('brakes');
+  await driver.locator('.finder input').press('Enter');
+  await driver.locator('a[href*="kind=brake_pads"]').first().click();
+  await driver.locator('.partcard').first().click();
+  await driver.locator('.buybar .btn').waitFor();
+  await snap('part');
+  await driver.locator('.buybar .btn').click();
+  await driver.locator('#fullName').fill('زبون التجربة');
+  await driver.locator('#phone').fill('70 123 456');
+  await driver.locator('#governorate').selectOption('beirut');
+  await driver.locator('#address').fill('الحمرا');
+  await driver.locator('form .btn.wide').click();
+  await driver.locator('.trip').first().waitFor();
+  await page.locator('[data-side=shop].new').waitFor(); // the other side has news
+
+  await turn('shop');
+  const shop = side('shop');
+  await shop.locator('.deskorder').first().waitFor();
+  await shop.locator('[data-fee] input').first().fill('4');
+  await snap('shop');
+  await shop.locator('[data-fee] .btn').first().click();
+  await shop.locator('.toast').waitFor();
+
+  await turn('driver');
+  await driver.locator('.tabs a[href="/orders"]').click();
+  await driver.locator('.partrow').first().click();
+  await driver.locator('[data-agree]').click();
+  await driver.locator('[data-agree]').waitFor({ state: 'detached' });
+
+  await turn('admin');
+  const admin = side('admin');
+  await admin.locator('.waitcard').first().waitFor();
+  await snap('admin');
+  await admin.locator('.waitcard[href="/admin/parts"]').first().click();
+  await admin.locator('.partrow, .partlist li').first().waitFor();
+  await admin
+    .locator('main')
+    .evaluate(() =>
+      Promise.all([import('/js/views/lights.js'), import('/js/service-components.js')]).then(() => true),
+    );
+  assert.deepEqual(errors, []);
+  // Use the publication window for repeatable price tests, and also test expiry.
+  await page.clock.setFixedTime(new Date('2026-12-28T10:00:00Z'));
+  const tour = side('tour');
+  const ready = async () => {
+    await tour.locator('main h1').waitFor({ timeout: 60000 });
+    await tour.locator('main[aria-busy]').waitFor({ state: 'detached' });
+    assert.equal(await tour.locator('#alert').textContent(), '');
+  };
+  const step = async selector => {
+    await tour.locator(selector).click();
+    await ready();
+  };
+  const action = a => step('[data-action="' + a + '"]');
+  const state = async () =>
+    page.evaluate(async () => JSON.parse((await window.ask('driver', '/v1/me/orders')).text).data);
+  for (const [width, lang, car, kind] of [
+    [390, 'ar', 0, 'brake_pads'],
+    [1360, 'en', 1, 'oil_filter'],
+    [320, 'en', 2, 'headlamp'],
+  ]) {
+    const prefix = lang + '-' + width;
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.emulateMedia({ colorScheme: width === 320 ? 'dark' : 'light' });
+    const delay = !process.env.BASE_URL && width === 390;
+    const gate = Promise.withResolvers();
+    if (delay)
+      await page.route(
+        '**/engine/demo.bin',
+        async route => {
+          await gate.promise;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+    await page.goto(new URL(lang === 'en' ? '/demo?lang=en' : '/', base).href);
+    await ready();
+    assert.equal(await tour.locator('html').getAttribute('lang'), lang);
+    assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    if (delay) {
+      await step('nav [data-action=insurance]');
+      await action('preview');
+      assert.match(await tour.locator('.brief').textContent(), /MEDGULF/);
+      await step('nav [data-action=parts]');
+    }
+    await step('[data-car="' + car + '"]');
+    await step('[data-kind="' + kind + '"]');
+    const photo = tour.locator('img[src*="/img/models/"]').first();
+    await photo.evaluate(img => img.decode());
+    assert.ok((await photo.getAttribute('src')).endsWith('.jpg'));
+    assert.equal(await tour.locator('html').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    await snap(prefix + '-tour');
+    gate.resolve();
+    await page.waitForFunction(() => window.demoReady, null, { timeout: 60000 });
+    assert.equal((await state())?.length ?? 0, 0);
+    await action('offers');
+    assert.ok((await tour.locator('[data-offer]').count()) >= 2);
+    await action('place');
+    assert.match(await tour.locator('[data-stock]').textContent(), /1 (reserved|محجوز)/);
+    const [before] = await state();
+    assert.equal(before.state, 'processing');
+    await step('[data-fee="5.00"]');
+    if (width === 390) {
+      await turn('shop');
+      await shop.locator('.deskorder').first().waitFor();
+      await turn('tour');
+      await ready();
+      assert.equal(await tour.locator('[data-fee="5.00"]').getAttribute('aria-pressed'), 'true');
+    }
+    await action('confirm');
+    const [confirmed] = await state();
+    assert.equal(confirmed.confirmed, true);
+    assert.equal(confirmed.agreed, false);
+    assert.equal(BigInt(confirmed.dueMinor), BigInt(confirmed.totalMinor) + 500n);
+    const stale = await page.evaluate(
+      async order =>
+        (
+          await window.ask('tour', '/demo-action', {
+            method: 'POST',
+            headers: { 'X-App-Parts': '1' },
+            body: JSON.stringify({ id: order.id, version: order.version, step: 'stock' }),
+          })
+        ).status,
+      before,
+    );
+    assert.equal(stale, 409);
+    if (width === 320) await action('declined');
+    else {
+      await action('agree');
+      await action('shipped');
+      await action('delivered');
+      await snap(prefix + '-receipt');
+      await tour.locator('a[href^="/orders/"]').click();
+      await driver.locator('.trip').first().waitFor();
+      await turn('tour');
+      await ready();
+    }
+    assert.equal((await state())[0].state, width === 320 ? 'cancelled' : 'delivered');
+    await step('nav [data-action=insurance]');
+    await step('[data-tier="1"]');
+    assert.match(await tour.locator('.delta').textContent(), /250,000/);
+    await action('preview');
+    const brief = await tour.locator('.brief').textContent();
+    assert.match(brief, /MEDGULF/);
+    assert.match(brief, /750,000/);
+    await snap(prefix + '-insurance');
+    await action('edit');
+    if (width !== 320)
+      await driver
+        .locator('main')
+        .evaluate(() =>
+          Promise.all([import('/js/views/lights.js'), import('/js/service-components.js')]).then(() => true),
+        );
+    await tour.locator('a.directory').click();
+    await driver.locator('[data-company=medgulf] [data-limit="1"][aria-pressed=true]').waitFor();
+    await driver.locator('[data-company=medgulf] [data-prepare]').click();
+    assert.match(await driver.locator('[data-letter]').textContent(), /750,000/);
+    await turn('tour');
+    await ready();
+    await step('[data-provider=adir]');
+    assert.equal(await tour.locator('.cost').count(), 0);
+    await action('lang');
+    await driver
+      .locator('main')
+      .evaluate(() =>
+        Promise.all([import('/js/views/lights.js'), import('/js/service-components.js')]).then(() => true),
+      );
+    assert.notEqual(await page.locator('html').getAttribute('lang'), lang);
+    assert.deepEqual(errors, []);
+    console.log(prefix + ' · tour, order and insurance passed');
+  }
+  await page.clock.setFixedTime(new Date('2027-03-27T10:00:00Z'));
+  await page.goto(new URL('/insurance', base).href);
+  await ready();
+  assert.equal(await tour.locator('nav [data-action=insurance]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await tour.locator('.cost').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log(`The demo works at ${process.env.BASE_URL ?? 'dist/demo'}`);
+} catch (err) {
+  console.error(errors);
+  const p = browser.contexts()[0]?.pages()[0];
+  if (p && shots) await p.screenshot({ path: shots + '/failure.png' });
+  throw err;
+} finally {
+  await browser.close();
+  server.close();
+}

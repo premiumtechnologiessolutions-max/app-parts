@@ -174,7 +174,7 @@ async function progress(action) {
 }
 const nav = () => html`<div class="frame bar">
 <a class="identity" href="/demo">${logo}</a>
-<nav aria-label="${tr('الجولة', 'Tour')}"><button data-action="parts" aria-pressed="${!insurance}">${icon('parts')}${tr('القطع والتوصيل', 'Parts & delivery')}</button><button data-action="insurance" aria-pressed="${insurance}">${icon('admin')}${tr('التأمين', 'Insurance')}</button></nav>
+<nav aria-label="${tr('الجولة', 'Tour')}"><button data-action="parts" aria-pressed="${String(!insurance)}">${icon('parts')}${tr('القطع والتوصيل', 'Parts & delivery')}</button><button data-action="insurance" aria-pressed="${String(insurance)}">${icon('admin')}${tr('التأمين', 'Insurance')}</button></nav>
 <button class="lang" type="button" data-action="lang" lang="${tr('en', 'ar')}">${tr('English', 'العربية')}</button>
 </div>`;
 const road = () => {
@@ -205,13 +205,13 @@ function hero() {
 const title = (text, detail) => html`<h1 tabindex="-1">${text}</h1><p class="sub">${detail}</p>`;
 function start() {
   return html`${title(tr('شو بدها سيّارتك؟', 'What does your car need?'), tr('اختار سيارة وقطعة، ومنفرجيك العروض المتوفّرة إلها.', 'Pick a car and a part to see available offers.'))}
- <div class="choices" role="group" aria-label="${tr('السيارة', 'Vehicle')}">${models.map((c, i) => html`<button data-car="${i}" aria-label="${c.make} ${c.model} ${c.year}" aria-pressed="${i === active}">${makeLogo(c.make)}<span><bdi>${c.make}</bdi></span></button>`)}</div>
- <div class="choices kinds" role="group" aria-label="${tr('نوع القطعة', 'Part type')}">${Object.entries(partNames).map(([id, name]) => html`<button data-kind="${id}" aria-pressed="${id === kind}">${partPhoto(id)}${tr(...name)}</button>`)}</div>
+ <div class="choices" role="group" aria-label="${tr('السيارة', 'Vehicle')}">${models.map((c, i) => html`<button data-car="${i}" aria-label="${c.make} ${c.model} ${c.year}" aria-pressed="${String(i === active)}">${makeLogo(c.make)}<span><bdi>${c.make}</bdi></span></button>`)}</div>
+ <div class="choices kinds" role="group" aria-label="${tr('نوع القطعة', 'Part type')}">${Object.entries(partNames).map(([id, name]) => html`<button data-kind="${id}" aria-pressed="${String(id === kind)}">${partPhoto(id)}${tr(...name)}</button>`)}</div>
  ${button('offers', tr('شوف العروض', 'Compare offers'))}`;
 }
 function compare() {
   return html`${title(tr('من أيّ مورّد؟', 'Choose a supplier'), tr('كلّ العروض لنفس رقم القطعة. التوافق بهالجولة تجريبي.', 'Same part number across offers. Fitment is illustrative.'))}
- <div class="offers" role="group" aria-label="${tr('العروض', 'Offers')}">${part.offers.map(o => html`<button aria-pressed="${o.id === selected}" data-offer="${o.id}"><span class="radio"></span><span><strong>${supplier(o)}</strong><small>${conditions(o)} · ${o.available} ${tr('بالمخزون', 'in stock')}</small></span><strong>${money(o.unitMinor)}</strong></button>`)}</div>
+ <div class="offers" role="group" aria-label="${tr('العروض', 'Offers')}">${part.offers.map(o => html`<button aria-pressed="${String(o.id === selected)}" data-offer="${o.id}"><span class="radio"></span><span><strong>${supplier(o)}</strong><small>${conditions(o)} · ${o.available} ${tr('بالمخزون', 'in stock')}</small></span><strong>${money(o.unitMinor)}</strong></button>`)}</div>
  <p class="note">${tr('طلب تجريبي لبيروت. إذا في بدل توصيل، إنت بتوافق عَ المجموع قبل الشحن.', 'Demo order to Beirut. If delivery costs extra, you approve the new total before shipping.')}</p>
  ${button('place', tr('ابعت الطلب التجريبي', 'Place demo order'))}${button('back', tr('غيّر السيارة أو القطعة', 'Change car or part'), 'plain')}`;
 }
@@ -285,7 +285,7 @@ function desk() {
   return html`<div class="perspective">${label(seller ? 'shop' : 'home', seller ? tr('دور المورّد', 'Supplier view') : tr('دور السائق', 'Driver view'))}<bdi>#${order.id.slice(0, 8).toUpperCase()}</bdi></div>
  ${title(text[0], text[1])}
  ${stock && (seller || phase === 'done' || phase === 'cancelled') ? html`<div class="stockline" data-stock><span>${icon('orders')}${tr('مخزون المورّد', 'Supplier stock')}</span><span>${stock.onHand - stock.reserved} ${tr('متاح', 'available')} · ${stock.reserved} ${tr('محجوز', 'reserved')}</span></div>` : ''}
- ${sending ? html`<div class="choices fees" role="group" aria-label="${tr('بدل التوصيل', 'Delivery fee')}">${Object.entries(delivery).map(([f, n]) => html`<button data-fee="${f}" aria-pressed="${fee === f}">${n ? money(n) : tr('مجّاني', 'Free')}</button>`)}</div>` : ''}
+ ${sending ? html`<div class="choices fees" role="group" aria-label="${tr('بدل التوصيل', 'Delivery fee')}">${Object.entries(delivery).map(([f, n]) => html`<button data-fee="${f}" aria-pressed="${String(fee === f)}">${n ? money(n) : tr('مجّاني', 'Free')}</button>`)}</div>` : ''}
  <dl class="bill">
  <div><dt>${supplier(order)} · ${conditions(order)}</dt><dd>${money(order.totalMinor)}</dd></div>
  <div><dt>${tr('توصيل لبيروت', 'Delivery to Beirut')}</dt><dd>${money(sending ? delivery[fee] : (order.deliveryMinor ?? 0))}</dd></div>
@@ -370,13 +370,13 @@ function coverage() {
     ${button('print', tr('اطبع المسوّدة', 'Print draft'), 'plain')}</div>${directory}`;
   }
   return html`${title(tr('أي تغطية بتناسبك؟', 'Which cover do you need?'), hints[cover])}
- <div class="choices covers" role="group" aria-label="${tr('نوع التغطية', 'Coverage type')}">${Object.entries(types).map(([id, n]) => html`<button aria-pressed="${id === cover}" data-cover="${id}">${n}</button>`)}</div>
+ <div class="choices covers" role="group" aria-label="${tr('نوع التغطية', 'Coverage type')}">${Object.entries(types).map(([id, n]) => html`<button aria-pressed="${String(id === cover)}" data-cover="${id}">${n}</button>`)}</div>
  <p class="available-cover" id="companies">${tr('اختار شركة من الدليل', 'Select a listed company')}</p>
- <div role="group" aria-labelledby="companies" class="companies">${companies.map(([id, p]) => html`<button class="logo-${id}" data-provider="${id}" aria-pressed="${id === provider}"><img src="/img/insurance/${p.logo}" alt="${p.name}"></button>`)}</div>
+ <div role="group" aria-labelledby="companies" class="companies">${companies.map(([id, p]) => html`<button class="logo-${id}" data-provider="${id}" aria-pressed="${String(id === provider)}"><img src="/img/insurance/${p.logo}" alt="${p.name}"></button>`)}</div>
  ${
    source
      ? html`<div class="example"><div class="row"><strong>${tr('سقف التغطية بالدولار', 'Coverage limit in USD')}</strong><small>MEDGULF</small></div>
- <div class="choices limits" role="group" aria-label="${tr('السقف', 'Limit')}">${source.limits.map((limit, i) => (source.limits.length > 1 ? html`<button data-tier="${i}" aria-pressed="${i === tier}"><bdi>${number(limit)}</bdi></button>` : html`<bdi>${number(limit)}</bdi>`))}</div>
+ <div class="choices limits" role="group" aria-label="${tr('السقف', 'Limit')}">${source.limits.map((limit, i) => (source.limits.length > 1 ? html`<button data-tier="${i}" aria-pressed="${String(i === tier)}"><bdi>${number(limit)}</bdi></button>` : html`<bdi>${number(limit)}</bdi>`))}</div>
  <div class="row cost" aria-live="polite"><span>${tr('مثال قسط سنوي', 'Example annual premium')}</span><bdi dir="ltr">$${source.amounts[tier]}</bdi></div>
  ${tier ? html`<p class="delta"><bdi dir="ltr">+$${delta.premium}</bdi> ${tr('بالسنة، وبيزيد السقف', 'per year raises the limit by')} <bdi dir="ltr">$${number(delta.limit)}</bdi></p>` : ''}
  <p class="note">${tr('مثال منشور لسيارة ركّاب خصوصية. السعر الشخصي بدّه تأكيد.', 'Private passenger car illustration. Confirm eligibility and personal pricing.')} <a target="_blank" rel="noopener" href="${source.source}">RTF ↗</a> · <bdi>${source.checked}</bdi></p></div>`

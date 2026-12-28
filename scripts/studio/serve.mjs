@@ -11,8 +11,7 @@ import { createRateLimiter } from '../../apps/api/src/rate-limit.mjs';
 import { verifyInstallation } from '../../apps/api/src/installation.mjs';
 import { readSessionCookie } from '../../apps/api/src/session.mjs';
 import { grantTables } from '../table-rights.mjs';
-import { carId } from '../../packages/catalog/variants.mjs';
-import { models } from './cars.js';
+import { prepareFitment } from './fitment.mjs';
 
 const host = '127.0.0.2',
   port = Number(process.env.STUDIO_PORT || 35870);
@@ -65,20 +64,7 @@ async function request(cookie, path, body, method = body ? 'POST' : 'GET') {
   return payload.data;
 }
 async function prepare() {
-  // These three demonstration years belong to the pictured generations. Never infer a real fit from a photograph.
-  for (const car of models) {
-    const variant = carId(car.make, car.model, car.year);
-    await db.query(
-      `WITH inserted AS (
- INSERT INTO fitment_evidence(id,part_id,variant_id,source,revision,status,reviewed)
- SELECT gen_random_uuid(),id,$1,'demo','1','verified',true FROM parts
- WHERE kind IN ('brake_pads','oil_filter','headlamp') AND part_number LIKE 'DEMO-%'
- RETURNING id)
- INSERT INTO documented_fitment(evidence_id,source_id,source_locator)
- SELECT inserted.id,s.id,'Rehearsal fixture' FROM inserted CROSS JOIN catalogue_sources s WHERE s.publisher='DEMO · Test catalogue'`,
-      [variant],
-    );
-  }
+  await prepareFitment(db);
   const { rows } = await db.query("SELECT id,name FROM organizations WHERE status='active' ORDER BY id");
   if (rows.length !== 3) throw Error('Unexpected demonstration suppliers');
   for (const [index, org] of rows.entries()) {

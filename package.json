@@ -43,6 +43,8 @@
     "format": "prettier --write .",
     "demo:build": "node apps/demo/build.mjs",
     "demo:stage": "node apps/demo/stage.mjs",
+    "demo:pack": "node apps/demo/pack.mjs",
+    "test:offline": "node apps/demo/test-offline.mjs",
     "test:demo": "node apps/demo/test.mjs"
   },
   "devDependencies": {

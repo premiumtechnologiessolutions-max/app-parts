@@ -45,3 +45,7 @@ vercel promote <new-deployment-id>
 Verify the public alias without authentication. From the repository root set BASE_URL to https://961-auto-parts.vercel.app and run npm run test:demo. The test exercises only simulated activity, including stock reservations and order status changes. Confirm no external API requests were made. Verify noindex and the security policy on the HTML pages.
 
 For rollback, run `vercel rollback <recorded-production-id>` from the linked directory. Confirm the previous deployment is serving the production domain with `vercel inspect 961-auto-parts.vercel.app` and repeat the checks applicable to that version.
+
+## Present without a network
+
+After running `npm run demo:stage`, run `npm run demo:pack`. The portable directory under `dist/961-Offline` contains the same public files as the Vercel release, the static routing configuration and a dependency-free Node.js launcher. Keep the whole directory together. On Windows open `Start 961.cmd`. Elsewhere run `node offline.mjs` inside that directory. Use Node 22 or later. The launcher listens only on loopback and reads files from an in-memory list. It has no write or API routes. Closing the terminal stops the server. External attribution and insurer reference links require a connection.

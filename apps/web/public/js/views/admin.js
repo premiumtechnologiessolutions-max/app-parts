@@ -79,7 +79,7 @@ export async function admin(ctx) {
     [
       note,
       permit?.owner
-        ? html`<a class="btn" href="/admin/operations">${store.lang === 'ar' ? 'إدارة الأسعار والمخزون والسيارات والتأمين' : 'Manage prices, inventory, vehicles and insurance'}</a>`
+        ? html`<a class="btn" href="/admin/operations">${store.lang === 'ar' ? 'إدارة الأسعار والمخزون والسيارات والتأمين' : 'Manage prices, inventory, vehicles and insurance'}</a><a class="btn plain" href="/admin/finance">${store.lang === 'ar' ? 'التحصيل والمرتجعات' : 'Collections and refunds'}</a>`
         : '',
       queue?.items.length ? html`<a class="btn plain" href="/admin/orders">${t.support.queue}</a>` : '',
       calm && queue && !queue.items.length ? notice('good', a.calm) : '',

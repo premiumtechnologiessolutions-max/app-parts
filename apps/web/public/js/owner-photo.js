@@ -29,6 +29,9 @@ export async function compressedPhoto(file) {
     area.width = Math.max(1, Math.round(frame.width * scale));
     area.height = Math.max(1, Math.round(frame.height * scale));
     const ctx = area.getContext('2d');
+    // Composite transparent artwork on paper before exporting opaque JPEG.
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, area.width, area.height);
     ctx.drawImage(frame, 0, 0, area.width, area.height);
     return area.toDataURL('image/jpeg', 0.83);
   } finally {

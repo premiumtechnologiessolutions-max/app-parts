@@ -71,6 +71,10 @@ test('quotes merge across tabs, respect vehicle and policy, and fail atomically'
     c = quoteKey('second', 'b');
   data.set(a, '{"adir":150.29}');
   assert.equal(readPolicies(a).adir.premium, 15029);
+  const issued = 'lb_' + 'a'.repeat(32);
+  savePolicy(a, issued, readPolicies(a).adir);
+  assert.equal(readPolicies(a)[issued].premium, 15029);
+  savePolicy(a, issued, null);
   saveQuote(a, 'medgulf', 55);
   assert.equal(JSON.parse(data.get(a)).adir.premium, 15029);
   assert.equal(parseLimit('١٠٠٠٠٠٠٫٠١'), 100000001);

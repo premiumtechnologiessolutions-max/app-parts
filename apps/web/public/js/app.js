@@ -91,6 +91,7 @@ const routes = [
     'admin',
     'form',
   ],
+  ['/admin/finance', async ctx => (await import('./views/finance.js')).finance(ctx), 'admin', 'rows'],
   ['/admin', async ctx => (await import('./views/admin.js')).admin(ctx), 'admin', 'rows'],
   ['/admin/orders', async ctx => (await import('./views/admin.js')).adminOrders(ctx), 'admin', 'order'],
   ['/admin/searches', async ctx => (await import('./views/admin.js')).adminSearches(ctx), 'admin', 'rows'],

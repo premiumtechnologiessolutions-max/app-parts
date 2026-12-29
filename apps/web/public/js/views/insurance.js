@@ -7,7 +7,7 @@ import { icon, makeLogo } from '../visuals.js';
 import { toast, fail, busy } from '../ui.js';
 const txt = (a, e) => (store.lang === 'ar' ? a : e);
 import {
-  plans,
+  plans as originals,
   example as illustration,
   tierChange,
   readPolicies,
@@ -54,23 +54,34 @@ export async function insurancePage({ query }) {
       'Check deductibles, theft, natural hazards and dealer repairs.',
     ),
   };
-  const list = market.insurers
-    .filter(k => plans[k]?.covers.includes(kind))
-    .sort((a, b) => (['b', 'm'].includes(kind) ? Number(b === 'medgulf') - Number(a === 'medgulf') : 0));
-  const terms = await api.terms().catch(() => null);
+  const [directory, terms, ratings] = await Promise.all([
+    api.insurers().catch(() => null),
+    api.terms().catch(() => null),
+    api
+      .ratings()
+      .then(checkedRatings)
+      .catch(() => null),
+  ]);
+  const plans = Object.fromEntries(
+    (directory ?? []).map(p => [
+      p.code,
+      { ...p, name: store.lang === 'ar' ? p.nameAr : p.name, logo: originals[p.code]?.logo },
+    ]),
+  );
+  const list = Object.keys(plans)
+    .filter(k => plans[k].covers.includes(kind))
+    .sort((a, b) =>
+      store.demo && ['b', 'm'].includes(kind) ? Number(b === 'medgulf') - Number(a === 'medgulf') : 0,
+    );
   function example(company, type, body) {
     if (!terms || ['pickup', 'van'].includes(body)) return null;
     const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Beirut' }).format(new Date());
     const rows = terms.filter(
       t => t.company === company && t.cover === type && t.reviewed <= today && t.until >= today,
     );
-    if (!rows.length) return store.demo ? illustration(company, type, body) : null;
+    if (!rows.length) return store.demo && !plans[company]?.until ? illustration(company, type, body) : null;
     return { rows, amounts: rows.map(r => r.premium), limits: rows.map(r => r.ceiling) };
   }
-  const ratings = await api
-    .ratings()
-    .then(checkedRatings)
-    .catch(() => null);
   const carName = car ? [car.make, car.model, car.year, car.engine].filter(Boolean).join(' ') : '';
   // Only public choices cross from the tour. No personal records or garage IDs in links.
   const initialCompany = list.includes(query.get('company')) ? query.get('company') : '';
@@ -126,13 +137,19 @@ export async function insurancePage({ query }) {
   const link = (href, label) =>
     html`<a class="textlink" target="_blank" rel="noopener noreferrer" href="${href}">${label} ↗</a>`;
   const detail = k => {
-    const { name, url, logo } = plans[k],
+    const { name, url, logo, mark, credit, revision } = plans[k],
+      artwork = mark
+        ? '/v1/shop/insurer-mark/' + mark + '?v=' + revision
+        : logo
+          ? '/img/insurance/' + logo
+          : null,
       r = ratings?.find(x => x.insurer === k),
       price = example(k, kind, car?.body),
       scope = key + '.' + k;
     return html`<article class="policy" data-company="${k}" aria-labelledby="provider-${k}">
-     <div class="issuer"><span aria-hidden="true"><img alt="" src="/img/insurance/${logo}"></span>
-     <div><h2 id="provider-${k}" dir="ltr">${name}</h2><p class="small muted" data-rating role="status">${ratingLabel(ratings, r)}</p></div></div>
+     <div class="issuer"><span aria-hidden="true">${artwork ? html`<img alt="" src="${artwork}" loading="lazy">` : icon('admin')}</span>
+     <div><h2 id="provider-${k}" dir="auto">${name}</h2><p class="small muted" data-rating role="status">${ratingLabel(ratings, r)}</p></div></div>
+ ${credit ? html`<small class="muted">${txt('حقوق الشعار', 'Logo credit')} · <bdi>${credit}</bdi></small>` : ''}
  ${
    price
      ? html`<section class="tariff">
@@ -175,11 +192,13 @@ export async function insurancePage({ query }) {
  <small class="muted">${txt('راجع النص قبل النسخ. ما بينبعت شي تلقائياً.', 'Review the draft before copying. Nothing is sent automatically.')}</small>
  <button data-copy class="btn sm">${txt('انسخ الرسالة', 'Copy request')}</button></details>
  <div data-summary aria-live="polite"></div>
+ ${directory ? (list.length ? '' : html`<p role="status">${txt('بعد ما في شركة منشورة لهالتغطية.', 'No providers listed for this coverage yet.')}</p>`) : html`<p role="alert">${txt('ما قدرنا نحمّل دليل الشركات. جرّب مرّة تانية.', 'The directory could not be loaded. Please retry.')}</p>`}
  ${terms ? '' : html`<p role="status">${txt('ما قدرنا نحمّل التعرفات', 'Rates unavailable')}</p>`}<div class="policy-grid">${list.map(detail)}</div>
  <p class="small muted section">${txt('دليل مختصر. منعرض بس التغطيات اللي لقيناها بالمصادر. التقييمات آراء مستخدمين بالتطبيق. ما تحقّقنا من البوالص. تقييم واحد لكل حساب ولكل شركة. عروضك الشخصية بتنحفظ محلياً.', 'Selected providers and documented plans only. One community rating per account and provider. Policy ownership is unverified. Personal quotes stay on this device.')}</p></div>`,
     mount(root) {
       const summary = () => {
-        const saved = market.insurers.filter(k => list.includes(k) && quotes[k]);
+        // Keep comparisons in directory order even when a tour example is featured first.
+        const saved = Object.keys(plans).filter(k => list.includes(k) && quotes[k]);
         root.querySelector('[data-summary]').innerHTML = saved.length
           ? html`<section class="comparison"><h2>${words.title}</h2>
         <div class="terms-grid">${saved.map(k => {

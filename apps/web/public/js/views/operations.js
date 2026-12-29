@@ -1,8 +1,8 @@
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
-import { busy, toast, fail } from '../ui.js';
-import { plans } from '../domain/plans.mjs';
+import { busy, toast, fail, confirmBox } from '../ui.js';
+
 import { kinds } from '../domain/taxonomy.mjs';
 import { usdText } from '../domain/money.mjs';
 import { compressedPhoto } from '../owner-photo.js';
@@ -24,7 +24,9 @@ const covers = () => ({
   a: tr('شامل', 'All risks'),
 });
 const options = values => Object.fromEntries(values.map(v => [v, v || '—']));
-const format = (section, v) => {
+const format = (section, v, plans) => {
+  if (section === 'companies')
+    return [v.name, v.nameAr === v.name ? '' : v.nameAr].filter(Boolean).join(' · ');
   if (section === 'stock')
     return [v.supplier, v.manufacturer, v.reference, kinds[v.kind]?.[store.lang], v.condition]
       .filter(Boolean)
@@ -48,6 +50,21 @@ const status = (section, v) => {
       tr('محجوز', 'Reserved') +
       ' ' +
       v.reserved
+    );
+  if (section === 'companies')
+    return (
+      v.covers
+        .split('')
+        .map(k => covers()[k])
+        .join(' · ') +
+      ' / ' +
+      (!v.active
+        ? tr('موقوفة', 'Inactive')
+        : v.expired
+          ? tr('انتهت بتاريخ ', 'Expired ') + v.until
+          : v.until
+            ? tr('لغاية ', 'Through ') + v.until
+            : tr('من الدليل الأساسي', 'Original listing'))
     );
   if (section === 'vehicles') return v.listed ? tr('ظاهر', 'Listed') : tr('مخفي', 'Hidden');
   return 'USD ' + v.premium + ' · ' + (v.active ? v.reviewed + ' → ' + v.until : tr('موقوف', 'Inactive'));
@@ -76,10 +93,34 @@ function vehicle(v) {
  ${v.credit ? yes('remove', tr('احذف الصورة', 'Remove photo'), false) : ''}
  ${yes('listed', tr('ظاهر بالسجلّ', 'List in selector'), v.listed)}`;
 }
-function terms(v) {
+function companies(v) {
+  return html`<p class="small muted">${tr('اسم الشركة الرسمي ثابت لحماية التقييمات. سجّل أي شركة مختلفة بهويّة جديدة.', 'The registered name stays fixed to protect ratings. Add a new record for a different insurer.')}</p>
+ ${field('name', tr('اسم الشركة الرسمي', 'Registered name'), v.name, 'text', html`maxlength="90" minlength="2" ${immutable(v)}`)}
+ ${field('nameAr', tr('الاسم بالعربي', 'Arabic display name'), v.nameAr, 'text', html`minlength="2" maxlength="90"`)}
+ ${field('source', tr('رابط التغطيات الرسمي', 'Official plan URL'), v.source, 'url', html`pattern="https://.+" maxlength="600"`)}
+ <fieldset class="stack"><legend>${tr('التغطيات الموثّقة', 'Documented coverage')}</legend>
+ ${Object.entries(covers()).map(([key, label]) => yes('plan_' + key, label, v.covers?.includes(key)))}</fieldset>
+ ${field('until', tr('صالح لغاية بتوقيت بيروت', 'Valid through in Beirut'), v.until, 'date')}
+ <label>${tr('شعار مرخّص للشركة', 'Licensed company logo')}<input class="input" type="file" accept="image/jpeg,image/webp,image/png" name="photo"></label>
+ ${field('credit', tr('مصدر الشعار وحقوقه', 'Logo source and credit'), v.credit ?? '', 'text', html`minlength="2" maxlength="120"`, false)}
+ ${v.credit ? yes('remove', tr('احذف الشعار المرفوع', 'Remove uploaded logo'), false) : ''}
+ ${yes('active', tr('انشر بالدليل', 'List this company'), v.active)}
+ <p class="small muted">${tr('إيقاف الشركة أو إزالة تغطية بيوقّف تعرفاتها. إعادة النشر بتتطلّب مراجعة السعر.', 'Removing a company or a cover deactivates its rates. Review them before republishing.')}</p>`;
+}
+function terms(v, plans) {
   const lock = immutable(v);
   return html`<p class="small muted">${tr('لسيّارات الركّاب الخصوصية. انشر بس من مصدر معتمد وبالدولار الكامل.', 'Private passenger cars. Enter whole USD from an approved source. Dates follow Beirut time.')}</p>
- ${list('company', tr('الشركة', 'Company'), v.company, Object.fromEntries(Object.entries(plans).map(([id, p]) => [id, p.name])), !!v.id)}
+ ${list(
+   'company',
+   tr('الشركة', 'Company'),
+   v.company,
+   Object.fromEntries(
+     Object.entries(plans)
+       .filter(([, p]) => p.listed || p.code === v.company)
+       .map(([id, p]) => [id, p.name]),
+   ),
+   !!v.id,
+ )}
  ${list('cover', tr('التغطية', 'Coverage'), v.cover, covers(), !!v.id)}
  ${field('ceiling', tr('سقف التغطية بالدولار', 'Coverage limit in USD'), v.ceiling, 'number', html`min="1" ${lock}`)}
  ${field('premium', tr('القسط السنوي بالدولار', 'Annual premium in USD'), v.premium, 'number', html`min="1" max="999999"`)}
@@ -105,6 +146,17 @@ async function payload(form, section, v) {
       reason: value('reason'),
     };
   data.source = value('source');
+  if (section === 'companies')
+    return withMedia(el, {
+      ...data,
+      name: value('name'),
+      nameAr: value('nameAr'),
+      covers: Object.keys(covers())
+        .filter(k => el('plan_' + k).checked)
+        .join(''),
+      until: value('until'),
+      active: el('active').checked,
+    });
   if (section === 'terms')
     return {
       ...data,
@@ -122,10 +174,13 @@ async function payload(form, section, v) {
   for (const k of ['generation', 'chassis', 'trim', 'fuel', 'drive']) data.profile[k] = value(k);
   if (value('cc')) data.profile.cc = Number(value('cc'));
   data.listed = el('listed').checked;
+  return withMedia(el, data);
+}
+async function withMedia(el, data) {
   const file = el('photo').files[0];
   if (el('remove')?.checked) data.photo = 'remove';
   else if (file) {
-    data.credit = value('credit');
+    data.credit = el('credit').value.trim();
     try {
       data.photo = await compressedPhoto(file);
       if (data.photo.length > 240000 || !data.credit) throw Error();
@@ -140,7 +195,8 @@ export async function operations({ query, go, reload }) {
   const tabs = {
     stock: tr('الأسعار والمخزون', 'Prices and stock'),
     vehicles: tr('السيارات', 'Vehicles'),
-    terms: tr('التأمين', 'Insurance'),
+    companies: tr('شركات التأمين', 'Insurers'),
+    terms: tr('التعرفات', 'Insurance rates'),
   };
   const section = Object.hasOwn(tabs, query.get('section')) ? query.get('section') : 'stock',
     q = query.get('q') || '';
@@ -150,6 +206,15 @@ export async function operations({ query, go, reload }) {
   });
   if (!result) return gate();
   const { items, page, more } = result;
+  const plans =
+    section === 'terms'
+      ? Object.fromEntries(
+          (await api.operations('directory')).map(p => [
+            p.code,
+            { ...p, name: store.lang === 'ar' ? p.nameAr : p.name },
+          ]),
+        )
+      : {};
   const demand = section === 'stock' ? await api.operations('demand') : [];
   const link = (n = 1, search = q, tab = section) =>
     '/admin/operations?' + new URLSearchParams({ section: tab, q: search, page: n });
@@ -160,11 +225,11 @@ export async function operations({ query, go, reload }) {
  <a class="textlink" href="/admin">${tr('الإدارة', 'Administration')}</a><h1>${title}</h1>
  <nav class="policy-types" aria-label="${title}">${Object.entries(tabs).map(([id, label]) => html`<a href="${link(1, '', id)}" ${section === id ? html`aria-current="page"` : ''}>${label}</a>`)}</nav>
  ${demand.length ? html`<details class="panel"><summary>${tr('الطلبات المفتوحة · آخر ٣٠ يوم', 'Open requests · last 30 days')}</summary><p>${tr('الأكثر انتظاراً للردّ · بلا ردّ من مجموع الطلبات', 'Ranked by unanswered requests · unanswered / total')}</p><ul class="rows">${demand.map(r => html`<li><bdi>${r.make} ${r.model} ${r.year}</bdi> · ${kinds[r.kind]?.[store.lang]} <bdi>${r.waiting} / ${r.total}</bdi></li>`)}</ul></details>` : ''}
- <form class="stack" data-search><label>${section === 'vehicles' ? tr('الموديل أو السنة أو الرمز', 'Model, year or code') : section === 'stock' ? tr('المورّد أو رقم القطعة', 'Supplier or part number') : tr('اسم الشركة', 'Company key')}<input class="input" type="search" name="q" maxlength="80" value="${q}"></label><button class="btn plain">${tr('فتّش', 'Search')}</button></form>
- ${section !== 'stock' ? html`<button class="btn" type="button" data-edit="-1">${add}</button>` : ''}
+ <form class="stack" data-search><label>${section === 'vehicles' ? tr('الموديل أو السنة أو الرمز', 'Model, year or code') : section === 'stock' ? tr('المورّد أو رقم القطعة', 'Supplier or part number') : tr('اسم الشركة', 'Company name')}<input class="input" type="search" name="q" maxlength="80" value="${q}"></label><button class="btn plain">${tr('فتّش', 'Search')}</button></form>
+ ${section === 'terms' && !Object.values(plans).some(p => p.listed) ? html`<a class="textlink" href="${link(1, '', 'companies')}">${tr('انشر شركة بالأول', 'Publish a company first')}</a>` : section !== 'stock' ? html`<button class="btn" type="button" data-edit="-1">${add}</button>` : ''}
  <section data-editor hidden></section>
  <div data-results class="stack">${items.length ? '' : tr('ما في نتائج', 'No results')}
- ${items.map((v, i) => html`<article class="panel stack"><strong><bdi>${format(section, v)}</bdi></strong><span>${status(section, v)}</span><button type="button" class="btn plain" data-edit="${i}">${tr('عدّل', 'Edit')}<span class="sr"> ${format(section, v)}</span></button></article>`)}
+ ${items.map((v, i) => html`<article class="panel stack"><strong><bdi>${format(section, v, plans)}</bdi></strong><span>${status(section, v)}</span><button type="button" class="btn plain" data-edit="${i}">${tr('عدّل', 'Edit')}<span class="sr"> ${format(section, v, plans)}</span></button></article>`)}
  <div class="actions">${page > 1 ? html`<a class="textlink" href="${link(page - 1)}">${tr('السابق', 'Previous')}</a>` : ''} ${more ? html`<a class="textlink" href="${link(page + 1)}">${tr('التالي', 'Next')}</a>` : ''}</div></div></div>`,
     mount(root) {
       const editor = root.querySelector('[data-editor]'),
@@ -177,8 +242,8 @@ export async function operations({ query, go, reload }) {
         button.onclick = () => {
           const v = items[Number(button.dataset.edit)] ?? {};
           editor.innerHTML =
-            html`<form class="panel stack"><h2 tabindex="-1">${v.id ? format(section, v) : add}</h2>
- ${{ vehicles: vehicle, terms, stock }[section](v)}
+            html`<form class="panel stack"><h2 tabindex="-1">${v.id ? format(section, v, plans) : add}</h2>
+ ${{ vehicles: vehicle, terms, stock, companies }[section](v, plans)}
  <p role="alert" data-problem></p><button class="btn" type="submit">${tr('احفظ التعديلات', 'Save changes')}</button><button type="button" class="btn plain">${tr('إلغاء', 'Cancel')}</button></form>`.s;
           results.hidden = true;
           editor.hidden = false;
@@ -189,7 +254,7 @@ export async function operations({ query, go, reload }) {
             const sync = () => {
               for (const option of cover.options)
                 option.disabled = !plans[company.value].covers.includes(option.value);
-              if (cover.selectedOptions[0]?.disabled) cover.value = plans[company.value].covers[0];
+              if (!v.id && cover.selectedOptions[0]?.disabled) cover.value = plans[company.value].covers[0];
             };
             company.onchange = sync;
             sync();
@@ -203,6 +268,27 @@ export async function operations({ query, go, reload }) {
             e.preventDefault();
             busy(form.querySelector('[type=submit]'), async () => {
               try {
+                if (section === 'companies') {
+                  const selected = Object.keys(covers()).filter(
+                    k => form.elements.namedItem('plan_' + k).checked,
+                  );
+                  if (!selected.length) {
+                    editor.querySelector('[data-problem]').textContent = tr(
+                      'اختار تغطية واحدة على الأقل',
+                      'Select at least one cover',
+                    );
+                    return;
+                  }
+                  if (
+                    v.active &&
+                    (!form.elements.active.checked || [...v.covers].some(k => !selected.includes(k))) &&
+                    !(await confirmBox(
+                      tr('التعرفات المتأثّرة رح تتوقّف. متأكّد؟', 'Affected rates will be withdrawn. Continue?'),
+                      tr('أكّد', 'Confirm'),
+                    ))
+                  )
+                    return;
+                }
                 await api.publishEntry(section, await payload(form, section, v));
                 toast(tr('انحفظ التعديل', 'Changes saved'));
                 await reload();

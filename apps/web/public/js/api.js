@@ -88,6 +88,7 @@ export const api = {
   requestPart: entry => call('POST', '/v1/me/requests', entry),
   reply: (id, offer, version) => call('POST', '/v1/supplier/requests/' + id, { offer, version }),
   closeRequest: id => call('DELETE', '/v1/me/requests/' + id),
+  insurers: () => call('GET', '/v1/shop/insurers'),
   terms: () => call('GET', '/v1/shop/terms'),
   operations: (section, filters = {}) => call('GET', '/v1/admin/operations/' + section + query(filters)),
   publishEntry: (section, body) => call('POST', '/v1/admin/operations/' + section, body),

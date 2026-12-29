@@ -202,6 +202,43 @@ try {
   const photo = await fetch(origin + '/v1/shop/photo/' + v.id);
   assert.equal(photo.headers.get('content-type'), 'image/jpeg');
   assert.equal(jpeg.decode(new Uint8Array(await photo.arrayBuffer())).width, 240);
+  const company = {
+    name: 'Example Test Insurance',
+    nameAr: 'تجربة تأمين',
+    covers: 'bm',
+    active: true,
+    until: '2099-12-31',
+    source: 'https://example.org/plans',
+    revision: -1,
+  };
+  await admin.call(ops + 'companies', company, 404);
+  await owner.call(ops + 'companies', { ...company, covers: 'bb' }, 422);
+  await owner.call(ops + 'companies', { ...company, source: 'http://example.org' }, 422);
+  await owner.call(ops + 'companies', { ...company, until: '2000-04-01' }, 422);
+  await owner.call(
+    ops + 'companies',
+    { ...company, photo: 'data:image/jpeg;base64,AAA', credit: 'Test' },
+    422,
+  );
+  const created = await owner.call(ops + 'companies', {
+    ...company,
+    photo: 'data:image/jpeg;base64,' + data.toString('base64'),
+    credit: 'QA image',
+  });
+  const markURL = origin + '/v1/shop/insurer-mark/' + created.id;
+  assert.equal((await fetch(markURL)).headers.get('content-type'), 'image/jpeg');
+  assert.equal(
+    (await one("SELECT count(*)::int AS n FROM admin_actions WHERE detail::text LIKE '%data:image/%'")).n,
+    0,
+  );
+  await owner.call(ops + 'companies', company, 409);
+  const directory = () => driver.call('shop/insurers');
+  const listed = (await directory()).find(p => p.name === company.name);
+  assert.equal(listed.mark, created.id);
+  assert.equal(listed.credit, 'QA image');
+  assert.match(listed.code, /^lb_[a-f0-9]{32}$/);
+  const score = { insurer: listed.code, stars: 4 };
+  assert.equal((await driver.call('me/ratings', score)).find(r => r.insurer === listed.code).mine, 4);
   const term = {
     company: 'adir',
     cover: 'b',
@@ -215,6 +252,27 @@ try {
   };
   await owner.call(ops + 'terms', { ...term, company: 'other' }, 422);
   await owner.call(ops + 'terms', { ...term, until: '2026-02-30' }, 422);
+  await owner.call(ops + 'terms', { ...term, company: listed.code, cover: 'a' }, 422);
+  const customRate = { ...term, company: listed.code };
+  const written = await owner.call(ops + 'terms', customRate);
+  assert.equal((await driver.call('shop/terms'))[0].company, listed.code);
+  const reduced = { ...company, ...created, covers: 'm' };
+  const changed = await owner.call(ops + 'companies', reduced);
+  await owner.call(ops + 'companies', reduced, 409);
+  await owner.call(ops + 'companies', { ...company, ...changed, name: 'Unrelated provider' }, 409);
+  assert.deepEqual(await driver.call('shop/terms'), []);
+  await owner.call(ops + 'terms', { ...customRate, ...written }, 422);
+  const restored = await owner.call(ops + 'companies', { ...company, ...changed });
+  assert.deepEqual(await driver.call('shop/terms'), []);
+  await owner.call(ops + 'terms', { ...customRate, ...written }, 409);
+  await owner.call(ops + 'companies', { ...company, ...restored, active: false });
+  assert.equal((await fetch(markURL)).status, 404);
+  assert.ok(!(await directory()).some(p => p.code === listed.code));
+  await driver.call('me/ratings', score, 422);
+  assert.ok(!(await driver.call('shop/ratings')).some(r => r.insurer === listed.code));
+  console.log(
+    'PASS insurer lifecycle, immutable rating identity, coverage withdrawal, no price resurrection',
+  );
   const rate = await owner.call(ops + 'terms', term);
   await owner.call(ops + 'terms', { ...term, ceiling: 450000, until: '2025-01-02' });
   assert.equal((await driver.call('shop/terms')).length, 1);
@@ -228,6 +286,103 @@ try {
   assert.ok((await one("SELECT count(*)::int AS n FROM admin_actions WHERE action LIKE 'owner_%'")).n >= 5);
   console.log(
     'PASS media, identity lock, active and expired tariffs, catalogue reimport, HTTP server restart, audit protection',
+  );
+  await db.query("UPDATE organizations SET phone='+96176001016' WHERE id=$1", [sample.org]);
+  const sale = await driver.call(
+    'me/orders',
+    {
+      requestId: randomUUID(),
+      offerId: sample.id,
+      quantity: 2,
+      version: selected.offers.find(o => o.id === sample.id).version,
+      variantId: diesel.id,
+      vehicleId: car,
+      fullName: 'Test Customer',
+      phone: '01 234 567',
+      governorate: 'bekaa',
+      address: 'Test address',
+    },
+    201,
+  );
+  const buyerPath = 'me/orders/' + sale.id,
+    sellerPath = 'supplier/orders/' + sale.id;
+  const version = async () => (await driver.call(buyerPath)).version;
+  const report = ops + 'cash',
+    ledger = report + '/' + sale.id;
+  const receipt = { revision: 0, amount: '٤٠٫٠٠', kind: 'receipt', proof: 'COD-QA-01' };
+  await owner.call(ledger, receipt, 404);
+  await supplier.call(sellerPath + '/confirm', { version: await version(), delivery: '3.25' });
+  await driver.call(buyerPath + '/agree', { version: await version() });
+  for (const step of ['shipped', 'delivered'])
+    await supplier.call(sellerPath + '/advance', { version: await version(), step });
+  for (const person of [admin, supplier, driver]) {
+    await person.call(report, null, 404);
+    await person.call(ledger, receipt, 404);
+  }
+  assert.equal((await driver.call(buyerPath)).dueMinor, '5793');
+  const due = await owner.call(report);
+  assert.deepEqual(due.sums, {
+    expected: '5793',
+    received: '0',
+    outstanding: '5793',
+    refunded: '0',
+    net: '0',
+  });
+  assert.equal(due.items[0].id, sale.id);
+  assert.equal((await owner.call(report + '?from=2001-01-01&to=2001-01-01')).total, 0);
+  await owner.call(report + '?from=2026-02-29&to=2026-03-01', null, 422);
+  assert.ok(!/Test Customer|Test address|234 567/.test(JSON.stringify(await owner.call(ledger))));
+  await owner.call(ledger, { ...receipt, amount: '57.94' }, 422);
+  await owner.call(ledger, { ...receipt, amount: '0' }, 422);
+  await owner.call(ledger, { ...receipt, proof: 'name@example.org' }, 422);
+  // Two open tabs submit the same revision together. Exactly one transaction may post.
+  const results = await Promise.all(
+    [1, 2].map(() =>
+      fetch(origin + '/v1/' + ledger, {
+        method: 'POST',
+        headers: {
+          cookie: owner.cookie,
+          'X-App-Parts': '1',
+          'X-Market': 'LB',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(receipt),
+      }).then(r => r.status),
+    ),
+  );
+  assert.deepEqual(results.sort(), [200, 409]);
+  assert.equal((await owner.call(ledger)).revision, 1);
+  await owner.call(ledger, receipt, 409);
+  await owner.call(ledger, { ...receipt, revision: 1, amount: '1', proof: 'cod-qa-01' }, 409);
+  const refund = { revision: 1, amount: '3.50', kind: 'refund', proof: 'RET-QA-01' };
+  await owner.call(ledger, refund, 422);
+  const issue = await driver.call(buyerPath + '/cases', { kind: 'return' });
+  const decision = 'admin/cases/' + issue.id;
+  await admin.call(decision, { action: 'review' });
+  await owner.call(ledger, refund, 422);
+  await admin.call(decision, { action: 'resolved' });
+  await db.query('SELECT owner_permit($1,true)', [admin.id]);
+  await admin.call(ledger, refund, 422);
+  await db.query('SELECT owner_permit($1,false)', [admin.id]);
+  await owner.call(ledger, { ...refund, amount: '40.01' }, 422);
+  await owner.call(ledger, refund);
+  await owner.call(ledger, { ...receipt, revision: 2, reverses: 1, proof: 'FIX-1' }, 422);
+  await owner.call(ledger, { ...refund, revision: 2, reverses: 2, proof: 'FIX-2' });
+  await owner.call(ledger, { ...refund, revision: 3, reverses: 2, proof: 'FIX-3' }, 422);
+  await owner.call(ledger, { ...refund, revision: 3, amount: '4.50', proof: 'RET-QA-02' });
+  await owner.call(ledger, { ...refund, revision: 4, reverses: 2, proof: 'FIX-4' }, 409);
+  await assert.rejects(web.query('DELETE FROM cod_receipts'), { code: '42501' });
+  await stop();
+  await serve();
+  assert.deepEqual((await owner.call(report + '?q=' + sale.id.slice(0, 8))).sums, {
+    expected: '5793',
+    received: '4000',
+    outstanding: '1793',
+    refunded: '450',
+    net: '3550',
+  });
+  console.log(
+    'PASS delivery fee, independent returns, correction trail, receipt limits, access and totals after restart',
   );
   const times = [];
   for (let batch = 0; batch < 5; batch++)
@@ -279,6 +434,113 @@ try {
   const a = await screen(owner, 1360, 'en'),
     d = await screen(driver, 390, 'ar'),
     s = await screen(supplier, 360, 'en');
+  await a.goto(origin + '/admin');
+  await a.locator('[href="/admin/finance"]').click();
+  await a.locator('[data-cash]').waitFor();
+  await snap(a, 'finance-en');
+  await a.locator('[data-cash]').click();
+  await a.locator('[data-ledger] [name=amount]').fill('17.93');
+  await a.locator('[data-ledger] [name=proof]').fill('COD-QA-02');
+  await a.locator('[data-ledger] button').click();
+  await a.locator('dialog [value=yes]').click();
+  await a.locator('[data-revision="5"]').waitFor();
+  assert.equal((await owner.call(report + '?open=1')).total, 0);
+  assert.equal((await owner.call(report)).sums.net, '5343');
+  await a.goto(origin + '/admin/finance');
+  await a.locator('[data-cash]').waitFor();
+  await a.locator('details summary').first().click();
+  await a.locator('[data-filter] [name=open]').check();
+  await a.locator('[data-filter] button').click();
+  await a.getByText('No deliveries on this page.', { exact: false }).waitFor();
+  const ar = await screen(owner, 320, 'ar');
+  await ar.goto(origin + '/admin/finance?id=' + sale.id);
+  await ar.locator('[data-revision="5"]').waitFor();
+  await snap(ar, 'receipt-ar');
+  await ar.context().close();
+  console.log('PASS owner cash entry in browser and Arabic receipt history at 320px');
+  const place = randomUUID();
+  await db.query(
+    "INSERT INTO service_places(id,kinds,name,governorate,area,phone,state,checked_at) VALUES($1,ARRAY['oil'],'Test Service','beirut','Test','+96176001015','listed',now())",
+    [place],
+  );
+  const access = ops + 'booking/' + place;
+  const authority = await owner.call(access);
+  const dayAfter = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const grant = { company: sample.org, proof: 'BOOK-QA-99', until: dayAfter(14), stamp: authority.stamp };
+  await supplier.call(access, grant, 404);
+  await admin.call(access, grant, 404);
+  await owner.call(access, { ...grant, stamp: '2010-01-01' }, 422);
+  await owner.call(access, { ...grant, until: '2000-01-01' }, 422);
+  await owner.call(access, { ...grant, proof: 'test@x.com' }, 422);
+  await a.goto(origin + '/admin/places/' + place);
+  await a.locator('[data-authorize] [name=company]').selectOption(sample.org);
+  await a.locator('[name=proof]').fill(grant.proof);
+  await a.locator('[data-authorize] [name=until]').fill(grant.until);
+  await a.locator('[data-authorize] button').click();
+  await a.locator('dialog [value=yes]').click();
+  await a.locator('[data-revoke]').waitFor();
+  const approved = await owner.call(access);
+  assert.equal(approved.enabled, true);
+  assert.equal(approved.expiry, grant.until);
+  assert.ok(!JSON.stringify(approved).includes(grant.proof));
+  await assert.rejects(web.query('SELECT evidence_ref FROM service_mandates'), { code: '42501' });
+  await owner.call(access, grant, 409);
+  const slot = { day: dayAfter(3), hour: 12, kind: 'oil' };
+  const slots = 'supplier/places/' + approved.mandate + '/slots';
+  await other.call(slots, slot, 409);
+  const booking = await supplier.call(slots, slot);
+  await driver.call('me/visits/' + booking.id, { state: 'requested' });
+  await supplier.call('supplier/visits/' + booking.id, { state: 'accepted' });
+  await a.reload();
+  await a.locator('[data-revoke]').waitFor();
+  await snap(a, 'booking-access-en');
+  assert.equal((await owner.call(access)).upcoming, 1);
+  await a.locator('[data-revoke]').click();
+  await a.locator('dialog [value=yes]').click();
+  await a.locator('[data-authorize]').waitFor();
+  await supplier.call(slots, { ...slot, hour: 13 }, 409);
+  assert.equal((await driver.call('me/visits'))[0].state, 'unavailable');
+  console.log('PASS owner approval, verified listing timestamp, hidden evidence and booking revocation');
+  await a.goto(origin + '/admin/operations?section=companies');
+  await a.locator('[data-edit="-1"]').click();
+  const form = a.locator('[data-editor] form');
+  await form.locator('[name=name]').fill('Test Demo Coverage');
+  await form.locator('[name=nameAr]').fill('تغطية تجريبية');
+  await form.locator('[name=source]').fill('https://example.org/cover');
+  await form.locator('[name=photo]').setInputFiles({ name: 'qa.jpg', mimeType: 'image/jpeg', buffer: data });
+  await form.locator('[name=credit]').fill('QA image');
+  await form.locator('[name=plan_m]').check();
+  await form.locator('[name=until]').fill(dayAfter(14));
+  await form.locator('[name=active]').check();
+  await form.locator('[type=submit]').click();
+  await a.getByText('Test Demo Coverage', { exact: false }).first().waitFor();
+  const newCode = (await directory()).find(p => p.name === 'Test Demo Coverage').code;
+  await d.goto(origin + '/insurance?type=m');
+  await d.locator('[data-company="' + newCode + '"]').waitFor();
+  const art = d.locator('[data-company="' + newCode + '"] img');
+  await art.scrollIntoViewIfNeeded();
+  await art.evaluate(img => img.decode());
+  const record = (await owner.call(ops + 'companies?q=Test%20Demo')).items[0];
+  await owner.call(ops + 'companies', {
+    id: record.id,
+    revision: record.revision,
+    name: record.name,
+    nameAr: record.nameAr,
+    source: record.source,
+    covers: record.covers,
+    until: record.until,
+    active: true,
+    photo: 'remove',
+  });
+  assert.equal((await directory()).find(p => p.code === newCode).mark, null);
+  assert.equal((await fetch(origin + '/v1/shop/insurer-mark/' + record.id)).status, 404);
+  console.log('PASS insurer logo publication and removal across browsers');
+  await a.goto(origin + '/admin/operations?section=terms');
+  await a.locator('[data-edit="-1"]').click();
+  await form.locator('[name=company]').selectOption(newCode);
+  assert.equal(await form.locator('[name=cover]').inputValue(), 'm');
+  await snap(a, 'terms-console-en');
+  console.log('PASS insurer enrollment in browser and eligible coverage in rate editor');
   await a.goto(origin + '/admin');
   await a.locator('[href="/admin/operations"]').click();
   await a.locator('[data-edit="0"]').click();

@@ -4,14 +4,22 @@ export function insurance(db) {
   return {
     async ratings(ctx) {
       const { rows } = await db.query(
-        'SELECT insurer,count(*)::int AS votes,round(avg(stars),1)::float AS score,max(stars) FILTER(WHERE account_id=$2) AS mine FROM insurer_scores WHERE market=$1 GROUP BY insurer',
+        'SELECT insurer,count(*)::int AS votes,round(avg(stars),1)::float AS score,max(stars) FILTER(WHERE account_id=$2) AS mine FROM insurer_scores WHERE market=$1 AND EXISTS(SELECT 1 FROM listed_insurers p WHERE p.code=insurer) GROUP BY insurer',
         [market.code, ctx?.accountId ?? null],
       );
       return rows;
     },
     async rate(ctx, input) {
       const { insurer, stars } = input ?? {};
-      if (!market.insurers.includes(insurer) || !Number.isInteger(stars) || stars < 0 || stars > 5)
+      if (
+        typeof insurer !== 'string' ||
+        !/^[a-z][a-z0-9_]{1,39}$/.test(insurer) ||
+        !Number.isInteger(stars) ||
+        stars < 0 ||
+        stars > 5
+      )
+        throw new ServiceError('INVALID_SCORE', 422);
+      if (stars && !(await db.query('SELECT 1 FROM listed_insurers WHERE code=$1', [insurer])).rowCount)
         throw new ServiceError('INVALID_SCORE', 422);
       if (!stars)
         await db.query('DELETE FROM insurer_scores WHERE account_id=$1 AND market=$2 AND insurer=$3', [
@@ -22,7 +30,7 @@ export function insurance(db) {
       else {
         const result = await db.query(
           `INSERT INTO insurer_scores(account_id,market,insurer,stars)
-   SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM vehicles WHERE owner_id=$1 AND archived_at IS NULL)
+   SELECT $1,$2,$3,$4 FROM listed_insurers WHERE code=$3 AND EXISTS(SELECT 1 FROM vehicles WHERE owner_id=$1 AND archived_at IS NULL)
    ON CONFLICT(account_id,market,insurer) DO UPDATE SET stars=excluded.stars,updated_at=now()`,
           [ctx.accountId, market.code, insurer, stars],
         );

@@ -57,6 +57,9 @@ function valid(q) {
     (q.limit === null || (Number.isSafeInteger(q.limit) && q.limit >= 1 && q.limit <= 99999999999))
   );
 }
+// Unlisted companies may still have a personal quote. Preserve it under its immutable key.
+/** @param {string} code */
+const insurerKey = code => Object.hasOwn(plans, code) || /^lb_[0-9a-f]{32}$/.test(code);
 /** @param {string} key @returns {Record<string,Quote>} */
 export function readPolicies(key) {
   let saved;
@@ -67,7 +70,7 @@ export function readPolicies(key) {
   }
   /** @type {Record<string,Quote>} */
   const rows = {};
-  for (const company of Object.keys(plans)) {
+  for (const company of Object.keys(saved ?? {}).filter(insurerKey)) {
     const q = saved?.[company];
     if (validAmount(q))
       rows[company] = {
@@ -84,8 +87,7 @@ export function readPolicies(key) {
 }
 /** @param {string} key @param {string} company @param {Quote|null} quote */
 export function savePolicy(key, company, quote) {
-  if (!Object.hasOwn(plans, company) || (quote !== null && !valid(quote)))
-    throw new RangeError('Invalid quote');
+  if (!insurerKey(company) || (quote !== null && !valid(quote))) throw new RangeError('Invalid quote');
   const rows = readPolicies(key);
   if (quote === null) delete rows[company];
   else rows[company] = quote;

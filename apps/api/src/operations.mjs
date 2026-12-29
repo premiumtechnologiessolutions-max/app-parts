@@ -1,8 +1,9 @@
+import { reconciliation } from './reconciliation.mjs';
+import { bookingAccess } from './booking-access.mjs';
 import { randomUUID } from 'node:crypto';
 import jpeg from 'jpeg-js';
 import { maxPriceMinor } from '../../../packages/domain/src/offer.mjs';
-import { market } from '../../../packages/domain/src/market.mjs';
-import { plans } from '../../../packages/domain/src/plans.mjs';
+
 import { parseDollars } from '../../../packages/domain/src/money.mjs';
 import { carFields, isUuid } from './shop.mjs';
 import { ServiceError } from './service-error.mjs';
@@ -90,6 +91,9 @@ function vehicle(v) {
     source,
     listed: v.listed,
   };
+  return withPhoto(entry, v);
+}
+function withPhoto(entry, v) {
   if (v.photo === 'remove') entry.photo = 'remove';
   else if (v.photo !== undefined) {
     entry.credit = clean(v.credit, 120, 2);
@@ -97,12 +101,33 @@ function vehicle(v) {
   }
   return entry;
 }
+function insurer(v) {
+  fields(v, 'id revision name nameAr covers active source until photo credit');
+  check(
+    typeof v.active === 'boolean' &&
+      date(v.until) &&
+      typeof v.covers === 'string' &&
+      v.covers.length > 0 &&
+      /^b?m?t?a?$/.test(v.covers),
+  );
+  return withPhoto(
+    {
+      name: clean(v.name, 90, 2),
+      nameAr: clean(v.nameAr, 90, 2),
+      covers: v.covers,
+      source: url(v.source),
+      active: v.active,
+      until: v.until,
+    },
+    v,
+  );
+}
 function tariff(v) {
   fields(v, 'id revision company cover ceiling premium source reviewed until active');
   check(
-    market.insurers.includes(v.company) &&
-      ['a', 'b', 't', 'm'].includes(v.cover) &&
-      plans[v.company]?.covers.includes(v.cover),
+    typeof v.company === 'string' &&
+      /^[a-z][a-z0-9_]{1,39}$/.test(v.company) &&
+      ['a', 'b', 't', 'm'].includes(v.cover),
   );
   check(
     number(v.ceiling, 1) &&
@@ -115,13 +140,16 @@ function tariff(v) {
   return { ...v, source: url(v.source) };
 }
 const termColumns = `company,cover,ceiling,premium,source,reviewed::text,valid_through::text AS until`;
+const today = "(now() AT TIME ZONE 'Asia/Beirut')::date";
+const providerColumns = `code,name,name_ar AS "nameAr",source AS url,covers,valid_through::text AS until`;
 const reads = {
+  companies: `SELECT id,code,name,name_ar AS "nameAr",covers,source,valid_through::text AS until,valid_through<${today} AS expired,active,revision,(SELECT credit FROM insurer_marks WHERE provider_id=id) AS credit FROM insurance_providers WHERE strpos(lower(concat_ws(' ',code,name,name_ar)),lower($1))>0 ORDER BY name,id`,
   stock: `SELECT o.id,o.version AS revision,o.condition,o.status,o.unit_minor::int AS "unitMinor",i.on_hand::int AS stock,i.reserved::int AS reserved,s.name AS supplier,p.kind,m.name AS manufacturer,CASE WHEN p.numbered THEN p.part_number END AS reference
  FROM supplier_offers o JOIN organizations s ON s.id=o.organization_id JOIN inventory i ON i.offer_id=o.id JOIN parts p ON p.id=o.part_id JOIN manufacturers m ON m.id=p.manufacturer_id
  WHERE o.currency='USD' AND o.status<>'withdrawn' AND strpos(lower(concat_ws(' ',s.name,m.name,p.part_number,p.kind,p.description)),lower($1))>0 ORDER BY s.name,m.name,p.part_number,o.id`,
   vehicles: `SELECT ${carFields},v.profile,v.listed,v.source,v.revision,x.credit FROM vehicle_variants v LEFT JOIN vehicle_photos x ON x.variant_id=v.id
  WHERE v.market='LB' AND v.body IS NOT NULL AND strpos(lower(concat_ws(' ',v.make,v.model,v.model_year,v.make_ar,v.model_ar,v.engine_code,v.profile->>'generation',v.profile->>'trim',v.profile->>'chassis')),lower($1))>0 ORDER BY v.make,v.model,v.model_year DESC,v.id`,
-  terms: `SELECT id,${termColumns},active,revision FROM insurance_terms WHERE strpos(lower(company),lower($1))>0 ORDER BY company,cover,ceiling`,
+  terms: `SELECT id,${termColumns},active,revision FROM insurance_terms t WHERE EXISTS(SELECT 1 FROM insurance_providers p WHERE p.code=t.company AND strpos(lower(concat_ws(' ',p.code,p.name,p.name_ar)),lower($1))>0) ORDER BY company,cover,ceiling`,
 };
 const guarded = (db, work) => async args => {
   const actor = args.ctx.accountId;
@@ -131,13 +159,15 @@ const guarded = (db, work) => async args => {
   } catch (e) {
     if (['42501', 'P0002'].includes(e.code)) found(false);
     if (['23505', '40001'].includes(e.code)) throw new ServiceError('STALE_ENTRY', 409);
-    if (['23514', '22023', '22003', '23502'].includes(e.code)) check(false);
+    if (['23514', '22023', '22003', '23502', '22007', '22008'].includes(e.code)) check(false);
     throw e;
   }
 };
 export function operationRoutes(db, browse, scarce) {
   const path = '/v1/admin/operations/';
   return [
+    ...bookingAccess(db, guarded, browse, scarce),
+    ...reconciliation(db, guarded, browse, scarce),
     {
       method: 'GET',
       path: '/v1/shop/photo/:id',
@@ -158,13 +188,45 @@ export function operationRoutes(db, browse, scarce) {
     },
     {
       method: 'GET',
+      path: '/v1/shop/insurer-mark/:id',
+      auth: false,
+      limit: browse,
+      handle: async ({ params }) => {
+        found(isUuid(params.id));
+        const {
+          rows: [row],
+        } = await db.query(
+          'SELECT photo FROM insurer_marks JOIN listed_insurers ON id=provider_id WHERE provider_id=$1',
+          [params.id],
+        );
+        found(row);
+        return asFile(
+          'image/jpeg',
+          Uint8Array.from(atob(row.photo.slice(prefix.length)), c => c.charCodeAt(0)),
+        );
+      },
+    },
+    {
+      method: 'GET',
+      path: '/v1/shop/insurers',
+      auth: false,
+      limit: browse,
+      handle: async () =>
+        (
+          await db.query(
+            `SELECT ${providerColumns},m.provider_id AS mark,m.credit,p.revision FROM listed_insurers p LEFT JOIN insurer_marks m ON m.provider_id=p.id ORDER BY name,code`,
+          )
+        ).rows,
+    },
+    {
+      method: 'GET',
       path: '/v1/shop/terms',
       auth: false,
       limit: browse,
       handle: async () =>
         (
           await db.query(
-            `SELECT ${termColumns} FROM insurance_terms WHERE active AND (now() AT TIME ZONE 'Asia/Beirut')::date BETWEEN reviewed AND valid_through ORDER BY company,cover,ceiling`,
+            `SELECT ${termColumns} FROM insurance_terms t WHERE active AND EXISTS(SELECT 1 FROM listed_insurers p WHERE p.code=t.company AND strpos(p.covers,t.cover)>0) AND ${today} BETWEEN reviewed AND valid_through ORDER BY company,cover,ceiling`,
           )
         ).rows,
     },
@@ -173,6 +235,12 @@ export function operationRoutes(db, browse, scarce) {
       path: path + ':section',
       limit: browse,
       handle: guarded(db, async ({ params, query }) => {
+        if (params.section === 'directory')
+          return (
+            await db.query(
+              `SELECT ${providerColumns},active AND (valid_through IS NULL OR valid_through>=${today}) AS listed FROM insurance_providers ORDER BY name,code`,
+            )
+          ).rows;
         if (params.section === 'access') return { owner: true };
         if (params.section === 'demand')
           return (
@@ -236,7 +304,7 @@ export function operationRoutes(db, browse, scarce) {
       method: 'POST',
       path: path + section,
       limit: scarce,
-      ...(section === 'vehicles' && { maxBytes: 250000 }),
+      ...(['vehicles', 'companies'].includes(section) && { maxBytes: 250000 }),
       handle: guarded(db, async ({ body: v }, actor) => {
         check(number(v?.revision, -1) && (v.revision === -1 ? v.id === undefined : isUuid(v.id)));
         const id = v.id ?? randomUUID();
@@ -258,12 +326,16 @@ export function operationRoutes(db, browse, scarce) {
           const sql =
             section === 'vehicles'
               ? 'SELECT owner_vehicle($1,$2,$3,$4) AS revision'
-              : 'SELECT owner_tariff($1,$2,$3,$4) AS revision';
+              : section === 'companies'
+                ? 'SELECT owner_company($1,$2,$3,$4) AS revision'
+                : 'SELECT owner_plan_rate($1,$2,$3,$4) AS revision';
           result = await db.query(sql, [
             actor,
             id,
             v.revision,
-            JSON.stringify(section === 'vehicles' ? vehicle(v) : tariff(v)),
+            JSON.stringify(
+              section === 'vehicles' ? vehicle(v) : section === 'companies' ? insurer(v) : tariff(v),
+            ),
           ]);
         }
         return { id, revision: result.rows[0].revision };

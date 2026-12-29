@@ -881,7 +881,7 @@
   background: var(--color-mist);
 }
 .operations .policy-types {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .operations .policy-types a {
   white-space: normal;
@@ -914,4 +914,33 @@
 .parts-wanted select {
   width: 100%;
   min-width: 0;
+}
+
+.cash-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cash-totals > div {
+  display: grid;
+  gap: var(--space-1);
+}
+.cash-totals > div:first-child {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-block-end: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  font-size: var(--text-lg);
+}
+.cash-totals dt {
+  color: var(--color-soft);
+}
+.cash-totals dd {
+  margin: 0;
+  font-weight: var(--weight-bold);
 }

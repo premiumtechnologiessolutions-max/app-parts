@@ -1,3 +1,5 @@
+import { requestRoutes } from './part-requests.mjs';
+import { operationRoutes } from './operations.mjs';
 import { visits } from './visits.mjs';
 import { orderSupport } from './order-support.mjs';
 import { market } from '../../../packages/domain/src/market.mjs';
@@ -70,6 +72,8 @@ export function createAppRoutes({
     authenticate,
     limit,
     routes: [
+      ...operationRoutes(client, browse, scarce),
+      ...requestRoutes(client, browse, scarce),
       {
         method: 'GET',
         path: '/v1/shop/config',

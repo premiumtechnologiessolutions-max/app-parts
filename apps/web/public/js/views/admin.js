@@ -67,13 +67,20 @@ export async function admin(ctx) {
     }
   }
   if (!store.admin) return gate(note);
-  const [{ waiting, week }, queue] = await Promise.all([api.admin(), api.caseQueue().catch(() => null)]);
+  const [{ waiting, week }, queue, permit] = await Promise.all([
+    api.admin(),
+    api.caseQueue().catch(() => null),
+    api.operations('access').catch(() => null),
+  ]);
   const calm = !Object.entries(waiting).some(([k, n]) => k !== 'suppliers' && n);
   return page(
     'home',
     a.hello,
     [
       note,
+      permit?.owner
+        ? html`<a class="btn" href="/admin/operations">${store.lang === 'ar' ? 'إدارة الأسعار والمخزون والسيارات والتأمين' : 'Manage prices, inventory, vehicles and insurance'}</a>`
+        : '',
       queue?.items.length ? html`<a class="btn plain" href="/admin/orders">${t.support.queue}</a>` : '',
       calm && queue && !queue.items.length ? notice('good', a.calm) : '',
       waitCards(waiting),

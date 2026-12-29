@@ -7,14 +7,24 @@ export const markKey = make =>
     .toLowerCase()
     .replaceAll('ë', 'e')
     .replace(/[^a-z0-9]/g, '');
+const knownMakes = new Set(Object.keys(models).map(x => x.split('|')[0]));
 export const makeLogo = make =>
-  html`<img class="make-mark" alt="" width="54" height="42" loading="lazy" src="/img/makes/${markKey(make)}.png">`;
-export const modelId = c => (c ? models[c.make + '|' + c.model] : 'Q914069');
+  !knownMakes.has(make)
+    ? html`<bdi>${make}</bdi>`
+    : html`<img class="make-mark" alt="" width="54" height="42" loading="lazy" src="/img/makes/${markKey(make)}.png">`;
+export const modelId = c =>
+  c?.credit || c?.profile?.chassis || c?.profile?.hint || c?.year < 2010
+    ? null
+    : c
+      ? models[c.make + '|' + c.model]
+      : 'Q914069';
 export function carPhoto(car, { eager = false, cls = '', personal = false } = {}) {
   if (personal && car?.id) {
     const photo = ownerPhoto(car.id);
     if (photo) return html`<img class="car real" src="${photo}" alt="">`;
   }
+  if (car?.credit)
+    return html`<img class="car real ${cls}" src="/v1/shop/photo/${car.variantId || car.id}?revision=${car.revision}" alt="" title="${car.credit}">`;
   const id = modelId(car);
   return id
     ? html`<img class="car real ${cls}" src="/img/models/${id}.jpg" alt="" ${eager ? html`fetchpriority="high"` : html`loading="lazy"`}>`

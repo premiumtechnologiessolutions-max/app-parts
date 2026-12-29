@@ -12,7 +12,17 @@ export function yearAnswers(cars, query) {
   const years = [...new Set(cars.map(v => v.year))];
   const year = years.find(y => String(y) === query.get('year')) ?? only(years);
   const choices = cars.filter(v => v.year === year);
-  return { years, year, choices, car: choices.find(v => v.engine === query.get('engine')) ?? only(choices) };
+  return {
+    years,
+    year,
+    choices,
+    car:
+      choices.find(v => v.id === query.get('variant')) ??
+      (choices.filter(v => v.engine === query.get('engine')).length === 1
+        ? choices.find(v => v.engine === query.get('engine'))
+        : undefined) ??
+      (choices[0]?.profile?.chassis ? undefined : only(choices)),
+  };
 }
 // Exact, unique model names only. A suggestion is never a fitment decision.
 export function carHint(makes, input) {

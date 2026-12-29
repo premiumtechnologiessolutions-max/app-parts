@@ -163,6 +163,6 @@ export function createPageHeads({ shop, book }) {
     robots: (origin, demo) =>
       demo
         ? 'User-agent: *\nDisallow: /\n'
-        : `User-agent: *\nDisallow: /admin\nDisallow: /supplier\nDisallow: /order\nDisallow: /garage\nDisallow: /car/\nDisallow: /v1/me\nSitemap: ${origin}/sitemap.xml\n`,
+        : `User-agent: *\nDisallow: /admin\nDisallow: /supplier\nDisallow: /order\nDisallow: /garage\nDisallow: /requests\nDisallow: /car/\nDisallow: /v1/me\nSitemap: ${origin}/sitemap.xml\n`,
   };
 }

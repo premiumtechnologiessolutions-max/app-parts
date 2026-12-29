@@ -76,7 +76,7 @@ export function createCustomer(client, { codes = false } = {}) {
   return {
     async garage(ctx) {
       const r = await client.query(
-        'SELECT v.id,v.nickname,v.variant_id AS "variantId",x.make,x.make_ar AS "makeAr",x.model,x.model_ar AS "modelAr",x.model_year AS year,coalesce(nullif(x.engine_code,\'\'),v.engine_said) AS engine,x.body,' +
+        'SELECT v.id,v.nickname,v.variant_id AS "variantId",x.make,x.make_ar AS "makeAr",x.model,x.model_ar AS "modelAr",x.model_year AS year,coalesce(nullif(x.engine_code,\'\'),v.engine_said) AS engine,x.body,x.profile,x.source,x.revision,(SELECT credit FROM vehicle_photos WHERE variant_id=x.id) AS credit,' +
           carNow +
           ',' +
           spendingNow +
@@ -97,7 +97,7 @@ export function createCustomer(client, { codes = false } = {}) {
       if (engine !== null && !engines.includes(engine)) throw new ServiceError('INVALID_ENGINE', 400);
       const r = await client.query(
         `INSERT INTO vehicles(id,owner_id,variant_id,nickname,engine_said) SELECT $1,$2,id,$4,$5 FROM vehicle_variants
-         WHERE id=$3 AND (SELECT count(*) FROM vehicles WHERE owner_id=$2 AND archived_at IS NULL)<20 RETURNING id,variant_id AS "variantId",nickname`,
+         WHERE id=$3 AND listed AND (SELECT count(*) FROM vehicles WHERE owner_id=$2 AND archived_at IS NULL)<20 RETURNING id,variant_id AS "variantId",nickname`,
         [randomUUID(), ctx.accountId, input.variantId, nickname?.trim() ?? null, engine],
       );
       if (r.rows[0]) return r.rows[0];

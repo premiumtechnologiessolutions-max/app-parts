@@ -407,7 +407,7 @@ export const ar = {
   engineAsk: 'حجم الموتور',
   engineHint: 'مكتوب على دفتر السيارة. بيوصل للمورّد مع طلبك.',
   engineUnsure: 'مش أكيد',
-  engineSize: e => (e === 'electric' ? 'كهربا' : `${e} ليتر`),
+  engineSize: e => (e !== 'electric' && !/^\d\.\d$/.test(e) ? e : e === 'electric' ? 'كهربا' : `${e} ليتر`),
   saveCar: 'ضيفها عالكراج',
   help: {
     services: ['مين بيساعدك؟', 'ميكانيسيان، ونش، كهربجي، غسيل…'],

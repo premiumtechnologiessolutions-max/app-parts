@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 export const shared = [
   'market.mjs',
+  'plans.mjs',
   'phone.mjs',
   'contact.mjs',
   'money.mjs',

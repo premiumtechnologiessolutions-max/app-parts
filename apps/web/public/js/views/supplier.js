@@ -122,6 +122,7 @@ export async function supplier(ctx) {
       <p class="muted">${store.suppliers.map(s => s.name).join(t.comma)}</p>
       <h1>${t.supplierTitle}</h1>
       ${deskTabs('orders', store.waiting)}
+<a class="btn plain" href="/supplier/requests">${store.lang === 'ar' ? 'طلبات قطع من السائقين' : 'Parts wanted by drivers'}</a>
       <div class="stack">
         ${metrics?.length ? html`<details class="panel" data-metrics><summary class="textlink">${t.support.month}</summary>${metrics.map(m => html`<h3>${m.name}</h3><dl class="facts">${['placed', 'delivered', 'cancelled', 'awaiting'].map(k => html`<dt>${t.support[k]}</dt><dd>${m[k]}</dd>`)}</dl>`)}</details>` : ''}
         ${note}${noPhone ? phoneForm(noPhone, t.desk.phoneFirst) : ''}

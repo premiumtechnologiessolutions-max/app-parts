@@ -188,6 +188,11 @@ const ar = {
   revokeMine: 'أكيد؟ ما بترجع تفوت إلا برابط جديد من السيرفر.',
   revoked: 'وقف الدخول',
   did: {
+    owner_number: d => (d.withdrawn ? 'سحب رقم مرجعي' : 'نشر رقم مرجعي'),
+    owner_stock: d => `عدّل السعر والمخزون · ${d.reason}`,
+    owner_vehicle: d => `حدّث السيارة ${d.name}`,
+    owner_tariff: d => `حدّث تعرفة ${d.name}`,
+    owner_access: d => (d.enabled ? 'فعّل صلاحيات المالك' : 'أوقف صلاحيات المالك'),
     admin_joined: () => 'فات عالإدارة من جهاز جديد',
     admin_revoked: d => `وقّف دخول ${d.name}`,
     fit_confirmed: d => `أكّد إنها بتركب على ${arCars(d.cars)}. ${d.source}`,
@@ -385,6 +390,11 @@ const en = {
   revokeMine: 'Sure? You can only get back in with a new link from the server.',
   revoked: 'Access stopped',
   did: {
+    owner_number: d => (d.withdrawn ? 'withdrew a part reference' : 'published a part reference'),
+    owner_stock: d => `updated price and stock · ${d.reason}`,
+    owner_vehicle: d => `updated vehicle ${d.name}`,
+    owner_tariff: d => `updated tariff for ${d.name}`,
+    owner_access: d => (d.enabled ? 'enabled owner controls' : 'disabled owner controls'),
     admin_joined: () => 'came in from a new device',
     admin_revoked: d => `stopped access for ${d.name}`,
     fit_confirmed: d => `confirmed that it fits ${enCars(d.cars)}. ${d.source}`,

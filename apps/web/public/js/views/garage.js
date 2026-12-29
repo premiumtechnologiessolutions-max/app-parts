@@ -1,3 +1,4 @@
+import { specification, choicesFor } from '../specification.js';
 import { forgetSessionForms } from '../memory.js';
 import { removeQuotes } from '../quote-storage.js';
 import { ownerPhoto, keepPhoto, clearPhoto } from '../owner-photo.js';
@@ -18,8 +19,8 @@ export async function garage({ reload }) {
     body: html`<div class="wrap narrow"><div class="head"><h1>${t.yourGarage}</h1>${cars.length ? html`<a class="btn sm" href="/garage/add">${t.addCar}</a>` : ''}</div>
   ${
     cars.length
-      ? html`<ul class="cars">${cars.map(
-          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c, { personal: true })}<div class="your-photo"><button type="button" class="textlink" data-pick-photo="${c.id}">${store.lang === 'ar' ? 'حطّ صورة سيّارتك' : 'Use your own photo'}</button>
+      ? html`<a class="textlink" href="/requests">${store.lang === 'ar' ? 'طلبات القطع والردود' : 'Part requests and replies'}</a><ul class="cars">${cars.map(
+          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c, { personal: true })}${specification(c)}<div class="your-photo"><button type="button" class="textlink" data-pick-photo="${c.id}">${store.lang === 'ar' ? 'حطّ صورة سيّارتك' : 'Use your own photo'}</button>
 <input hidden type="file" accept="image/jpeg,image/png,image/webp" data-file="${c.id}">
 ${ownerPhoto(c.id) ? html`<button class="textlink" type="button" data-clear-photo="${c.id}">${store.lang === 'ar' ? 'امحِ الصورة' : 'Remove photo'}</button>` : ''}
 <small class="muted">${store.lang === 'ar' ? 'بتنحفظ عَ هالجهاز بس' : 'Only on this device'}</small></div><a class="btn plain wide" href="/garage/${c.id}">${icon('pen')}${t.history}</a><div class="actions">
@@ -156,7 +157,7 @@ export async function addCar({ query, go }) {
             ),
           ]
         : !car
-          ? [t.engine, picks(choices.map(v => [step({ engine: v.engine }), t.engineSize(v.engine)]))]
+          ? [t.engine, choicesFor(choices, step)]
           : [t.lastStep, carForm(car)];
   const so = [make && makeName(make), model && modelName(model), year].filter(Boolean).join(' ');
   return {
@@ -226,7 +227,8 @@ export async function addCar({ query, go }) {
 }
 const carForm = car =>
   html`<form class="stack section">
-    ${carPhoto(car)}
+    ${car.profile?.chassis && !car.credit ? '' : carPhoto(car)}
+    ${specification(car)}
     ${
       car.engine
         ? ''

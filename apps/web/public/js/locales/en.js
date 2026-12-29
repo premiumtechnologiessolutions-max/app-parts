@@ -413,7 +413,7 @@ export const en = {
   engineAsk: 'Engine size',
   engineHint: 'It is on the registration card. The supplier sees it with your order.',
   engineUnsure: 'Not sure',
-  engineSize: e => (e === 'electric' ? 'electric' : `${e} L`),
+  engineSize: e => (e !== 'electric' && !/^\d\.\d$/.test(e) ? e : e === 'electric' ? 'electric' : `${e} L`),
   saveCar: 'Add to garage',
   help: {
     services: ['Who can help?', 'Mechanic, tow truck, electrician, car wash…'],

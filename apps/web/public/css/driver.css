@@ -864,3 +864,54 @@
   padding-top: var(--space-2);
   font-weight: var(--weight-strong);
 }
+
+/* Keep each build-plate option one continuous hit target in both directions. */
+.type-choice,
+.type-details {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.type-choice {
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.type-choice:is(:focus-visible, :hover) {
+  border-color: var(--color-red-deep);
+  background: var(--color-mist);
+}
+.operations .policy-types {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.operations .policy-types a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.operations label,
+.parts-wanted label,
+.parts-wanted article > bdi,
+.parts-wanted article > small {
+  display: block;
+}
+.operations .panel,
+.parts-wanted .panel,
+.operations h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.operations [data-problem]:empty {
+  display: none;
+}
+.operations [data-problem] {
+  color: var(--color-red-deep);
+}
+.operations [data-editor] .btn {
+  margin-inline-end: var(--space-2);
+}
+.operations :is(input, select):is([readonly], :disabled) {
+  background: var(--color-mist);
+}
+.parts-wanted select {
+  width: 100%;
+  min-width: 0;
+}

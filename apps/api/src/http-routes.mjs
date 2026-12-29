@@ -46,7 +46,7 @@ export function createRoutes({ authenticate, limit = () => true, routes }) {
       if (byAccount && route.limit) guard(route.limit, ctx.accountId);
       const body =
         ['POST', 'PUT', 'PATCH'].includes(req.method) && route.body !== false
-          ? await readJson(req)
+          ? await readJson(req, route.maxBytes)
           : undefined;
       const out = await route.handle({
         ctx,

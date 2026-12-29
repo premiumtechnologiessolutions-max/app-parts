@@ -17,6 +17,9 @@ export function clearPhoto(id) {
   return true;
 }
 export async function keepPhoto(id, file) {
+  localStorage.setItem(key(id), await compressedPhoto(file));
+}
+export async function compressedPhoto(file) {
   if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12000000)
     throw Error('file');
   const frame = await createImageBitmap(file);
@@ -27,7 +30,7 @@ export async function keepPhoto(id, file) {
     area.height = Math.max(1, Math.round(frame.height * scale));
     const ctx = area.getContext('2d');
     ctx.drawImage(frame, 0, 0, area.width, area.height);
-    localStorage.setItem(key(id), area.toDataURL('image/jpeg', 0.83));
+    return area.toDataURL('image/jpeg', 0.83);
   } finally {
     frame.close();
   }

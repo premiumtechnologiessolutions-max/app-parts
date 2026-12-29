@@ -25,6 +25,13 @@ const wizardShape = q => (q.has('year') ? 'form' : 'wizard');
 const routes = [
   ['/', home, 'home', 'home'],
   ['/parts', catalogue, 'parts', catalogueShape],
+  ['/requests', async ctx => (await import('./views/requests.js')).requests(ctx, false), 'parts', 'form'],
+  [
+    '/supplier/requests',
+    async ctx => (await import('./views/requests.js')).requests(ctx, true),
+    'shop',
+    'rows',
+  ],
   ['/parts/:id', partPage, 'parts', 'part'],
   ['/order/:offer', checkout, 'parts', 'form'],
   ['/orders', orders, 'orders', 'rows'],
@@ -76,6 +83,12 @@ const routes = [
     '/supplier/parts/:id',
     async ctx => (await import('./views/supplier-parts.js')).editPart(ctx),
     'shop',
+    'form',
+  ],
+  [
+    '/admin/operations',
+    async ctx => (await import('./views/operations.js')).operations(ctx),
+    'admin',
     'form',
   ],
   ['/admin', async ctx => (await import('./views/admin.js')).admin(ctx), 'admin', 'rows'],

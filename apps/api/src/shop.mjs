@@ -79,9 +79,9 @@ const named = n => {
     number = 'catalogue_number($' + (n + 1) + ')';
   return `(SELECT DISTINCT ON (id) id,priority,reference,ref_kind FROM (
  SELECT id,0 AS priority,part_number AS reference,'number' AS ref_kind FROM parts WHERE numbered AND catalogue_number(part_number)=${number}
- UNION ALL SELECT r.part_id,1,r.reference,r.kind FROM part_references r JOIN current_catalogue_sources z ON z.id=r.source_id WHERE catalogue_number(r.reference)=${number}
+ UNION ALL SELECT r.part_id,1,r.reference,r.kind FROM current_numbers r WHERE catalogue_number(r.reference)=${number}
  UNION ALL SELECT id,2,part_number,'number' FROM parts WHERE numbered AND lower(part_number) LIKE ${pattern}
- UNION ALL SELECT r.part_id,3,r.reference,r.kind FROM part_references r JOIN current_catalogue_sources z ON z.id=r.source_id WHERE lower(r.reference) LIKE ${pattern}
+ UNION ALL SELECT r.part_id,3,r.reference,r.kind FROM current_numbers r WHERE lower(r.reference) LIKE ${pattern}
  UNION ALL SELECT id,4,NULL,NULL FROM parts WHERE lower(description) LIKE ${pattern}
  UNION ALL SELECT x.id,4,NULL,NULL FROM parts x JOIN manufacturers y ON y.id=x.manufacturer_id WHERE lower(y.name) LIKE ${pattern}
  ) matches ORDER BY id,priority,reference,ref_kind)`;
@@ -130,7 +130,7 @@ export function createShop(client, { memo = createMemo() } = {}) {
       const f = filters(query, ['make', 'model']);
       if (!f.make || !f.model) throw new ServiceError('INVALID_FILTER', 400);
       const r = await client.query(
-        `SELECT ${carFields},v.market,v.source,
+        `SELECT ${carFields},v.market,v.source,v.profile,(SELECT credit FROM vehicle_photos WHERE variant_id=v.id) AS credit,v.revision,
  (SELECT coalesce(jsonb_agg(spec),'[]') FROM (SELECT s.generation,s.trim_name AS trim,s.engine_code AS engine,s.transmission,s.fuel,s.displacement_cc AS "displacementCc",s.region,s.local_availability AS "localAvailability",z.publisher,z.revision FROM variant_specs s JOIN current_catalogue_sources z ON z.id=s.source_id WHERE s.variant_id=v.id ORDER BY s.generation,s.trim_name,s.engine_code,z.revision LIMIT 50) spec) AS specifications
  FROM vehicle_variants v WHERE v.listed AND v.body IS NOT NULL AND v.make=$1 AND v.model=$2 ORDER BY v.model_year DESC,v.engine_code LIMIT 500`,
         [f.make, f.model],
@@ -283,9 +283,9 @@ export function createShop(client, { memo = createMemo() } = {}) {
       const p = await client.query(
         `SELECT p.id,p.kind,CASE WHEN p.numbered THEN p.part_number END AS "partNumber",p.description,m.name AS manufacturer,
           (SELECT coalesce(jsonb_agg(ref),'[]') FROM (
-            SELECT r.kind,r.reference AS value,z.publisher,z.revision,z.reviewed_at AS "reviewedAt"
-            FROM part_references r JOIN current_catalogue_sources z ON z.id=r.source_id
-            WHERE r.part_id=p.id ORDER BY r.kind,r.reference,z.reviewed_at DESC,z.id LIMIT 12
+            SELECT r.kind,r.reference AS value,r.publisher,r.revision,r.reviewed_at AS "reviewedAt"
+            FROM current_numbers r
+            WHERE r.part_id=p.id ORDER BY r.kind,r.reference,r.reviewed_at DESC,r.id LIMIT 12
           ) ref) AS refs
           FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
           WHERE p.id=$1 AND p.kind IS NOT NULL AND p.hidden_at IS NULL`,

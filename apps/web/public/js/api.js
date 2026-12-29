@@ -34,11 +34,10 @@ const query = o => {
   const s = new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
   return s ? '?' + s : '';
 };
-const years = new Map();
+
 const nobody = { garage: [], suppliers: [], admin: null };
 let ordering = false; // an order is under way
-let vehicles,
-  known = false; // known: this device already has a session, so personal reads are worth sending
+let known = false; // known: this device already has a session, so personal reads are worth sending
 const mine = (path, none) =>
   known
     ? call('GET', path).catch(e => {
@@ -82,24 +81,16 @@ export const api = {
     ordering = !!c.me?.ordering;
     return { ...c, me: c.me ?? nobody };
   },
-  vehicles: () =>
-    (vehicles ??= call('GET', '/v1/shop/vehicles').catch(e => {
-      vehicles = undefined;
-      throw e;
-    })),
-  /** The years of one model, newest first, each with the id of that car. */
-  years(make, model) {
-    const path = '/v1/shop/vehicles/years' + query({ make, model });
-    if (!years.has(path))
-      years.set(
-        path,
-        call('GET', path).catch(e => {
-          years.delete(path);
-          throw e;
-        }),
-      );
-    return years.get(path);
-  },
+  vehicles: () => call('GET', '/v1/shop/vehicles'),
+  years: (make, model) => call('GET', '/v1/shop/vehicles/years' + query({ make, model })),
+  requests: (shop, page) =>
+    call('GET', (shop ? '/v1/supplier/requests' : '/v1/me/requests') + query({ page })),
+  requestPart: entry => call('POST', '/v1/me/requests', entry),
+  reply: (id, offer, version) => call('POST', '/v1/supplier/requests/' + id, { offer, version }),
+  closeRequest: id => call('DELETE', '/v1/me/requests/' + id),
+  terms: () => call('GET', '/v1/shop/terms'),
+  operations: (section, filters = {}) => call('GET', '/v1/admin/operations/' + section + query(filters)),
+  publishEntry: (section, body) => call('POST', '/v1/admin/operations/' + section, body),
   stock: variant => call('GET', '/v1/shop/stock' + query({ variant })),
   parts: f => call('GET', '/v1/shop/parts' + query(f)),
   part: (id, variant, { condition, offer, page } = {}) =>

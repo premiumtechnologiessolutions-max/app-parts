@@ -131,7 +131,9 @@ export async function catalogue({ query, go }) {
       <br />
       ${finder(q, true)}
       <nav class="chips" aria-label="${t.sections}">${(page.chips ?? zoneChips(zone)).map(link)}</nav>
-      ${carPrompt} ${clarify ? '' : mine(active)} ${page.body}
+      ${carPrompt} ${clarify ? '' : mine(active)}
+${clarify ? '' : html`<p><a class="textlink" href="/requests?${new URLSearchParams(kind ? { kind } : {})}">${store.lang === 'ar' ? 'ما لقيت القطعة؟ اطلبها أو شوف الردود' : 'Can’t find a part? Request it or view replies'}</a></p>`}
+${page.body}
     </div>`,
     mount(root) {
       root.querySelector('.chips [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });

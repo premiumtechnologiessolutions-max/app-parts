@@ -1,3 +1,4 @@
+import { referencePanel, bindReferences } from '../reference-panel.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -63,7 +64,14 @@ const input = (name, value, more = '') =>
 
 export async function adminPartPage(ctx) {
   if (!store.admin) return gate();
-  const [p, makes] = await Promise.all([api.adminPart(ctx.params.id), api.vehicles()]);
+  const [p, makes, refs] = await Promise.all([
+    api.adminPart(ctx.params.id),
+    api.vehicles(),
+    api.operations('numbers/' + ctx.params.id).catch(e => {
+      if (e.status !== 404) throw e;
+      return null;
+    }),
+  ]);
   const claimed = [...new Map(p.claims.filter(c => !c.reviewed).map(c => [c.id, c])).values()];
   return page(
     'parts',
@@ -75,7 +83,11 @@ export async function adminPartPage(ctx) {
         <form class="panel stack" data-review novalidate>
           <h2>${icon('check')}${a.review}</h2>
           <div data-fix></div>
-          ${carPicker(makes, claimed, { title: a.theseCars, hint: a.reviewHint })}
+          ${carPicker(
+            makes,
+            claimed.filter(c => !c.engine && !c.profile?.chassis),
+            { title: a.theseCars, hint: a.reviewHint },
+          )}
           ${field('source', a.sourceLabel, input('source', lastSource, html`maxlength="200"`), a.sourceHint)}
           <div class="verdicts">
             <button class="btn" name="status" value="verified">${a.fits}</button
@@ -90,6 +102,7 @@ export async function adminPartPage(ctx) {
         </section>
         ${p.claims.length ? html`<section><h2>${a.claims}</h2><ul class="rows told">${claimLines(makes, p.claims)}</ul>${claimed.length ? '' : html`<p class="small muted">${a.claimsDone}</p>`}</section>` : ''}
         ${p.offers.length ? html`<section><h2>${a.sellers}</h2><ul class="rows lines2">${p.offers.map(sellerLine)}</ul></section>` : ''}
+        ${refs ? referencePanel(refs) : ''}
         <form class="panel stack" data-details novalidate>
           <h2>${a.details}</h2>
           ${p.addedBy ? html`<p class="small muted">${a.addedBy(p.addedBy)}</p>` : ''}
@@ -107,6 +120,7 @@ export async function adminPartPage(ctx) {
       const review = $('[data-review]', root),
         details = $('[data-details]', root);
       mountCarPicker(review, makes);
+      if (refs) bindReferences(root, ctx);
       const watch = watchForm(review, {
         labels: { source: a.sourceLabel },
         title: t.desk.fix,

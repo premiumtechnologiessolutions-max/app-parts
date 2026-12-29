@@ -145,6 +145,7 @@ await build({
           b.onResolve({ filter }, () => ({ path: join(here, 'stand-ins', file) }));
         instead(/^node:crypto$/, 'crypto.mjs');
         instead(/^web-push$/, 'web-push.mjs');
+        instead(/^jpeg-js$/, 'jpeg.mjs');
         instead(/json-body\.mjs$/, 'json-body.mjs');
         // PGlite asks for these only when it runs in Node.
         b.onResolve({ filter: /^(node:)?(fs|fs\/promises|path|module|url|util|zlib|crypto)$/ }, a => ({

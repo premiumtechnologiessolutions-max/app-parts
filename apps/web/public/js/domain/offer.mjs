@@ -4,7 +4,7 @@ import { parseCount, parseDollars } from './money.mjs';
 export const conditions = Object.freeze(['new', 'remanufactured', 'used']);
 export const maxDeliveryMinor = 50000;
 export const maxCars = 300;
-const maxPriceMinor = 10000000;
+export const maxPriceMinor = 10000000;
 const text = (v, min, max) =>
   typeof v === 'string' && v.trim().length >= min && v.trim().length <= max
     ? v.trim().replace(/\s+/g, ' ')

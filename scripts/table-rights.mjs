@@ -54,9 +54,16 @@ export const rights = {
   catalogue_sources: read,
   current_catalogue_sources: read,
   documented_fitment: read,
+  reviewed_numbers: 'SELECT,INSERT,UPDATE(withdrawn_at)',
+  current_numbers: read,
   part_references: read,
   variant_specs: read,
-  vehicle_variants: read,
+  part_requests: 'SELECT,INSERT,UPDATE(closed_at)',
+  request_replies: add,
+  owner_permits: read,
+  insurance_terms: change,
+  vehicle_photos: all,
+  vehicle_variants: 'SELECT,INSERT,UPDATE(make_ar,model_ar,source,profile,managed,revision,listed)',
   vehicles: change,
   vehicle_expenses: 'SELECT,INSERT,DELETE',
 };
@@ -78,5 +85,6 @@ export async function grantTables(db, code, role) {
     );
     if (rows.length) throw new Error(`Runs as its owner, so check it first: ${rows.map(r => r.proname)}`);
     await db.query(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ${role}`);
+    await db.query(`REVOKE EXECUTE ON FUNCTION owner_permit(uuid,boolean) FROM ${role}`);
   }
 }

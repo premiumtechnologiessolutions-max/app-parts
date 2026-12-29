@@ -187,15 +187,18 @@ export const yearSpans = years => {
   return spans.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
 };
 /** Cars grouped for reading: {name, years, ids} per model, by name. `makes` gives the names in both languages. */
+export const typeCode = c =>
+  [c.profile?.generation, c.profile?.trim, c.profile?.chassis, c.engine].filter(Boolean).join(' · ');
 export function groupCars(makes, cars) {
   const groups = new Map();
   for (const c of cars) {
     const make = makes.find(m => m.make === c.make),
-      name = carName({
-        ...c,
-        makeAr: make?.makeAr,
-        modelAr: make?.models.find(m => m.model === c.model)?.modelAr,
-      });
+      name =
+        carName({
+          ...c,
+          makeAr: make?.makeAr,
+          modelAr: make?.models.find(m => m.model === c.model)?.modelAr,
+        }) + (typeCode(c) ? ' · ' + typeCode(c) : '');
     if (!groups.has(name)) groups.set(name, { name, years: [], ids: [] });
     groups.get(name).years.push(c.year);
     groups.get(name).ids.push(c.id);
@@ -216,7 +219,16 @@ export const saidCars = groups =>
   );
 /** What the form keeps of each chosen car, so that a reload can name it without asking the server. */
 export const keepCars = cars =>
-  JSON.stringify(cars.map(({ id, make, model, year }) => ({ id, make, model, year })));
+  JSON.stringify(
+    cars.map(({ id, make, model, year, engine, profile }) => ({
+      id,
+      make,
+      model,
+      year,
+      engine,
+      profile: profile && { generation: profile.generation, trim: profile.trim, chassis: profile.chassis },
+    })),
+  );
 const choice = (name, label) =>
   field(
     name,
@@ -242,6 +254,7 @@ export const carPicker = (makes, cars, { title = t.desk.cars, hint = t.desk.cars
         </select>`,
       )}${choice('pickModel', t.model)}${choice('pickFrom', t.desk.fromYear)}${choice('pickTo', t.desk.toYear)}
     </div>
+    <label hidden data-type>${t.engine}<select class="input" id="pickType"></select></label>
     <button type="button" class="btn plain" data-add disabled>${icon('plus')}${t.desk.addCars}</button>
   </fieldset>`;
 /** Every kind under its section, for someone listing a part. */

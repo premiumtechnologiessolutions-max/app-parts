@@ -86,7 +86,7 @@ export function createSupplierDesk(client) {
       if (!r.rows[0]) throw new ServiceError('NOT_FOUND', 404);
       const o = r.rows[0];
       const said = await client.query(
-        `SELECT ${carFields},EXISTS(SELECT 1 FROM fitment_evidence e WHERE e.part_id=f.part_id AND e.variant_id=f.variant_id AND e.active AND e.reviewed AND e.status='incompatible') AS "ruledOut"
+        `SELECT ${carFields},v.profile,EXISTS(SELECT 1 FROM fitment_evidence e WHERE e.part_id=f.part_id AND e.variant_id=f.variant_id AND e.active AND e.reviewed AND e.status='incompatible') AS "ruledOut"
          FROM supplier_fitment f JOIN vehicle_variants v ON v.id=f.variant_id WHERE f.organization_id=$1 AND f.part_id=$2 ORDER BY v.make,v.model,v.model_year,v.id`,
         [o.organizationId, o.partId],
       );

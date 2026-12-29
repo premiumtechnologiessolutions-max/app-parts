@@ -186,12 +186,12 @@ export function createAdmin(client) {
           [id],
         ),
         rows(
-          `SELECT ${carFields},s.name AS supplier,EXISTS(SELECT 1 FROM fitment_evidence e WHERE e.part_id=f.part_id AND e.variant_id=f.variant_id AND e.active AND e.reviewed) AS reviewed
+          `SELECT ${carFields},v.profile,s.name AS supplier,EXISTS(SELECT 1 FROM fitment_evidence e WHERE e.part_id=f.part_id AND e.variant_id=f.variant_id AND e.active AND e.reviewed) AS reviewed
            FROM supplier_fitment f JOIN vehicle_variants v ON v.id=f.variant_id JOIN organizations s ON s.id=f.organization_id WHERE f.part_id=$1 ORDER BY s.name,v.make,v.model,v.model_year`,
           [id],
         ),
         rows(
-          `SELECT ${carFields},e.status,e.source,e.revision FROM fitment_evidence e JOIN vehicle_variants v ON v.id=e.variant_id WHERE e.part_id=$1 AND e.active AND e.reviewed ORDER BY e.status DESC,e.source,v.make,v.model,v.model_year`,
+          `SELECT ${carFields},v.profile,e.status,e.source,e.revision FROM fitment_evidence e JOIN vehicle_variants v ON v.id=e.variant_id WHERE e.part_id=$1 AND e.active AND e.reviewed ORDER BY e.status DESC,e.source,v.make,v.model,v.model_year`,
           [id],
         ),
       ]);

@@ -8,7 +8,7 @@ import { toast, fail, busy } from '../ui.js';
 const txt = (a, e) => (store.lang === 'ar' ? a : e);
 import {
   plans,
-  example,
+  example as illustration,
   tierChange,
   readPolicies,
   savePolicy,
@@ -57,6 +57,16 @@ export async function insurancePage({ query }) {
   const list = market.insurers
     .filter(k => plans[k]?.covers.includes(kind))
     .sort((a, b) => (['b', 'm'].includes(kind) ? Number(b === 'medgulf') - Number(a === 'medgulf') : 0));
+  const terms = await api.terms().catch(() => null);
+  function example(company, type, body) {
+    if (!terms || ['pickup', 'van'].includes(body)) return null;
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Beirut' }).format(new Date());
+    const rows = terms.filter(
+      t => t.company === company && t.cover === type && t.reviewed <= today && t.until >= today,
+    );
+    if (!rows.length) return store.demo ? illustration(company, type, body) : null;
+    return { rows, amounts: rows.map(r => r.premium), limits: rows.map(r => r.ceiling) };
+  }
   const ratings = await api
     .ratings()
     .then(checkedRatings)
@@ -128,13 +138,13 @@ export async function insurancePage({ query }) {
      ? html`<section class="tariff">
  ${price.amounts.length > 1 ? html`<p class="small">${t.coverChoice.prompt}</p>` : ''}
  <table>
- <caption>${txt('مثال من RTF بالدولار', 'RTF example in USD')}</caption>
- <thead><tr><th scope="col">${txt('القسط السنوي', 'Annual premium')}</th><th scope="col">${kind === 'b' ? txt('سقف الإصابات', 'Injury limit') : txt('سقف الأضرار', 'Property limit')}</th></tr></thead>
+ <caption>${price.rows ? txt('تعرفة منشورة بالدولار', 'Published rates in USD') : txt('مثال من RTF بالدولار', 'RTF example in USD')}</caption>
+ <thead><tr><th scope="col">${txt('القسط السنوي', 'Annual premium')}</th><th scope="col">${kind === 'b' ? txt('سقف الإصابات', 'Injury limit') : kind === 'm' ? txt('سقف الأضرار', 'Property limit') : txt('سقف التغطية', 'Coverage limit')}</th></tr></thead>
  <tbody>${price.amounts.map((amount, index) => html`<tr><th scope="row"><bdi>${dollars(amount)}</bdi></th><td>${price.limits.length === 1 ? html`<bdi>${dollars(price.limits[index])}</bdi>` : html`<button type="button" data-limit="${index}" aria-pressed="${index === 0}"><bdi>${dollars(price.limits[index])}</bdi></button>`}</td></tr>`)}</tbody>
  </table>
  ${price.amounts.length > 1 ? html`<p class="small" data-difference role="status">${t.coverChoice.first}</p>` : ''}
  <p class="small">${txt('لسيارة ركّاب خصوصية. أكّد السعر والتغطية قبل الشراء.', 'Private passenger cars. Confirm price and cover before buying.')}</p>
- ${link(price.source, txt('تعرفة RTF', 'RTF tariff'))} <time class="small" datetime="${price.checked}">${new Date(price.checked).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}</time></section>`
+ ${price.rows ? price.rows.map(row => html`<p class="small">${link(row.source, txt('المصدر', 'Source') + ' · USD ' + dollars(row.ceiling))} · ${txt('لغاية', 'through')} <bdi>${row.until}</bdi></p>`) : html`${link(price.source, txt('تعرفة RTF', 'RTF tariff'))} <time class="small" datetime="${price.checked}">${new Date(price.checked).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}</time>`}</section>`
      : html`<p class="muted">${txt('السعر حسب عرض الشركة', 'Ask the provider for a quote')}</p>`
  }
  <button type="button" data-prepare class="btn plain wide">${txt('حضّر طلب عرض', 'Draft a request')}<span class="sr"> ${name}</span></button>
@@ -165,7 +175,7 @@ export async function insurancePage({ query }) {
  <small class="muted">${txt('راجع النص قبل النسخ. ما بينبعت شي تلقائياً.', 'Review the draft before copying. Nothing is sent automatically.')}</small>
  <button data-copy class="btn sm">${txt('انسخ الرسالة', 'Copy request')}</button></details>
  <div data-summary aria-live="polite"></div>
- <div class="policy-grid">${list.map(detail)}</div>
+ ${terms ? '' : html`<p role="status">${txt('ما قدرنا نحمّل التعرفات', 'Rates unavailable')}</p>`}<div class="policy-grid">${list.map(detail)}</div>
  <p class="small muted section">${txt('دليل مختصر. منعرض بس التغطيات اللي لقيناها بالمصادر. التقييمات آراء مستخدمين بالتطبيق. ما تحقّقنا من البوالص. تقييم واحد لكل حساب ولكل شركة. عروضك الشخصية بتنحفظ محلياً.', 'Selected providers and documented plans only. One community rating per account and provider. Policy ownership is unverified. Personal quotes stay on this device.')}</p></div>`,
     mount(root) {
       const summary = () => {
@@ -221,13 +231,16 @@ export async function insurancePage({ query }) {
           const tariff = el.querySelector('.tariff');
           if (tariff) tariff.textContent = t.coverChoice.expired;
         } else if (destination) {
-          const delta = tierChange(source, index);
+          const delta = source.amounts[index] < source.amounts[0] ? null : tierChange(source, index);
           for (const item of el.querySelectorAll('[data-limit]'))
             item.setAttribute('aria-pressed', String(Number(item.dataset.limit) === index));
-          destination.innerHTML = index
-            ? html`${t.coverChoice.extra} <bdi dir="ltr">USD ${dollars(delta.premium)}</bdi> ${t.coverChoice.more} <bdi dir="ltr">USD ${dollars(delta.limit)}</bdi>`
+          destination.innerHTML = !delta
+            ? html`${txt('القسط السنوي', 'Annual premium')} <bdi>USD ${dollars(source.amounts[index])}</bdi>`
                 .s
-            : html`${t.coverChoice.first}`.s;
+            : index
+              ? html`${t.coverChoice.extra} <bdi dir="ltr">USD ${dollars(delta.premium)}</bdi> ${t.coverChoice.more} <bdi dir="ltr">USD ${dollars(delta.limit)}</bdi>`
+                  .s
+              : html`${t.coverChoice.first}`.s;
         }
         renderRequest(k, index);
       };

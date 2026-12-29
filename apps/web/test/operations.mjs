@@ -456,7 +456,34 @@ try {
   await ar.goto(origin + '/admin/finance?id=' + sale.id);
   await ar.locator('[data-revision="5"]').waitFor();
   await snap(ar, 'receipt-ar');
-  await ar.context().close();
+  const proof = ar.locator('[data-revision="5"] [data-proof]');
+  assert.equal(await proof.innerText(), 'COD-QA-02');
+  assert.ok(
+    await proof.evaluate(el => {
+      const box = el.getBoundingClientRect(),
+        row = el.closest('article');
+      return (
+        el.getClientRects().length === 1 &&
+        getComputedStyle(el).direction === 'ltr' &&
+        box.top >= row.querySelector('strong').getBoundingClientRect().bottom &&
+        box.bottom <= row.querySelector('time').getBoundingClientRect().top
+      );
+    }),
+  );
+  await focusShot('[data-revision="3"]', 'ledger-ar');
+  await ar.setViewportSize({ width: 390, height: 890 });
+  async function focusShot(selector, label) {
+    await ar.locator(selector).first().waitFor();
+    await ar
+      .locator(selector)
+      .first()
+      .evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await snap(ar, label);
+  }
+
+  await ar.goto(origin + '/admin/finance');
+  await focusShot('.cash-totals', 'collections-ar');
+
   console.log('PASS owner cash entry in browser and Arabic receipt history at 320px');
   const place = randomUUID();
   await db.query(
@@ -493,6 +520,8 @@ try {
   await supplier.call('supplier/visits/' + booking.id, { state: 'accepted' });
   await a.reload();
   await a.locator('[data-revoke]').waitFor();
+  await ar.goto(origin + '/admin/places/' + place);
+  await focusShot('[data-booking]', 'booking-ar');
   await snap(a, 'booking-access-en');
   assert.equal((await owner.call(access)).upcoming, 1);
   await a.locator('[data-revoke]').click();
@@ -539,6 +568,14 @@ try {
   await a.locator('[data-edit="-1"]').click();
   await form.locator('[name=company]').selectOption(newCode);
   assert.equal(await form.locator('[name=cover]').inputValue(), 'm');
+  await ar.goto(origin + '/admin/operations?section=companies&q=Test%20Demo');
+  await ar.locator('[data-edit="0"]').click();
+  await focusShot('[data-editor] [name=source]', 'insurer-ar');
+  await ar.goto(origin + '/admin/operations?section=terms');
+  await ar.locator('[data-edit="-1"]').click();
+  await ar.locator('[data-editor] [name=company]').selectOption(newCode);
+  await focusShot('[data-editor] [name=ceiling]', 'premium-ar');
+  await ar.context().close();
   await snap(a, 'terms-console-en');
   console.log('PASS insurer enrollment in browser and eligible coverage in rate editor');
   await a.goto(origin + '/admin');

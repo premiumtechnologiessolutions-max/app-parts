@@ -95,7 +95,7 @@ function record(r, query, reload, title) {
     body: html`<div class="wrap narrow stack operations">
  <a class="textlink" href="${link(back)}">${title}</a>
  <h1><bdi>${r.supplier}</bdi></h1>
- <div class="panel stack"><bdi>${r.day} · #${r.id}</bdi>${figures(r)}${note()}</div>
+ <div class="panel stack"><p><bdi dir="ltr">${r.day} · #${r.id.slice(0, 8)}</bdi></p><details><summary>${tr('رقم الطلب الكامل', 'Full order ID')}</summary><bdi dir="ltr">${r.id}</bdi></details>${figures(r)}${note()}</div>
  ${
    !r.editable
      ? html`<p>${tr('حدا تاني لازم يراجع طلباتك وطلبات شركتك.', 'Another owner must review your orders or those of your business.')}</p>`
@@ -117,7 +117,7 @@ function record(r, query, reload, title) {
      ? r.entries.map(
          e => html`<article class="panel stack" data-revision="${e.revision}">
  <strong><bdi>#${e.revision}</bdi> · ${e.reverses ? reverseText + ' #' + e.reverses + ' · ' : ''}${kindName(e.kind)} · ${money(e.amount)} ${reversed.has(e.revision) ? tr('· معكوس', '· Reversed') : ''}</strong>
- <bdi>${e.proof}</bdi><time datetime="${e.at}">${new Date(e.at).toLocaleString(store.lang === 'ar' ? 'ar-LB' : 'en-GB', { timeZone: 'Asia/Beirut', dateStyle: 'medium', timeStyle: 'short' })}</time>
+ <div class="cash-proof"><span>${tr('المرجع', 'Reference')} · <bdi dir="ltr" data-proof>${e.proof}</bdi></span><time class="small muted" datetime="${e.at}">${new Date(e.at).toLocaleString(store.lang === 'ar' ? 'ar-LB' : 'en-GB', { timeZone: 'Asia/Beirut', dateStyle: 'medium', timeStyle: 'short' })}</time></div>
  </article>`,
        )
      : tr('ما في إيصالات بعد', 'No receipts yet')
@@ -162,7 +162,7 @@ function record(r, query, reload, title) {
           }
           if (
             !(await confirmBox(
-              html`${actionType.selectedOptions[0].text} · ${money(cents)} · <bdi>${body.proof}</bdi>`,
+              html`${actionType.selectedOptions[0].text} · ${money(cents)} <br><bdi class="cash-code" dir="ltr">${body.proof}</bdi>`,
               tr('أكّد التسجيل', 'Confirm entry'),
             ))
           )

@@ -163,7 +163,7 @@ async function boot() {
     connectionString: web.href,
     max: 8,
     statement_timeout: 5000,
-    onConnect: c => verifyInstallation(c, 'LB'),
+    onConnect: c => verifyInstallation(c, 'LB', { demo: true }),
   });
   pool.on('error', () => console.warn('Idle demo connection closed'));
   const site = await loadSite(fileURLToPath(new URL('../../apps/web/public', import.meta.url)));

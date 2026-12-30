@@ -1,5 +1,7 @@
 # Putting the site on a server
-For an Ubuntu server such as Oracle Cloud's, by hand the first time and with one command after that. Everything below is run by `deploy/test.sh` on every change, except step 2, which only exists at Oracle.
+For an Ubuntu server such as Oracle Cloud's. The isolated Linux tests exercise installation, upgrade and recovery. They cannot verify a particular cloud account, public DNS or the production certificate.
+
+The steps below use a dedicated host. On a shared host with an existing HTTPS proxy use the [private origin procedure](SHARED-HOST.md). Leave the existing proxy and firewall in place.
 
 ## 1. Before you start
 - **An address.** Buy a domain and point its `A` record to the server's public IP. To try the demo on a phone you can do without: `setup.sh demo` then uses a free name that leads to your server, such as `1-2-3-4.sslip.io`.
@@ -15,8 +17,12 @@ sudo usermod -aG docker $USER   # then sign out and in again
 ```
 
 ## 4. Get the code and start
+Use the reviewed branch and verify the full commit against the passing checks before installation. Choose one setup command. The default branch may still contain an older release.
+
 ```sh
-git clone https://github.com/premiumtechnologiessolutions-max/app-parts 961 && cd 961
+git clone --branch codex/961-lebanon-operations https://github.com/premiumtechnologiessolutions-max/app-parts 961 && cd 961
+git rev-parse HEAD
+test "$(git rev-parse HEAD)" = "${APPROVED_COMMIT:?set the approved full commit first}" || exit 1
 deploy/setup.sh demo                     # invented parts and shops, to try it
 deploy/setup.sh live 961autoparts.com    # the real one, with your own address
 ```
@@ -24,7 +30,7 @@ The demo and the live site have separate databases and one runs at a time: `MODE
 
 Before you update an existing live installation, follow [the staff access upgrade and enrollment guide](STAFF-ACCESS.md). Keep a trusted operator available. An active staff grant requires separate authenticator enrollment on live installations. See [encrypted backup and restore](OFFSITE-BACKUP.md) for a second recovery location.
 
-Then make yourself an admin. The link works once, within an hour:
+To make yourself an admin, redeem the invitation once within an hour, then complete [staff enrollment](STAFF-ACCESS.md). Pricing controls additionally require the [owner permit](LEBANON-OPERATIONS.md).
 ```sh
 deploy/admin-link.sh "Your name"
 ```
@@ -37,6 +43,12 @@ deploy/admin-link.sh "Your name"
 | Make a backup now | `docker compose --env-file deploy/.env.live -f deploy/compose.yaml exec backup sh /backup.sh now` |
 | See what the app says | `docker compose --env-file deploy/.env.live -f deploy/compose.yaml logs --tail 100 app` |
 | Turn on phone codes by WhatsApp | Fill in `deploy/.env.live`, then `deploy/update.sh`. See `CUSTOMER-APP.md` |
+
+## Restoring a verified archive
+
+Use only a trusted archive from this exact installation. A PostgreSQL dump can contain executable code. First put the site in maintenance mode, stop new writes and follow the [staff recovery procedure](STAFF-ACCESS.md) before allowing traffic. The restore script imports into a separate database and checks the Lebanon and live or demo markers before replacing the current database. An absent or incorrect marker leaves the original database in service. Matching markers alone cannot identify a particular installation.
+
+For archives older than migration 0074, verify the installation, provenance and usage independently. Restore to an isolated, empty recovery instance with all external messaging disabled. Check the old records for demo data and confirm the intended market. Only after that check, apply the current migrations in that isolated instance with the appropriate environment and review the resulting market and mode. For a legacy demo the original seed clerk identifies its mode. Stop if uncertain. Verify the accounts, orders, stock, receipts, permissions and logs before making a new dump. Rehearse recovery from that dump in isolation before any live switch. Never edit the markers to force a restore.
 
 ## What it sets up
 - **HTTPS** by Caddy, which gets and renews the certificates itself.

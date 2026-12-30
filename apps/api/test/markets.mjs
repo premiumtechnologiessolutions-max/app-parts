@@ -5,8 +5,11 @@ import { execFileSync } from 'node:child_process';
 import pg from 'pg';
 import { grantTables } from '../../../scripts/table-rights.mjs';
 import { verifyInstallation } from '../src/installation.mjs';
+import { rehearseLive } from './rehearse-live.mjs';
 const url = new URL(process.env.DATABASE_URL);
-assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
+assert.notEqual(process.env.NODE_ENV, 'production');
+assert.ok(['postgres:', 'postgresql:'].includes(url.protocol));
+assert.ok(['localhost', '127.0.0.1'].includes(url.hostname) && !url.search && !url.hash);
 const open = async uri => {
   const db = new pg.Client({ connectionString: uri.href });
   await db.connect();
@@ -59,6 +62,7 @@ try {
     connections.push(app);
     await verifyInstallation(app, code);
     if (code === 'LB') {
+      await rehearseLive(db, app, uri, login);
       await assert.rejects(app.query('SELECT evidence_ref FROM service_mandates'), { code: '42501' });
       await assert.rejects(app.query('INSERT INTO catalogue_sources DEFAULT VALUES'), { code: '42501' });
     }

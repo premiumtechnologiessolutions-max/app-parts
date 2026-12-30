@@ -13,7 +13,7 @@ import { verifyInstallation } from './installation.mjs';
 const config = readConfig(process.env);
 const pool = new Pool({
   connectionString: config.databaseUrl,
-  onConnect: client => verifyInstallation(client, config.installation.pack.code),
+  onConnect: client => verifyInstallation(client, config.installation.pack.code, config),
   max: 10,
   connectionTimeoutMillis: 5000,
   statement_timeout: 5000,

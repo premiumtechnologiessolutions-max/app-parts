@@ -16,8 +16,7 @@ main() {
   say 'New version'
   dc build -q prepare
   if dc up -d --remove-orphans && healthy; then
-    docker image prune -f >/dev/null
-    say "Updated: https://$(setting SITE)"
+    say "Updated $(setting PROJECT) on this host"
     echo "Running commit $(commit)"
   else
     dc logs --tail 40 prepare app

@@ -12,9 +12,32 @@ MODE=${MODE:-$( [ -f .env.live ] && echo live || echo demo )}
 ENV_FILE=.env.$MODE
 # Which commit this is, for /health/version. Asked each time, because an update brings another one.
 commit() { git -C .. rev-parse HEAD 2>/dev/null || true; }
-dc() { COMMIT=$(commit) docker compose --env-file "$ENV_FILE" -f compose.yaml "$@"; }
 needs_site() { [ -f "$ENV_FILE" ] || stop "Run deploy/setup.sh first"; }
 setting() { sed -n "s/^$1=//p" "$ENV_FILE"; }
+private_engine() {
+  local version
+  version=$(docker version --format '{{.Server.Version}}')
+  [[ ${version%%.*} =~ ^[0-9]+$ ]] && (( ${version%%.*} >= 28 )) ||
+    stop 'Private origins require Docker Engine 28 or later for loopback port isolation.'
+}
+# The project name pins both the volumes and the listener. Never let a caller's shell
+# override the saved project or accidentally start the bundled proxy on a shared host.
+dc() (
+  local project
+  local -a files=(-f compose.yaml)
+  project=$(setting PROJECT)
+  case "$MODE:$project" in
+    live:961-private)
+      files+=(-f private.yaml)
+      case ${1:-} in up|start|run|restart) private_engine ;; esac
+      ;;
+    live:961-live|demo:961-demo) ;;
+    *) stop 'Invalid deployment project for this mode.' ;;
+  esac
+  unset NODE_ENV DEMO_DATA SEED PHONE_CODES SITE STAFF_AUTH_KEY VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY
+  unset APP_DB_PASSWORD OWNER_DB_PASSWORD WHATSAPP_TOKEN WHATSAPP_PHONE_ID COMPOSE_PROFILES
+  COMMIT=$(commit) PROJECT="$project" docker compose -p "$project" --env-file "$ENV_FILE" "${files[@]}" "$@"
+)
 # Whether the app answers and reaches its database. Says nothing about the address or its certificate.
 require_staff_key() {
   if [ "$MODE" = live ]; then

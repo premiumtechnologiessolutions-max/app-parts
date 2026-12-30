@@ -46,6 +46,7 @@ export function readConfig(env) {
   if (![null, 'test', 'whatsapp'].includes(phoneCodes)) throw new Error('Invalid PHONE_CODES');
   if (phoneCodes === 'test' && (production || !demo))
     throw new Error('PHONE_CODES=test is for the demo only');
+  if (production && demo) throw new Error('DEMO_DATA is incompatible with production');
   const installation = deployment(env.MARKET_CODE, env.MARKET_MODE);
   if (installation.preview && (demo || push || phoneCodes))
     throw new Error('Previews cannot send messages or run demo data');

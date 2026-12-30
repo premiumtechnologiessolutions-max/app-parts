@@ -20,10 +20,12 @@ sudo python3 -m http.server 443 --bind 127.0.0.1 >/dev/null 2>&1 &
 sleep 2
 fails "$here/setup.sh" live localhost
 grep -q 'Another program on this server holds port 80 or 443' /tmp/out
+fails "$here/setup.sh" live localhost --private
 sudo pkill -f 'http.server 443'
 
 step 'A live site, once the port is free'
 "$here/setup.sh" live localhost
+[ "$(owner 'SELECT mode FROM installation_mode')" = live ]
 [ "$(ask -o /dev/null -w '%{http_version}' https://localhost/)" = 2 ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308 ]
 ask -D - -o /dev/null https://localhost/ | grep -i '^strict-transport-security' >/dev/null
@@ -100,9 +102,37 @@ ask https://localhost/health/ready >/dev/null
 step 'The demo is another site'
 MODE=live "$here/stop.sh"
 "$here/setup.sh" demo localhost
+[ "$(MODE=demo docker compose --env-file "$here/.env.demo" -f "$here/compose.yaml" exec -T db psql -U owner -d parts -Atc 'SELECT mode FROM installation_mode')" = demo ]
+docker compose --env-file "$here/.env.demo" -f "$here/compose.yaml" exec -T backup sh /backup.sh now
+demo_file=$(find "$here/backups/961-demo" -name '*.dump' | sort | tail -1)
 ask https://localhost/v1/shop/parts | jq -e '.data.items | length > 0' >/dev/null
 ask -D - -o /dev/null https://localhost/ | grep -i '^x-robots-tag: noindex' >/dev/null
 MODE=demo "$here/stop.sh"
 "$here/setup.sh" live localhost >/dev/null
+fails env YES=1 "$here/restore.sh" "$demo_file"
+grep -q 'Wrong or missing installation identity' /tmp/out
+ask https://localhost/health/ready >/dev/null
 [ "$(owner "SELECT count(*) FROM organizations WHERE name='Kept'")" = 1 ]
+
+step 'A private origin never starts the public listener'
+MODE=live "$here/stop.sh"
+mv "$here/.env.live" "$here/.env.dedicated-ci"
+"$here/setup.sh" live localhost --private
+fails "$here/setup.sh" live localhost
+private_origin() {
+  [ -z "$(docker ps -q --filter label=com.docker.compose.project=961-private --filter label=com.docker.compose.service=web)" ]
+  [ "$(docker compose --env-file "$here/.env.live" -f "$here/compose.yaml" -f "$here/private.yaml" port app 3000)" = 127.0.0.1:19610 ]
+  fails nc -z -w 2 127.0.0.1 5432
+  ask http://127.0.0.1:19610/v1/shop/config | jq -e '.data.demo == false and .data.market == "LB"' >/dev/null
+  [ "$(owner 'SELECT mode FROM installation_mode')" = live ]
+}
+private_origin
+SKIP_PULL=1 PROJECT=961-live COMPOSE_PROFILES=disabled NODE_ENV=development DEMO_DATA=1 "$here/update.sh"
+private_origin
+private_file=$(find "$here/backups/961-private" -name '*.dump' | sort | tail -1)
+YES=1 "$here/restore.sh" "$private_file"
+private_origin
+MODE=live "$here/stop.sh"
+mv "$here/.env.live" "$here/.env.private-ci"
+mv "$here/.env.dedicated-ci" "$here/.env.live"
 echo 'Everything docs/HOSTING.md promises works'

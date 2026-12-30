@@ -5,6 +5,7 @@ import pg from 'pg';
 import { kinds } from '../packages/domain/src/taxonomy.mjs';
 import { carId } from '../packages/catalog/variants.mjs';
 import { importCars } from './import-cars.mjs';
+import { bindInstallation } from './bind-installation.mjs';
 if (process.env.NODE_ENV === 'production') {
   console.error('Refusing to seed demo data in production');
   process.exit(1);
@@ -128,6 +129,7 @@ const put = (table, columns, rows) =>
   );
 try {
   await db.query('BEGIN');
+  await bindInstallation(db, 'demo');
   await importCars(db);
   const clerk = id('account:clerk');
   await put(

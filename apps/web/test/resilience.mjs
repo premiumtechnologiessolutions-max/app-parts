@@ -19,6 +19,14 @@ try {
   await p.goto(base);
   await p.locator('[data-retry]').click();
   await p.locator('.driver').waitFor();
+  // First navigation after a dropped script must recover from the browser module cache.
+  await p.route('**/js/views/catalogue.js', r => r.abort(), { times: 1 });
+  await p.locator('.tabs a[href="/parts"]').click();
+  await p.locator('main [role=alert] [data-retry]').waitFor();
+  await p.locator('.kinds').first().waitFor();
+  assert.equal(await p.evaluate(() => history.state?.moduleRetry), undefined);
+  await p.goto(base);
+  await p.locator('.driver').waitFor();
   await p.route('**/v1/shop/config', r =>
     r.fulfill({
       json: { data: { demo: true, me: { garage: [], suppliers: [], admin: null, ordering: true } } },

@@ -24,6 +24,7 @@ window.where = {
     return address().hash;
   },
   origin: site,
+  reload: () => location.reload(),
   assign(to) {
     history.replaceState({ at: whole(to) }, '');
     location.reload();

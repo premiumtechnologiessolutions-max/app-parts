@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { refreshMe } from '../app.js';
 import { t } from '../i18n.js';
 import { a } from '../admin-words.js';
+import { staffSections } from '../staff.js';
 import { busy, toast, fail, confirmBox } from '../ui.js';
 import { empty, notice } from '../components.js';
 import {
@@ -45,6 +46,7 @@ export async function act(button, { ask, yes, stop = true, work, said, reload })
       await work();
       toast(said);
     } catch (e) {
+      if (e.code === 'STAFF_CODE_REQUIRED') return reload();
       fail(e);
       if (e.status !== 409 && e.status !== 404) return;
     }
@@ -53,20 +55,9 @@ export async function act(button, { ask, yes, stop = true, work, said, reload })
 }
 
 export async function admin(ctx) {
-  const token = new URLSearchParams(location.hash.slice(1)).get('invite');
-  let note = '';
-  if (token) {
-    history.replaceState(history.state, '', location.pathname); // keep the one-time token out of history
-    try {
-      const { name } = await api.adminIn(token);
-      await refreshMe();
-      note = notice('good', a.joined(name));
-    } catch (e) {
-      if (e.code !== 'INVITE_UNAVAILABLE') throw e;
-      note = notice('bad', t.inviteDead);
-    }
-  }
+  const note = ctx.staffNote;
   if (!store.admin) return gate(note);
+  if (staffSections()) return page('home', a.tabs, note);
   const [{ waiting, week }, queue, permit] = await Promise.all([
     api.admin(),
     api.caseQueue().catch(() => null),
@@ -163,7 +154,7 @@ export async function adminSearches(ctx) {
   if (!store.admin) return gate();
   const list = await api.missedSearches();
   return page(
-    'home',
+    staffSections() ? 'searches' : 'home',
     a.missed,
     list.length
       ? [

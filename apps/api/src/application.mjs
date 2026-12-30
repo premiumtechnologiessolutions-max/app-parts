@@ -14,6 +14,7 @@ export function createApplication({
   site = null,
   limit,
   secureCookies = false,
+  staff = null,
   demo = false,
   push = null,
   codes = null,
@@ -22,6 +23,7 @@ export function createApplication({
   installation = deployment(),
 }) {
   if (typeof client?.query !== 'function') throw new TypeError('Missing database client');
+  if (secureCookies && !staff) throw new Error('Secure deployments require a staff authorizer');
   const sessions = createSessions(client, { secure: secureCookies });
   const authenticate = async req => {
     const ctx = await sessions.resolve(req.headers.cookie);
@@ -49,6 +51,7 @@ export function createApplication({
       client,
       sessions,
       authenticate,
+      staff,
       limit,
       demo,
       push,

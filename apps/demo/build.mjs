@@ -266,7 +266,7 @@ await build({
           const badges = images('makes', [
             ...new Set(models.map(c => c.make.toLowerCase().replace(/[^a-z0-9]/g, '') + '.png')),
           ]);
-          const parts = images('parts', ['oil_filter.webp', 'brake_pads.webp', 'headlamp.webp']);
+          const parts = images('part-thumbs', ['oil_filter.webp', 'brake_pads.webp', 'headlamp.webp']);
           const visuals = change(
             readFileSync(path, 'utf8'),
             [
@@ -274,7 +274,7 @@ await build({
               'src="${badges[markKey(make)+\'.png\']}"',
             ],
             [
-              'src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy"',
+              'src="/img/part-thumbs/${kind}.webp" width="240" height="240" alt="" loading="lazy"',
               'src="${parts[kind+\'.webp\']}" width="480" height="480" alt=""',
             ],
           );

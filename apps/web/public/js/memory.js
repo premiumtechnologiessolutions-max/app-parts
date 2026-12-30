@@ -83,7 +83,13 @@ export function restorePage(key, root) {
   return page.y;
 }
 
-/** The unfinished order: what was typed, and the id that stops a repeat from becoming a second order. */
+// Older tabs stored one object. Keep that unresolved attempt when the app updates.
+function attempts() {
+  const saved = read('request', []);
+  return (Array.isArray(saved) ? saved : [saved]).filter(a => typeof a?.id === 'string');
+}
+
+/** Delivery drafts are shared. Each unresolved checkout keeps its own request ID and offer version. */
 export const draft = {
   get contact() {
     return read('draft', {});
@@ -97,20 +103,28 @@ export const draft = {
   set remember(value) {
     write('remember', value);
   },
-  requestId(offer, quantity, vehicle = null) {
-    const last = read('request', {});
-    if (last.offer === offer && last.quantity === quantity && (last.vehicle ?? null) === vehicle)
-      return last.id;
+  pending(offer, requested, vehicle = null) {
+    const matching = attempts().filter(a => a.offer === offer && (a.vehicle ?? null) === vehicle);
+    return (
+      matching.find(a => (a.requested ?? a.quantity) === requested) ??
+      // A draft made before the URL quantity was tracked may have been limited by stock.
+      matching.find(a => a.requested === undefined && a.quantity <= requested)
+    );
+  },
+  requestId(offer, quantity, vehicle = null, version, requested = quantity) {
+    const pending = this.pending(offer, requested, vehicle);
+    if (pending) return pending.id;
     const id = crypto.randomUUID();
-    write('request', { offer, quantity, vehicle, id });
+    write('request', [...attempts(), { offer, requested, quantity, vehicle, id, version }]);
     return id;
   },
-  newRequest() {
-    write('request', null);
+  resolve(id) {
+    const remaining = attempts().filter(a => a.id !== id);
+    write('request', remaining.length ? remaining : null);
   },
-  clear() {
+  clear(id) {
     write('draft', null);
     write('remember', null);
-    write('request', null);
+    this.resolve(id);
   },
 };

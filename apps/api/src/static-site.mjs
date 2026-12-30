@@ -88,7 +88,9 @@ export async function loadSite(root) {
   if (worker) {
     const offline = [
       ...new Set(
-        ['/js/views/lights.js', '/js/service-components.js'].flatMap(entry => moduleGraph(files, entry)),
+        ['/js/views/lights.js', '/js/service-components.js', '/js/views/catalogue.js'].flatMap(entry =>
+          moduleGraph(files, entry),
+        ),
       ),
     ];
     const paths = offline.map(path => base + path);

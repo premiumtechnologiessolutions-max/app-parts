@@ -1,3 +1,4 @@
+import { requestReference } from '../../../packages/domain/src/request.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 import { isUuid } from './shop.mjs';
 import { ServiceError } from './service-error.mjs';
@@ -9,24 +10,18 @@ function found(ok) {
   if (!ok) throw new ServiceError('NOT_FOUND', 404);
 }
 export function normalizeReference(value) {
-  valid(typeof value === 'string' && value.length <= 48 && /^[A-Za-z0-9 .\-/]*$/.test(value));
-  const ref = value.replace(/[ .\-/]/g, '').toUpperCase();
-  // No free text, full VINs or likely telephone numbers in the shared queue.
-  valid(
-    !value.trim() ||
-      (/^[A-Z0-9]{3,32}$/.test(ref) && !/^\d{7,8}$|^961\d{7,8}$|^[A-HJ-NPR-Z0-9]{17}$/.test(ref)),
-  );
+  const ref = requestReference(value);
+  valid(ref !== null);
   return ref;
 }
 const requestFields = `r.id,r.kind,r.reference,r.opened_at AS opened,v.make,v.model,v.model_year AS year,v.engine_code AS engine,v.profile->>'chassis' AS chassis,v.profile->>'trim' AS trim`;
 const tickets = `part_requests r JOIN vehicles c ON c.id=r.vehicle_id JOIN vehicle_variants v ON v.id=c.variant_id`;
 const open = `r.closed_at IS NULL AND r.opened_at>now()-interval '30 days' AND c.archived_at IS NULL`;
-const live = `s.status='active' AND o.status='active' AND o.currency='USD' AND i.on_hand>i.reserved AND p.hidden_at IS NULL AND p.kind=r.kind AND NOT EXISTS(SELECT 1 FROM fitment_evidence f WHERE f.part_id=p.id AND f.variant_id=v.id AND f.active AND f.reviewed AND f.status='incompatible')`;
-const joins = `JOIN parts p ON p.id=o.part_id JOIN organizations s ON s.id=o.organization_id JOIN inventory i ON i.offer_id=o.id JOIN manufacturers b ON b.id=p.manufacturer_id`;
+const joins = `JOIN parts p ON p.id=o.part_id JOIN organizations s ON s.id=o.organization_id JOIN manufacturers b ON b.id=p.manufacturer_id`;
 const mine = `SELECT ${requestFields},c.id AS car, (${open}) AS active,
  (SELECT coalesce(jsonb_agg(response),'[]') FROM (
- SELECT o.id,o.part_id AS part,s.name AS supplier,a.quoted_minor::int AS quoted, o.version<>a.version AS changed,CASE WHEN ${live} THEN o.unit_minor::int END AS price
- FROM request_replies a JOIN supplier_offers o ON o.id=a.offer_id ${joins} WHERE a.request_id=r.id ORDER BY a.replied_at DESC,o.id
+ SELECT o.id,o.part_id AS part,s.name AS supplier,a.quoted_minor::int AS quoted, o.version<>a.version AS changed,eligible.unit_minor::int AS price
+ FROM request_replies a JOIN supplier_offers o ON o.id=a.offer_id ${joins} LEFT JOIN request_candidates eligible USING(request_id,offer_id) WHERE a.request_id=r.id ORDER BY a.replied_at DESC,o.id
  ) response) AS replies
  FROM ${tickets} WHERE c.owner_id=$1 AND c.archived_at IS NULL ORDER BY active DESC,r.opened_at DESC,r.id LIMIT 41 OFFSET $2`;
 const queue = `SELECT ${requestFields},
@@ -34,8 +29,8 @@ const queue = `SELECT ${requestFields},
  SELECT o.id,o.version,o.condition,o.unit_minor::int AS price,s.name AS supplier,b.name AS brand,CASE WHEN p.numbered THEN p.part_number END AS reference,
  EXISTS(SELECT 1 FROM request_replies a WHERE a.offer_id=o.id AND a.request_id=r.id) AS replied
  FROM memberships m JOIN supplier_offers o ON o.organization_id=m.organization_id ${joins}
- WHERE m.role='supplier' AND m.account_id=$1 AND ${live}
- ORDER BY (r.reference<>'' AND regexp_replace(upper(p.part_number),'[^A-Z0-9]','','g')=r.reference) DESC,o.unit_minor,o.id LIMIT 50
+ JOIN request_candidates eligible ON eligible.offer_id=o.id AND eligible.request_id=r.id WHERE m.role='supplier' AND m.account_id=$1
+ ORDER BY o.unit_minor,o.id LIMIT 50
  ) choice) AS offers
  FROM ${tickets} WHERE c.owner_id<>$1 AND ${open} ORDER BY r.opened_at DESC,r.id LIMIT 41 OFFSET $2`;
 const safe = fn => async args => {
@@ -68,7 +63,11 @@ export function requestRoutes(db, browse, scarce) {
             ).rowCount,
           );
         const result = await db.query(path === driver ? mine : queue, [actor, (page - 1) * 40]);
-        return { items: result.rows.slice(0, 40), more: result.rows.length > 40, page };
+        const items = result.rows.slice(0, 40);
+        // Older clients could store an international phone prefix. Never echo those references in the shared queue.
+        if (path === supplier)
+          for (const item of items) if (requestReference(item.reference) === null) item.reference = '';
+        return { items, more: result.rows.length > 40, page };
       }),
     })),
     {

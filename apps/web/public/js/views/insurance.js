@@ -65,7 +65,12 @@ export async function insurancePage({ query }) {
   const plans = Object.fromEntries(
     (directory ?? []).map(p => [
       p.code,
-      { ...p, name: store.lang === 'ar' ? p.nameAr : p.name, logo: originals[p.code]?.logo },
+      {
+        ...p,
+        name: txt(p.nameAr, p.name),
+        providerName: { en: p.name, ar: p.nameAr },
+        logo: originals[p.code]?.logo,
+      },
     ]),
   );
   const list = Object.keys(plans)
@@ -177,6 +182,39 @@ export async function insurancePage({ query }) {
  ${car || r?.mine ? html`<form data-rate data-draft="${scope}.rating"><label>${txt('كيف كانت تجربتك؟', 'How was your experience?')}<select class="input" name="stars" required><option value="">${txt('اختار تقييم', 'Select rating')}</option>${[5, 4, 3, 2, 1, 0].map(n => html`<option value="${n}" ${r?.mine === n ? html`selected` : ''}>${n ? n + ' / 5 ' + '★'.repeat(n) : txt('احذف تقييمي', 'Remove my rating')}</option>`)}</select></label><button class="btn sm">${txt('ثبّت تقييمي', 'Submit rating')}</button></form>` : html`<a class="textlink" href="/garage/add">${txt('زيد سيّارتك لتقيّم', 'Add your car to rate')}</a>`}</details>
  </article>`;
   };
+  const cleared = txt('محينا العرض', 'Quote cleared');
+  const storageUnavailable = txt('ما قدرنا نحفظ عَ هالجهاز', 'Storage unavailable');
+  const clearQuote = txt('امحِ العرض', 'Clear quote');
+  const summary = () => {
+    // Keep comparisons in directory order even when a tour example is featured first.
+    const saved = [
+      ...Object.keys(plans).filter(k => quotes[k]),
+      ...Object.keys(quotes).filter(k => !Object.hasOwn(plans, k)),
+    ];
+    if (!saved.length) return '';
+    return html`<section class="comparison"><h2 tabindex="-1">${words.title}</h2>
+ <div class="terms-grid">${saved.map(k => {
+   const q = quotes[k];
+   const name =
+     plans[k]?.name ??
+     q.providerName?.[store.lang] ??
+     originals[k]?.name ??
+     txt('عرض من شركة غير مدرجة', 'Quote from an unlisted insurer');
+   const availability = !directory
+     ? txt('دليل الشركات مش متاح هلّق', 'Provider directory unavailable')
+     : !plans[k]
+       ? txt('الشركة مش مدرجة هلّق', 'Provider no longer listed')
+       : !list.includes(k)
+         ? txt('هالتغطية مش مدرجة لهالشركة هلّق', 'Coverage no longer listed for this provider')
+         : '';
+   return html`<section data-saved-quote="${k}"><h3 dir="auto">${name}</h3>
+   ${availability ? html`<p class="small muted" data-quote-availability>${availability}</p>` : ''}
+   ${q.state === 'received' ? html`<p class="small" data-validity>${!q.validUntil ? validHint : html`<strong>${quoteExpired(q, market.zone) ? expired : validity}</strong> · <bdi>${q.validUntil}</bdi>`}</p>` : ''}
+   ${q.state === 'requested' ? html`<strong>${words.pending}</strong>` : html`<dl>${['premium', 'deductible', 'limit', 'exclusions'].map(f => html`<dt>${words[f]}</dt><dd dir="auto">${f === 'exclusions' ? q.exclusions || words.unknown : q[f] == null ? words.unknown : html`<bdi>USD ${decimal(q[f])}</bdi>`}</dd>`)}</dl>`}
+   ${q.recorded ? html`<small>${words.date} · ${new Date(q.recorded).toLocaleDateString(locale, { timeZone: market.zone })}</small>` : ''}
+   ${availability ? html`<button type="button" class="textlink" data-clear-saved-quote="${k}">${clearQuote}<span class="sr"> · ${name}</span></button>` : ''}</section>`;
+ })}</div><small>${privacy}</small></section>`;
+  };
   return {
     title,
     body: html`<div class="wrap cover-page"><section class="cover-top"><div><span class="eyebrow">${txt('لبنان  /  دليل التأمين', 'LEBANON  /  INSURANCE')}</span><h1>${title}</h1><p>${txt('قارِن نفس نوع التغطية · وخبّي عروضك عَ هالجهاز.', 'Compare like coverage and keep quotes on this device.')}</p></div>
@@ -191,27 +229,28 @@ export async function insurancePage({ query }) {
  <p role="status" data-letter dir="auto"></p>
  <small class="muted">${txt('راجع النص قبل النسخ. ما بينبعت شي تلقائياً.', 'Review the draft before copying. Nothing is sent automatically.')}</small>
  <button data-copy class="btn sm">${txt('انسخ الرسالة', 'Copy request')}</button></details>
- <div data-summary aria-live="polite"></div>
- ${directory ? (list.length ? '' : html`<p role="status">${txt('بعد ما في شركة منشورة لهالتغطية.', 'No providers listed for this coverage yet.')}</p>`) : html`<p role="alert">${txt('ما قدرنا نحمّل دليل الشركات. جرّب مرّة تانية.', 'The directory could not be loaded. Please retry.')}</p>`}
+ <div data-summary aria-live="polite">${summary()}</div>
+ ${directory ? (list.length ? '' : html`<p role="status">${txt('بعد ما في شركة منشورة لهالتغطية.', 'No providers listed for this coverage yet.')}</p>`) : html`<div data-insurer-directory><p role="alert">${txt('ما قدرنا نحمّل دليل الشركات.', 'The provider directory could not be loaded.')}</p><button type="button" class="textlink" data-retry>${txt('جرّب مرّة تانية', 'Retry directory')}</button></div>`}
  ${terms ? '' : html`<p role="status">${txt('ما قدرنا نحمّل التعرفات', 'Rates unavailable')}</p>`}<div class="policy-grid">${list.map(detail)}</div>
  <p class="small muted section">${txt('دليل مختصر. منعرض بس التغطيات اللي لقيناها بالمصادر. التقييمات آراء مستخدمين بالتطبيق. ما تحقّقنا من البوالص. تقييم واحد لكل حساب ولكل شركة. عروضك الشخصية بتنحفظ محلياً.', 'Selected providers and documented plans only. One community rating per account and provider. Policy ownership is unverified. Personal quotes stay on this device.')}</p></div>`,
     mount(root) {
-      const summary = () => {
-        // Keep comparisons in directory order even when a tour example is featured first.
-        const saved = Object.keys(plans).filter(k => list.includes(k) && quotes[k]);
-        root.querySelector('[data-summary]').innerHTML = saved.length
-          ? html`<section class="comparison"><h2>${words.title}</h2>
-        <div class="terms-grid">${saved.map(k => {
-          const q = quotes[k];
-          return html`<section><h3>${plans[k].name}</h3>
-        ${q.state === 'received' ? html`<p class="small" data-validity>${!q.validUntil ? validHint : html`<strong>${quoteExpired(q, market.zone) ? expired : validity}</strong> · <bdi>${q.validUntil}</bdi>`}</p>` : ''}
-        ${q.state === 'requested' ? html`<strong>${words.pending}</strong>` : html`<dl>${['premium', 'deductible', 'limit', 'exclusions'].map(f => html`<dt>${words[f]}</dt><dd dir="auto">${f === 'exclusions' ? q.exclusions || words.unknown : q[f] == null ? words.unknown : html`<bdi>USD ${decimal(q[f])}</bdi>`}</dd>`)}</dl>`}
-        ${q.recorded ? html`<small>${words.date} · ${new Date(q.recorded).toLocaleDateString(locale, { timeZone: market.zone })}</small>` : ''}</section>`;
-        })}</div><small>${privacy}</small></section>`.s
-          : '';
-      };
-      summary();
       const letter = root.querySelector('.quote-letter');
+      const summaryPanel = root.querySelector('[data-summary]');
+      const updateSummary = () => (summaryPanel.innerHTML = html`${summary()}`.s);
+      summaryPanel.onclick = e => {
+        const button = e.target.closest('[data-clear-saved-quote]');
+        if (!button) return;
+        try {
+          quotes = savePolicy(key, button.dataset.clearSavedQuote, null);
+          updateSummary();
+          (summaryPanel.querySelector('h2') ?? letter.querySelector('summary')).focus({
+            preventScroll: true,
+          });
+          toast(cleared);
+        } catch {
+          toast(storageUnavailable, true);
+        }
+      };
       const recipient = letter.querySelector('[data-recipient]');
       const ceiling = letter.querySelector('[data-request-limit]');
       const note = letter.querySelector('[data-letter]');
@@ -312,7 +351,7 @@ export async function insurancePage({ query }) {
         q.oninput = () => warn('');
         const save = record => {
           try {
-            quotes = savePolicy(key, k, record);
+            quotes = savePolicy(key, k, record && { ...record, providerName: plans[k].providerName });
             for (const f of ['premium', 'deductible', 'limit', 'exclusions', 'validUntil']) {
               const input = q.elements[f];
               input.defaultValue = input.value = ['exclusions', 'validUntil'].includes(f)
@@ -321,16 +360,16 @@ export async function insurancePage({ query }) {
             }
             pending.hidden = !!record;
             warn('');
-            summary();
+            updateSummary();
             toast(
               !record
-                ? txt('محينا العرض', 'Quote cleared')
+                ? cleared
                 : record.state === 'requested'
                   ? words.pending
                   : txt('حفظنا العرض', 'Quote saved'),
             );
           } catch {
-            toast(txt('ما قدرنا نحفظ عَ هالجهاز', 'Storage unavailable'), true);
+            toast(storageUnavailable, true);
           }
         };
         pending.onclick = () => {

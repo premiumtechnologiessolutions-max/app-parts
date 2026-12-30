@@ -641,7 +641,10 @@ export const en = {
     partial: 'Partial match',
     limit:
       'Check the old part number, trim and engine with the supplier. Cars from the same year can use different parts.',
-    message: 'Question for the supplier',
+    message: 'Message for a mechanic or supplier you know',
+    request: 'Request offers from suppliers',
+    requestHint:
+      'Review your car and part number before sending. Suppliers can reply with offers. You still need to confirm fit.',
     copy: 'Copy message',
     copied: 'Message copied',
     manual: 'Text selected. Choose Copy.',
@@ -663,5 +666,9 @@ export const en = {
   seeOffers: 'See offers',
   offerGone: 'This offer is no longer available',
   offerGoneBody: 'It may have sold out or been withdrawn. Your details are saved.',
-  noAnswer: 'We got no answer. Try again, your order won’t be sent twice.',
+  noAnswer: 'We got no answer. Check your orders or retry the same order in this tab.',
+  retryChanged:
+    'The order on file differs from this checkout. Your retry did not change it. Check the original price and delivery details before confirming.',
+  retryUnverified:
+    'Your order is on file. We could not verify its details. Open it to check the price and delivery details before confirming.',
 };

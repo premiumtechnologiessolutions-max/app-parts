@@ -7,10 +7,13 @@ const available = `p.state='listed' AND p.checked_at=m.listing_checked_at AND s.
 const directory = `service_mandates m JOIN service_places p ON p.id=m.place_id JOIN organizations s ON s.id=m.organization_id`;
 const manager = `EXISTS(SELECT 1 FROM memberships u WHERE u.organization_id=m.organization_id AND u.account_id=$1 AND u.role='supplier')`;
 const visible = `v.id,v.kind,v.starts_at AS "startsAt",CASE WHEN v.state IN ('requested','accepted','available') AND NOT (${available}) THEN 'unavailable' WHEN v.state='requested' AND v.starts_at<=now() THEN 'expired' ELSE v.state END AS state`;
-export const openings = `(SELECT coalesce(jsonb_agg(opening),'[]') FROM (
- SELECT v.id,v.kind,v.starts_at AS "startsAt" FROM service_visits v JOIN (${directory}) ON m.id=v.mandate_id
- WHERE m.place_id=service_places.id AND ${available} AND v.state='available' AND v.starts_at>now()
- AND ($1::text IS NULL OR v.kind=$1) ORDER BY v.starts_at LIMIT 8) opening) AS openings`;
+export const openingPageSize = 8;
+const openingFields = `v.id,v.kind,v.starts_at AS "startsAt"`;
+const openingRows = `FROM service_visits v JOIN (${directory}) ON m.id=v.mandate_id
+ WHERE ${available} AND v.state='available' AND v.starts_at>now() AND ($1::text IS NULL OR v.kind=$1)`;
+const openingOrder = `ORDER BY v.starts_at,v.id LIMIT ${openingPageSize + 1}`;
+export const openings = `(SELECT coalesce(jsonb_agg(opening ORDER BY opening."startsAt",opening.id),'[]') FROM (
+ SELECT ${openingFields} ${openingRows} AND m.place_id=service_places.id ${openingOrder}) opening) AS openings`;
 const invalid = () => new ServiceError('INVALID_VISIT', 422);
 const conflict = () => new ServiceError('VISIT_CONFLICT', 409);
 export function visits(db) {
@@ -25,10 +28,27 @@ export function visits(db) {
     }
   };
   return {
+    async openings(id, query) {
+      if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
+      const kind = query.get('kind') || null,
+        after = query.get('after') || null;
+      if ((kind && !isService(kind)) || (after && !isUuid(after)))
+        throw new ServiceError('INVALID_FILTER', 400);
+      const { rows } = await db.query(
+        `SELECT ${openingFields} ${openingRows} AND m.place_id=$2
+ AND ($3::uuid IS NULL OR (v.starts_at,v.id)>(
+   SELECT prior.starts_at,prior.id FROM service_visits prior JOIN service_mandates permit ON permit.id=prior.mandate_id
+   WHERE prior.id=$3 AND permit.place_id=$2
+ )) ${openingOrder}`,
+        [kind, id, after],
+      );
+      return { openings: rows.slice(0, openingPageSize), more: rows.length > openingPageSize };
+    },
     async mine(ctx) {
       return (
         await db.query(
           `SELECT ${visible},p.name,
+ (v.state IN ('requested','accepted') AND v.starts_at>now() AND NOT (${available})) AS "canRelease",
  CASE WHEN ${available} THEN p.phone END AS phone
  FROM service_visits v JOIN (${directory}) ON m.id=v.mandate_id WHERE v.driver_id=$1
  ORDER BY (v.state IN ('requested','accepted') AND v.starts_at>now()) DESC,abs(extract(epoch FROM v.starts_at-now())) LIMIT 50`,

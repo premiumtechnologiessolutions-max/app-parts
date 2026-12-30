@@ -33,7 +33,7 @@
     "demo:studio": "node scripts/studio/serve.mjs",
     "test:studio": "node apps/web/test/studio.mjs",
     "test:search": "node apps/api/test/search-load.mjs",
-    "test:operations": "node apps/web/test/operations.mjs",
+    "test:operations": "node apps/web/test/checkout-retry.mjs && node apps/web/test/supplier-drafts.mjs && node apps/web/test/staff-access.mjs && node apps/web/test/operations.mjs",
     "test:catalogue": "node apps/api/test/catalogue.mjs",
     "test:resilience": "node apps/web/test/resilience.mjs",
     "test:global": "node apps/web/test/global.mjs",

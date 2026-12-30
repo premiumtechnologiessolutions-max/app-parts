@@ -219,7 +219,8 @@ export async function editPart(ctx) {
       <h1>${t.desk.edit}</h1>
       <p><strong class="state ${state}">${t.desk[state]}</strong> <span class="muted">${t.condition[o.condition]}</span></p>
       <br />
-      <form class="stack" novalidate>
+      <!-- Reloads must show the fetched offer, including its stock and fitment revisions. -->
+      <form class="stack" data-no-draft novalidate>
         ${partBrief(o)}
         <div data-fix></div>
         ${against.length ? notice('', t.desk.ruledOut(against.join(t.comma))) : ''}
@@ -252,6 +253,7 @@ export async function editPart(ctx) {
             await api.saveOffer(o.id, {
               version: o.version,
               seen: o.onHand,
+              fitRevision: o.fitRevision,
               price: v.price,
               stock: v.stock,
               fits: cars(v),

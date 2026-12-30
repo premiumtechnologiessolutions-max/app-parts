@@ -22,6 +22,8 @@ deploy/setup.sh live 961autoparts.com    # the real one, with your own address
 ```
 The demo and the live site have separate databases and one runs at a time: `MODE=demo deploy/stop.sh` stops the demo. The first start takes a few minutes. It ends with the address, or says what is still closed.
 
+Before you update an existing live installation, follow [the staff access upgrade and enrollment guide](STAFF-ACCESS.md). Keep a trusted operator available. An active staff grant requires separate authenticator enrollment on live installations. See [encrypted backup and restore](OFFSITE-BACKUP.md) for a second recovery location.
+
 Then make yourself an admin. The link works once, within an hour:
 ```sh
 deploy/admin-link.sh "Your name"

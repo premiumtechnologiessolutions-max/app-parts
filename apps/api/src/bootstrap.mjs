@@ -1,3 +1,4 @@
+import { createStaffAccess } from './staff-access.mjs';
 import { readConfig } from './config.mjs';
 import { createApplication } from './application.mjs';
 import { createRateLimiter } from './rate-limit.mjs';
@@ -27,6 +28,7 @@ const server = createApplication({
   site,
   limit: createRateLimiter({ trustProxy: config.trustProxy }),
   secureCookies: config.production,
+  staff: config.production ? createStaffAccess(pool, process.env.STAFF_AUTH_KEY) : null,
   demo: config.demo,
   push: config.push,
   codes: codes[config.phoneCodes]?.() ?? null,

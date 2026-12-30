@@ -14,6 +14,8 @@ test('shared request references strip separators and reject common personal iden
   for (const ref of [
     '+961 01 000 000',
     '96171000000',
+    '00961 71 123 456',
+    '00961 03 123 456',
     '12345678',
     '1HGCM82633A000000',
     'user@example.org',

@@ -9,6 +9,7 @@ main() {
   needs_site
   image=$(setting PROJECT)-app
   [ -n "${SKIP_PULL:-}" ] || git pull --ff-only
+  require_staff_key
   say 'Backup first'
   dc exec -T backup sh /backup.sh now
   docker tag "$image:current" "$image:previous"

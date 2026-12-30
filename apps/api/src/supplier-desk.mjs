@@ -93,6 +93,7 @@ export function createSupplierDesk(client) {
       return {
         ...present(o),
         fits: said.rows,
+        fitRevision: said.rows.map(row => row.id),
       };
     },
     /** Puts a part on sale: one from the catalogue (`partId`) or one the supplier describes (`part`). */
@@ -146,7 +147,8 @@ export function createSupplierDesk(client) {
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       const fits = cars(input?.fits);
       if (
-        !allowed(input, ['version', 'seen', 'price', 'stock', 'fits']) ||
+        !allowed(input, ['version', 'seen', 'price', 'stock', 'fits', 'fitRevision']) ||
+        (input.fitRevision !== undefined && !cars(input.fitRevision)) ||
         !version(input.version) ||
         !version(input.seen) ||
         !fits
@@ -154,7 +156,7 @@ export function createSupplierDesk(client) {
         throw new ServiceError('INVALID_OFFER', 400);
       const { price, stock } = check(checkOffer(input));
       try {
-        const r = await client.query('SELECT save_supplier_offer($1,$2,$3,$4,$5,$6,$7) AS version', [
+        const r = await client.query('SELECT save_supplier_offer($1,$2,$3,$4,$5,$6,$7,$8) AS version', [
           ctx.accountId,
           id,
           input.version,
@@ -162,6 +164,7 @@ export function createSupplierDesk(client) {
           stock,
           input.seen,
           fits,
+          input.fitRevision ?? null,
         ]);
         return { id, version: r.rows[0].version };
       } catch (e) {

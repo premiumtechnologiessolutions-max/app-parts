@@ -245,7 +245,7 @@ export function operationRoutes(db, browse, scarce) {
         if (params.section === 'demand')
           return (
             await db.query(`
-        SELECT v.make,v.model,v.model_year AS year,r.kind,count(*)::int AS total,count(*) FILTER(WHERE NOT EXISTS(SELECT 1 FROM request_replies a WHERE a.request_id=r.id))::int AS waiting
+        SELECT v.make,v.model,v.model_year AS year,r.kind,count(*)::int AS total,count(*) FILTER(WHERE NOT EXISTS(SELECT 1 FROM request_replies a JOIN request_candidates x USING(request_id,offer_id) WHERE a.request_id=r.id))::int AS waiting
         FROM part_requests r JOIN vehicles c ON c.id=r.vehicle_id JOIN vehicle_variants v ON v.id=c.variant_id
         WHERE c.archived_at IS NULL AND r.closed_at IS NULL AND r.opened_at>now()-interval '30 days'
         GROUP BY v.make,v.model,v.model_year,r.kind ORDER BY waiting DESC,total DESC,year,v.make,v.model,r.kind LIMIT 20`)

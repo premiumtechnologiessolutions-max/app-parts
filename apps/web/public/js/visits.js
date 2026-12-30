@@ -14,12 +14,18 @@ const when = x =>
     timeZone: market.zone,
   });
 const action = (x, state, label) =>
-  html`<button type="button" class="btn plain sm" data-slot-id="${x.id}" data-visit="${state}">${label}</button>`;
+  html`<button type="button" class="btn plain sm" data-slot-id="${x.id}" data-visit="${state}" ${x.canRelease ? html`data-release` : ''}>${label}</button>`;
+const slotRows = openings =>
+  openings.map(
+    x =>
+      html`<li class="stack"><b>${pick(services[x.kind])} · ${when(x)}</b>${action(x, 'requested', v.visits.request)}</li>`,
+  );
 export function openSlots(p) {
   const w = v.visits;
   return p.openings?.length
     ? html`<details><summary class="textlink">${w.slots}</summary><p class="small muted">${w.note}</p>
- <ul class="rows">${p.openings.map(x => html`<li class="stack"><b>${pick(services[x.kind])} · ${when(x)}</b>${action(x, 'requested', w.request)}</li>`)}</ul></details>`
+ <ul class="rows" data-openings>${slotRows(p.openings)}</ul>
+ ${p.moreOpenings ? html`<button type="button" class="btn plain sm" data-more-slots="${p.id}" data-after="${p.openings.at(-1).id}">${w.moreSlots}</button><p class="small muted" role="status"></p>` : ''}</details>`
     : '';
 }
 function row(x, staff) {
@@ -28,6 +34,7 @@ function row(x, staff) {
  ${staff && x.state === 'requested' ? html`${action(x, 'accepted', w.accept)}${action(x, 'declined', w.decline)}` : ''}
  ${staff && x.state === 'accepted' && Date.parse(x.startsAt) <= Date.now() ? action(x, 'completed', w.finish) : ''}
  ${x.state === 'accepted' || (staff ? x.state === 'available' : x.state === 'requested') ? action(x, 'cancelled', w.cancel) : ''}
+ ${!staff && x.canRelease ? html`<p class="small muted">${w.releaseHint}</p>${action(x, 'cancelled', w.release)}` : ''}
  ${!staff && x.state === 'accepted' && x.phone ? html`<a class="textlink" dir="ltr" href="tel:${x.phone}">${x.phone}</a>` : ''}</li>`;
 }
 const retry = () => html`<button type="button" class="textlink" data-retry>${v.visits.refresh}</button>`;
@@ -54,7 +61,7 @@ export function deskVisits(list) {
  <ul class="rows">${p.slots.map(x => row(x, true))}</ul>${retry()}</section>`,
       );
 }
-export function mountVisits(root, reload, staff) {
+export function mountVisits(root, reload, staff, kind = '') {
   const execute = (button, send) =>
     busy(button, async () => {
       try {
@@ -74,19 +81,48 @@ export function mountVisits(root, reload, staff) {
         api.slot(form.dataset.publish, { ...data, hour: Number(data.hour) }),
       );
     };
-  for (const b of root.querySelectorAll('[data-visit]'))
-    b.onclick = async () => {
-      const state = b.dataset.visit;
-      if (
-        !(await confirmBox(
-          state === 'requested'
+  const changeVisit = async b => {
+    const state = b.dataset.visit;
+    if (
+      !(await confirmBox(
+        b.hasAttribute('data-release')
+          ? `${v.visits.releaseConfirm} ${b.closest('li').querySelector('b').textContent}`
+          : state === 'requested'
             ? v.visits.confirm + ' ' + v.visits.note
             : b.textContent + ' · ' + b.closest('li').querySelector('b').textContent,
-          b.textContent,
-          { stop: state === 'cancelled' || state === 'declined' },
-        ))
-      )
-        return;
-      execute(b, () => api.visit(b.dataset.slotId, state, staff));
-    };
+        b.textContent,
+        { stop: state === 'cancelled' || state === 'declined' },
+      ))
+    )
+      return;
+    execute(b, () => api.visit(b.dataset.slotId, state, staff));
+  };
+  const bindChoices = container => {
+    for (const b of container.querySelectorAll('[data-visit]')) b.onclick = () => changeVisit(b);
+  };
+  bindChoices(root);
+  for (const b of root.querySelectorAll('[data-more-slots]'))
+    b.onclick = () =>
+      busy(b, async () => {
+        try {
+          const { openings, more } = await api.placeSlots(b.dataset.moreSlots, {
+            kind,
+            after: b.dataset.after,
+          });
+          const details = b.closest('details'),
+            list = details.querySelector('[data-openings]'),
+            count = list.children.length;
+          list.insertAdjacentHTML('beforeend', html`${slotRows(openings)}`.s);
+          bindChoices(list);
+          if (more) b.dataset.after = openings.at(-1).id;
+          else {
+            details.querySelector('[role="status"]').textContent = v.visits.noMoreSlots;
+            b.remove();
+          }
+          if (document.activeElement === document.body)
+            (list.children[count]?.querySelector('[data-visit]') ?? details.querySelector('summary')).focus();
+        } catch (e) {
+          fail(e);
+        }
+      });
 }

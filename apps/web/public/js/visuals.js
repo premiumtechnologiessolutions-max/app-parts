@@ -31,7 +31,7 @@ export function carPhoto(car, { eager = false, cls = '', personal = false } = {}
     : makeLogo(car.make);
 }
 export const partPhoto = (kind, cls = '') =>
-  html`<span class="shot ${cls}"><img src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy"></span>`;
+  html`<span class="shot ${cls}"><img src="/img/part-thumbs/${kind}.webp" width="240" height="240" alt="" loading="lazy"></span>`;
 
 // A different angle for each model makes fixed hotspots misleading. Use labelled part shortcuts.
 export const carSpots = (

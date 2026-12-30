@@ -2,6 +2,7 @@ import { html } from './html.js';
 import { t, carName, pick, describe } from './i18n.js';
 import { store } from './store.js';
 import { market } from './domain/market.mjs';
+import { requestReference } from './domain/request.mjs';
 import { guide } from './domain/guide.mjs';
 import { toast } from './ui.js';
 
@@ -34,6 +35,9 @@ export function partCheck(p, car, first) {
   const w = t.partCheck,
     review = p.fitReview,
     refs = p.references ?? [];
+  const params = new URLSearchParams({ kind: p.kind });
+  const ref = requestReference(p.partNumber);
+  if (ref) params.set('reference', ref);
   const ask = car && first && first.fit !== 'incompatible';
   if (!ask && !refs.length && !review) return '';
   return html`<details class="part-check">
@@ -65,7 +69,9 @@ export function partCheck(p, car, first) {
     <div><label for="fit-question">${w.message}</label><button class="btn sm plain" type="button" data-fit-copy>${w.copy}</button></div>
     <textarea class="input" id="fit-question" readonly data-fit-message rows="8" dir="auto">${question(p, car, first.condition)}</textarea>
    </div>
-   <p class="small muted">${w.private}</p>`
+   <p class="small muted">${w.private}</p>
+   <a class="btn plain" data-request-fit href="/requests?${params.toString()}">${w.request}</a>
+   <p class="small muted">${w.requestHint}</p>`
       : ''
   }
  </div></details>`;

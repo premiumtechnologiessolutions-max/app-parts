@@ -138,7 +138,7 @@ export const filters = ({ car, fit, condition, here }) =>
 
 const tile = (href, kind, name, more = '') =>
   html`<a href="${href}"
-    ><img src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy" /><b>${name}</b>${more}</a
+    ><img src="/img/part-thumbs/${kind}.webp" width="240" height="240" alt="" loading="lazy" /><b>${name}</b>${more}</a
   >`;
 export const sectionTiles = () =>
   html`<div class="kinds sections">

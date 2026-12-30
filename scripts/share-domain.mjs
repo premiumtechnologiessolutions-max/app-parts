@@ -10,6 +10,7 @@ export const shared = [
   'contact.mjs',
   'money.mjs',
   'offer.mjs',
+  'request.mjs',
   'taxonomy.mjs',
   'guide.mjs',
   'engine.mjs',

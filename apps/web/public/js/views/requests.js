@@ -1,6 +1,8 @@
 import { html } from '../html.js';
+import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
+import { requestReference } from '../domain/request.mjs';
 import { kinds } from '../domain/taxonomy.mjs';
 import { usdText } from '../domain/money.mjs';
 import { busy, toast, fail } from '../ui.js';
@@ -14,7 +16,7 @@ function offerList(ticket) {
  ${
    options.length
      ? html`<form class="stack" data-answer="${ticket.id}"><label>${txt('اختار عرض من مخزونك', 'Choose an offer from your stock')}
- <select class="input" name="choice" required><option value="">—</option>${options.map(o => html`<option value="${o.id}">${[o.supplier, o.brand, o.reference, o.condition, usd(o.price)].filter(Boolean).join(' · ')}</option>`)}</select></label>
+ <select class="input" name="choice" required><option value="">—</option>${options.map(o => html`<option value="${o.id}">${[o.supplier, o.brand, o.reference, t.condition[o.condition], usd(o.price)].filter(Boolean).join(' · ')}</option>`)}</select></label>
  <button class="btn">${txt('ابعث العرض', 'Send offer')}</button></form>`
      : html`<a class="textlink" href="/supplier/parts">${txt('راجع مخزونك', 'Review stock')}</a>`
  }`;
@@ -60,7 +62,8 @@ export async function requests({ query, go, reload }, shop) {
      ([k, x]) =>
        html`<option value="${k}" ${query.get('kind') === k ? html`selected` : ''}>${x[store.lang]}</option>`,
    )}</select></label>
- <label>${txt('رقم القطعة إذا معك ياه', 'Part number if known')}<input class="input" dir="ltr" name="reference" maxlength="48" autocomplete="off"></label>
+ <label>${txt('رقم القطعة إذا معك ياه', 'Part number if known')}<input class="input" dir="ltr" name="reference" value="${requestReference(query.get('reference')) ?? ''}" maxlength="48" autocomplete="off"></label>
+ <p class="small muted">${txt('إذا حطّيت رقم منقبل بس العروض المطابقة لهالرقم أو لمرجع مُراجَع. اتركه فاضي لتشوف خيارات من نفس الفئة.', 'Enter a number to limit replies to that number or a reviewed reference. Leave it blank for offers in the same category.')}</p>
  <p class="small muted">${txt('المورّدين بيشوفوا طراز السيارة وسنتها ورموزها ونوع القطعة ورقمها. ما تحطّ رقم تلفون أو رقم شاسيه شخصي.', 'Suppliers see vehicle type, year, codes and part details. Leave out contact details and personal VINs.')}</p>
  <button class="btn">${txt('اطلب القطعة', 'Request part')}</button></form>`
  }

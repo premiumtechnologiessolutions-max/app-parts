@@ -10,6 +10,8 @@ import pg from 'pg';
 import { chromium } from 'playwright';
 import jpeg from 'jpeg-js';
 import { createApplication } from '../../api/src/application.mjs';
+import { createStaffAccess } from '../../api/src/staff-access.mjs';
+import { enrollStaff } from '../../../scripts/staff.mjs';
 import { createSessions } from '../../api/src/session.mjs';
 import { loadSite } from '../../api/src/static-site.mjs';
 import { grantTables } from '../../../scripts/table-rights.mjs';
@@ -32,8 +34,8 @@ const one = async (sql, params) => (await db.query(sql, params)).rows[0];
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const shots = process.env.SCREENSHOT_DIR;
 if (shots) mkdirSync(shots, { recursive: true });
-async function serve() {
-  server = createApplication({ client: web, site });
+async function serve(demo = false, staff = null) {
+  server = createApplication({ client: web, site, demo, staff });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   origin = 'http://127.0.0.1:' + server.address().port;
@@ -90,15 +92,85 @@ try {
   }
   assert.equal((await fetch(origin + '/v1/' + ops + 'access')).status, 401);
   const sample = await one(
-    "SELECT o.id,o.organization_id AS org,o.part_id AS part,p.kind FROM supplier_offers o JOIN parts p ON p.id=o.part_id JOIN inventory i ON i.offer_id=o.id WHERE o.status='active' AND i.on_hand>i.reserved AND p.kind='oil_filter' ORDER BY o.unit_minor LIMIT 1",
+    "SELECT o.id,o.organization_id AS org,o.part_id AS part,p.kind,p.part_number AS number, o.version FROM supplier_offers o JOIN parts p ON p.id=o.part_id JOIN inventory i ON i.offer_id=o.id WHERE o.status='active' AND i.on_hand>i.reserved AND p.kind='oil_filter' AND p.numbered ORDER BY o.unit_minor LIMIT 1",
   );
   await db.query("INSERT INTO memberships VALUES($1,$2,'supplier')", [supplier.id, sample.org]);
+  // Put two real connections on the last free space, including a phone upsert at the cap.
+  const limitUser = await device();
+  const variant = (await one('SELECT id FROM vehicle_variants WHERE listed LIMIT 1')).id;
+  for (const garage of [true, false]) {
+    const sql = garage
+      ? 'INSERT INTO vehicles(id,owner_id,variant_id) SELECT gen_random_uuid(),$1,$2 FROM generate_series(1,$3)'
+      : "INSERT INTO my_contacts(owner_id,kind,name,phone) SELECT $1,'oil','Test','+96176'||(100000+n+$2::int) FROM generate_series(1,$3) n";
+    await db.query(sql, [limitUser.id, garage ? variant : 0, 19]);
+    const first = await web.connect();
+    try {
+      await first.query('BEGIN');
+      await first.query(sql, [limitUser.id, garage ? variant : 100, 1]);
+      const insert = garage
+        ? limitUser.call('me/vehicles', { variantId: variant }, 409)
+        : limitUser.call('me/people', { kind: 'oil', personName: 'QA fixture', phone: '76 250 202' }, 409);
+      const blocker = (await first.query('SELECT pg_backend_pid() AS id')).rows[0].id;
+      const deadline = Date.now() + 5000;
+      let waiting = false;
+      while (!waiting && Date.now() < deadline) {
+        waiting = (
+          await one(
+            'SELECT EXISTS(SELECT FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS yes',
+            [blocker],
+          )
+        ).yes;
+        if (!waiting) await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      await first.query('COMMIT');
+      await insert;
+      assert.ok(waiting, 'competing HTTP insert waited for the owner lock');
+    } finally {
+      await first.query('ROLLBACK');
+      first.release();
+    }
+    const rows = await one(
+      'SELECT count(*)::int AS n FROM ' + (garage ? 'vehicles' : 'my_contacts') + ' WHERE owner_id=$1',
+      [limitUser.id],
+    );
+    assert.equal(rows.n, 20);
+  }
+  await limitUser.call('me/people', { kind: 'oil', personName: 'Renamed Test', phone: '76 100 001' }, 201);
+  assert.equal((await limitUser.call('me/people')).filter(p => p.name === 'Renamed Test').length, 1);
+  console.log('PASS concurrent last garage and contact slots and rename at cap');
   const family = await driver.call('shop/vehicles/years?make=Mercedes-Benz&model=W123');
   const diesel = family.find(c => c.year === 1978 && c.engine === '616.912');
   assert.equal(diesel.profile.change.month, '1978-08');
   assert.ok(family.some(c => c.year === 1976 && !c.engine));
   const car = (await driver.call('me/vehicles', { variantId: diesel.id }, 201)).id;
-  const req = { car, kind: sample.kind, reference: 'AB-1234' };
+  const req = { car, kind: sample.kind, reference: sample.number };
+  const normalized = sample.number.replaceAll('-', '');
+  const offerPath = 'supplier/offers/' + sample.id;
+  const initial = await supplier.call(offerPath);
+  const fitEdit = {
+    price: String(Number(initial.unitMinor) / 100),
+    stock: String(initial.onHand),
+    seen: initial.onHand,
+    version: initial.version,
+    fits: [diesel.id],
+    fitRevision: initial.fitRevision,
+  };
+  await supplier.call(offerPath, fitEdit, 200, 'PUT');
+  await supplier.call(offerPath, { ...fitEdit, fits: [] }, 409, 'PUT');
+  const saved = await supplier.call(offerPath);
+  assert.deepEqual(saved.fitRevision, [diesel.id]);
+  assert.equal(saved.version, initial.version);
+  await supplier.call(
+    offerPath,
+    { ...fitEdit, fitRevision: saved.fitRevision, fits: initial.fitRevision },
+    200,
+    'PUT',
+  );
+  console.log('PASS stale fitment-only save rejected and prices unchanged');
+  const wrong = await driver.call(my, { ...req, reference: 'QA-961-AUTO' });
+  assert.deepEqual((await supplier.call(desk)).items[0].offers, []);
+  await supplier.call(desk + '/' + wrong.id, { offer: sample.id, version: sample.version }, 404);
+  await driver.call(my + '/' + wrong.id, null, 200, 'DELETE');
   await other.call(my, req, 404);
   await other.call(desk, null, 404);
   await driver.call(my, { ...req, reference: '+961 01 123 456' }, 422);
@@ -107,7 +179,7 @@ try {
   const ticket = requests[0].id;
   const queue = (await supplier.call(desk)).items;
   assert.equal(queue.length, 1);
-  assert.equal(queue[0].reference, 'AB1234');
+  assert.equal(queue[0].reference, normalized);
   assert.ok(!JSON.stringify(queue).includes(driver.id) && !JSON.stringify(queue).includes(car));
   assert.equal((await owner.call(ops + 'demand'))[0].waiting, 1);
   await admin.call(ops + 'demand', null, 404);
@@ -141,7 +213,19 @@ try {
   const search = () => driver.call('shop/parts?q=QA961AUTO&variant=' + diesel.id);
   assert.equal((await search()).items[0].id, sample.part);
   assert.notEqual((await search()).items[0].fit, 'verified');
+  const via = await driver.call(my, { ...req, reference: 'qa 961 auto' });
+  assert.ok(
+    (await supplier.call(desk)).items.find(x => x.id === via.id).offers.some(x => x.id === sample.id),
+  );
+  await supplier.call(desk + '/' + via.id, answer);
+  assert.equal((await owner.call(ops + 'demand'))[0].waiting, 0);
   await owner.call(numbers, { withdraw: published.id });
+  assert.equal((await driver.call(my)).items.find(x => x.id === via.id).replies[0].price, null);
+  assert.equal((await owner.call(ops + 'demand'))[0].waiting, 1);
+  await driver.call(my + '/' + via.id, null, 200, 'DELETE');
+  console.log(
+    'PASS unrelated number denied, reviewed alias eligible, withdrawn match no longer answers demand',
+  );
   assert.equal((await search()).items.length, 0);
   console.log('PASS reviewed reference search and withdrawal, demand queue');
   const stock = await one('SELECT on_hand::int AS qty FROM inventory WHERE offer_id=$1', [sample.id]);
@@ -281,7 +365,7 @@ try {
   await serve();
   assert.equal((await getCar()).profile.chassis, 'TEST');
   assert.equal((await driver.call('shop/terms'))[0].premium, 120);
-  assert.equal((await driver.call(my)).items[0].replies[0].price, 2734);
+  assert.equal((await driver.call(my)).items.find(x => x.id === ticket).replies[0].price, 2734);
   await assert.rejects(web.query('DELETE FROM admin_actions'), { code: '42501' });
   assert.ok((await one("SELECT count(*)::int AS n FROM admin_actions WHERE action LIKE 'owner_%'")).n >= 5);
   console.log(
@@ -529,7 +613,42 @@ try {
   await a.locator('[data-authorize]').waitFor();
   await supplier.call(slots, { ...slot, hour: 13 }, 409);
   assert.equal((await driver.call('me/visits'))[0].state, 'unavailable');
-  console.log('PASS owner approval, verified listing timestamp, hidden evidence and booking revocation');
+  assert.equal((await driver.call('me/visits'))[0].canRelease, true);
+  await owner.call(access, grant);
+  const nextMandate = (await owner.call(access)).mandate;
+  const publishSlot = hour => supplier.call('supplier/places/' + nextMandate + '/slots', { ...slot, hour });
+  const replacement = await publishSlot(slot.hour);
+  const change = 'me/visits/' + replacement.id;
+  await driver.call(change, { state: 'requested' }, 409);
+  await d.goto(origin + '/services?kind=oil');
+  const release = d.locator('[data-visit-state=unavailable] [data-release]');
+  await release.scrollIntoViewIfNeeded();
+  await snap(d, 'release-ar');
+  await release.click();
+  await d.locator('dialog [value=yes]').click();
+  await release.waitFor({ state: 'detached' });
+  assert.equal((await driver.call('me/visits'))[0].state, 'cancelled');
+  await driver.call(change, { state: 'requested' });
+  for (let h = 0; h < 10; h++) await publishSlot(h + 1);
+  await d.reload();
+  const provider = d.locator('[data-place="' + place + '"]');
+  await provider.locator('details summary').click();
+  assert.equal(await provider.locator('[data-openings] li').count(), 8);
+  await provider.locator('[data-more-slots]').click();
+  await provider.locator('[data-openings] li').nth(9).waitFor();
+  assert.equal(await provider.locator('[data-openings] li').count(), 10);
+  await db.query(
+    "INSERT INTO service_places(kinds,name,governorate,area,phone,state,checked_at) SELECT ARRAY['oil'],'QA '||n,'bekaa','QA', '+96176'||(420000+n),'listed',now() FROM generate_series(1,62) n",
+  );
+  await d.reload();
+  await d.locator('#where').selectOption('bekaa');
+  await d.locator('[rel=next]').click();
+  await d.locator('[rel=prev]').waitFor();
+  assert.equal(await d.locator('[data-place]').count(), 2);
+  await snap(d, 'services-page-two-ar');
+  console.log(
+    'PASS booking approval, revocation, explicit release, replacement, slots 9 and 10, directory page two',
+  );
   await a.goto(origin + '/admin/operations?section=companies');
   await a.locator('[data-edit="-1"]').click();
   const form = a.locator('[data-editor] form');
@@ -604,6 +723,41 @@ try {
     kept.filter(v => v.model === 'W123').map(v => v.id),
     [diesel.id],
   );
+  const savedQuote = d.locator('[data-saved-quote="' + newCode + '"]');
+  const companyCard = d.locator('[data-company="' + newCode + '"]');
+  await companyCard.locator('details summary').click();
+  await companyCard.locator('[name=premium]').fill('175');
+  await companyCard.locator('[data-quote] .btn').click();
+  await savedQuote.waitFor();
+  await d.route('**/v1/shop/insurers', route => route.abort());
+  await d.reload();
+  await savedQuote.locator('[data-quote-availability]').waitFor();
+  await d.unroute('**/v1/shop/insurers');
+  await d.locator('[data-insurer-directory] [data-retry]').click();
+  await companyCard.waitFor();
+  await savedQuote.locator('[data-quote-availability]').waitFor({ state: 'detached' });
+  const currentCompany = (await owner.call(ops + 'companies?q=Test%20Demo')).items[0];
+  const { id, revision, name: companyName, nameAr, source, covers, until } = currentCompany;
+  await owner.call(ops + 'companies', {
+    id,
+    revision,
+    name: companyName,
+    nameAr,
+    source,
+    covers,
+    until,
+    active: false,
+  });
+  await d.reload();
+  await savedQuote.locator('[data-quote-availability]').waitFor();
+  await savedQuote.scrollIntoViewIfNeeded();
+  await snap(d, 'retained-quote-ar');
+  await savedQuote.locator('[data-clear-saved-quote]').click();
+  await savedQuote.waitFor({ state: 'detached' });
+  await d.reload();
+  await d.locator('[data-summary]').waitFor({ state: 'attached' });
+  assert.equal(await savedQuote.count(), 0);
+  console.log('PASS retained quote during directory outage, retry, delisting and persistent deletion');
   await d.goto(origin + '/garage/add?make=Mercedes-Benz&model=W123&year=1978');
   await d.locator('.type-choice').first().waitFor();
   await snap(d, 'types-ar');
@@ -616,10 +770,15 @@ try {
     (await d.locator('[data-company=adir] table').innerText()).includes((120).toLocaleString('ar-LB')),
   );
   await snap(d, 'term-ar');
-  await d.goto(origin + '/requests?kind=oil_filter');
-  await d.locator('[name=reference]').fill('AB-456');
+  await d.goto(origin + '/parts/' + sample.part + '?offer=' + sample.id);
+  await d.locator('.part-check summary').first().click();
+  await d.locator('[data-request-fit]').click();
+  await d.locator('[data-new]').waitFor();
+  assert.equal(await d.locator('[name=reference]').inputValue(), normalized);
+  assert.equal(await d.locator('[name=kind]').inputValue(), sample.kind);
   await d.locator('[data-new] button').click();
-  await d.getByText('AB456', { exact: true }).waitFor();
+  await d.locator('article h3 bdi').getByText(normalized, { exact: true }).first().waitFor();
+  await d.getByText('طلبك مفتوح', { exact: true }).waitFor();
   await s.goto(origin + '/supplier/requests');
   await s.locator('[data-answer]').waitFor();
   await s.locator('[name=choice]').selectOption({ index: 1 });
@@ -635,12 +794,219 @@ try {
   console.log(
     'PASS desktop owner stock and vehicle edit, Arabic historical selection and rates, supplier and driver request UI',
   );
+  await testLostReply();
+  async function testLostReply() {
+    const page = await screen(driver, 390, 'en');
+    const path = origin + '/order/' + sample.id + '?part=' + sample.part + '&n=1';
+    await page.goto(path);
+    await page.fill('#fullName', 'QA Customer');
+    await page.fill('#phone', '01 234 567');
+    await page.selectOption('#governorate', 'bekaa');
+    await page.fill('#address', 'Original test street');
+    let placed;
+    await page.route(
+      '**/v1/me/orders',
+      async route => {
+        const response = await route.fetch();
+        assert.equal(response.status(), 201);
+        placed = (await response.json()).data.id;
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await page.locator('.checkout form .btn.wide').click();
+    await page.locator('[data-problem] a[href="/orders"]').waitFor();
+    assert.ok(placed);
+    await page.reload();
+    await page.fill('#address', 'Changed test street');
+    await page.locator('.checkout form .btn.wide').click();
+    const details = page.locator('form a[href="/orders/' + placed + '"]');
+    await details.waitFor();
+    await snap(page, 'retry-en');
+    await details.click();
+    assert.equal((await driver.call('me/orders/' + placed)).address, 'Original test street');
+    assert.equal((await one('SELECT count(*)::int AS n FROM orders WHERE buyer_id=$1', [driver.id])).n, 2);
+    console.log(
+      'PASS lost response after real PostgreSQL commit, edited delivery address warned and no duplicate',
+    );
+  }
+  await inspectRoutes();
+  assert.deepEqual(errors, []);
+  async function inspectRoutes() {
+    const shared = await driver.call('me/cars/' + car + '/share', null, 200, 'POST');
+    const examples = {
+      '/parts/:id': sample.part,
+      '/order/:offer': sample.id + '?part=' + sample.part + '&n=1',
+      '/orders/:id': sale.id,
+      '/garage/:id': car,
+      '/garage/:id/expenses': car,
+      '/supplier/parts/:id': sample.id,
+      '/admin/parts/:id': sample.part,
+      '/admin/places/:id': place,
+      '/admin/suppliers/:id': sample.org,
+      '/car/:token': shared.token,
+    };
+    const router = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8')
+      .split('const routes = [')[1]
+      .split('].map(')[0];
+    const paths = Array.from(router.matchAll(/\[\s*'(\/[^']*)'/g), x => x[1]);
+    assert.ok(paths.length >= 40);
+    const tablet = await screen(driver, 768, 'ar');
+    let buttons = 0,
+      forms = 0,
+      links = 0;
+    for (const pattern of paths) {
+      if (pattern.includes(':')) assert.ok(examples[pattern], pattern);
+      const route = pattern.replace(/:\w+/, examples[pattern]);
+      const page = pattern.startsWith('/admin') ? a : pattern.startsWith('/supplier') ? s : tablet;
+      const response = await page.goto(origin + route);
+      assert.equal(response.status(), 200, pattern);
+      if (pattern === '/book') await page.waitForURL('**/garage/' + car);
+      await page.waitForSelector('main:not([aria-busy]) h1, main > [role=alert]');
+      if (pattern === '/library') {
+        // The component samples are intentionally inaccessible to real customers.
+        assert.equal(await page.locator('main > [role=alert]').count(), 1);
+        await stop();
+        await serve(true);
+        await page.goto(origin + route);
+        await page.waitForSelector('main:not([aria-busy]) h1');
+        console.log('PASS design library gated in normal mode and available in demo');
+      }
+      assert.equal(await page.locator('main > [role=alert]').count(), 0, pattern);
+      const summary = await page.evaluate(() => ({
+        buttons: document.querySelectorAll('main button').length,
+        links: document.querySelectorAll('main a[href]').length,
+        forms: document.querySelectorAll('main form').length,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      }));
+      assert.ok(summary.overflow <= 1, pattern + ' overflow ' + summary.overflow);
+      buttons += summary.buttons;
+      links += summary.links;
+      forms += summary.forms;
+      console.log('ROUTE', pattern, summary);
+      if (
+        [
+          '/',
+          '/garage',
+          '/insurance',
+          '/order/:offer',
+          '/supplier/parts/:id',
+          '/admin/orders',
+          '/parts/:id',
+        ].includes(pattern)
+      ) {
+        await snap(page, 'route-' + (pattern.slice(1).replace(/[^a-z]+/g, '-') || 'home'));
+      }
+    }
+    await stop();
+    await serve();
+    await driver.call('me/cars/' + car + '/share', null, 200, 'DELETE');
+    console.log(
+      'PASS route smoke',
+      paths.length,
+      'rendered button, link, form counts',
+      buttons,
+      links,
+      forms,
+    );
+  }
   await owner.call(ops + 'terms', { ...term, ...rate, active: false });
   assert.deepEqual(await driver.call('shop/terms'), []);
   await owner.call(ops + 'vehicles', { ...entry, ...v, revision: 2, listed: false, photo: 'remove' });
   assert.equal(await getCar(), undefined);
   await driver.call('me/vehicles', { variantId: v.id }, 422);
+  await staffChecks();
+  async function staffChecks() {
+    const key = token + token;
+    const session = 'admin/staff-session';
+    await stop();
+    await serve(false, createStaffAccess(web, key));
+    await driver.call(session, null, 404);
+    await owner.call(ops + 'access', null, 403);
+    await owner.call('admin/access', null, 403);
+    assert.equal((await owner.call(session)).status, 'enroll');
+    await assert.rejects(web.query("UPDATE staff_factors SET scope='full'"), { code: '42501' });
+    const factor = await enrollStaff(db, key, owner.id, 'full');
+    assert.deepEqual(await owner.call(session), { status: 'code', scope: 'full' });
+    const code = factor.generate();
+    await owner.call(session, { code: 'x' }, 422);
+    const submitted = await Promise.all(
+      [1, 2].map(() =>
+        fetch(origin + '/v1/' + session, {
+          method: 'POST',
+          headers: {
+            cookie: owner.cookie,
+            'X-App-Parts': '1',
+            'X-Market': 'LB',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ code }),
+        }).then(r => r.status),
+      ),
+    );
+    assert.deepEqual(submitted.sort(), [200, 422]);
+    assert.equal((await owner.call(ops + 'access')).owner, true);
+    await db.query("UPDATE staff_factors SET valid_until=now()-interval '1 second' WHERE account_id=$1", [
+      owner.id,
+    ]);
+    await owner.call(ops + 'access', null, 403);
+    await owner.call(session, { code }, 422);
+    const catalogue = await enrollStaff(db, key, owner.id, 'catalogue');
+    await owner.call(session, { code: catalogue.generate() });
+    await owner.call('admin/parts/' + sample.part);
+    await owner.call('admin/orders', null, 404);
+    await owner.call('admin/suppliers', null, 404);
+    await owner.call(ops + 'access', null, 404);
+    for (const scope of ['orders', 'network']) {
+      const replacement = await enrollStaff(db, key, owner.id, scope);
+      await owner.call('admin/parts/' + sample.part, null, 403);
+      await owner.call(session, { code: replacement.generate() });
+      await owner.call('admin/' + (scope === 'orders' ? 'orders' : 'suppliers'));
+      await owner.call('admin/parts/' + sample.part, null, 404);
+      await owner.call(ops + 'stock', {}, 404);
+    }
+    const second = await enrollStaff(db, key, admin.id, 'orders');
+    const wrong = ['000000', '000001', '000002', '000003', '000004', '000005', '000006'].find(
+      value => second.validate({ token: value, window: 2 }) === null,
+    );
+    for (let i = 0; i < 5; i++) await admin.call(session, { code: wrong }, 422);
+    await admin.call(session, { code: second.generate() }, 429);
+    await db.query("UPDATE staff_factors SET attempt_start=now()-interval '6 minutes' WHERE account_id=$1", [
+      admin.id,
+    ]);
+    await admin.call(session, { code: second.generate() });
+    const current = await enrollStaff(db, key, owner.id, 'full');
+    await checkStaffUI(current);
+    await stop();
+    await serve(false, createStaffAccess(web, ''));
+    assert.equal((await owner.call(session)).status, 'enroll');
+    await owner.call(ops + 'access', null, 403);
+    await stop();
+    await serve(false, createStaffAccess(web, key));
+    console.log(
+      'PASS operator enrollment, full and limited staff, expiry, one use, five-attempt budget, replacement and missing key',
+    );
+  }
+  async function checkStaffUI(current) {
+    const page = await screen(owner, 390, 'ar');
+    await page.goto(origin + '/admin');
+    await page.locator('[data-staff-code]').waitFor();
+    await snap(page, 'staff-auth-ar');
+    await page.locator('#staff-code').fill(current.generate().replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]));
+    await page.locator('[data-staff-code] button[type=submit]').click();
+    await page.locator('[href="/admin/finance"]').waitFor();
+    assert.equal((await owner.call(ops + 'access')).owner, true);
+    await page.goto(origin + '/admin/log');
+    await page.getByText('أكّد الدخول برمز المصادقة', { exact: false }).first().waitFor();
+    await page.getByText('فعّل تطبيق المصادقة لحساب إداري', { exact: false }).first().waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS real authenticator step-up and activity log in Arabic on mobile');
+  }
   await db.query('UPDATE admins SET granted_at=now() WHERE account_id=$1', [owner.id]);
+  await owner.call(ops + 'access', null, 403);
+  assert.equal((await owner.call('admin/staff-session')).status, 'enroll');
+  await stop();
+  await serve();
   await owner.call(ops + 'access', null, 404);
   await db.query('SELECT owner_permit($1,true)', [owner.id]);
   await db.query(

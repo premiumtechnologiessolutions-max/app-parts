@@ -37,6 +37,7 @@ if [ ! -f "$ENV_FILE" ]; then
     if [ "$MODE" = demo ]; then
       printf '%s\n' NODE_ENV=development DEMO_DATA=1 PHONE_CODES=test ROBOTS=noindex 'SEED=node scripts/seed-demo.mjs'
     else
+      echo "STAFF_AUTH_KEY=$(secret)"
       printf '%s\n' NODE_ENV=production '# To send phone codes, fill these in and run deploy/update.sh. See docs/CUSTOMER-APP.md.' \
         PHONE_CODES= WHATSAPP_TOKEN= WHATSAPP_PHONE_ID=
     fi
@@ -45,6 +46,7 @@ if [ ! -f "$ENV_FILE" ]; then
   mv "$ENV_FILE.part" "$ENV_FILE"
 fi
 
+require_staff_key
 mkdir -p "backups/961-$MODE"
 say 'Starting'
 if [ -z "$(dc ps -q --status running web)" ]; then
@@ -71,3 +73,6 @@ else
   echo "Check that the name leads to this server, and that ports 80 and 443 are open: docs/HOSTING.md, step 2."
 fi
 echo 'Your way into the admin side: deploy/admin-link.sh "Your name"'
+if [ "$MODE" = live ]; then
+  echo 'Enroll the staff authenticator separately. Follow docs/STAFF-ACCESS.md before granting access.'
+fi

@@ -74,7 +74,10 @@ test('client vocabulary matches the domain', () => {
 });
 const file = p => new URL('../public/img/' + p, import.meta.url);
 test('every part kind has a photo, and every referenced car photo exists with spots inside it', () => {
-  for (const k of Object.keys(domain.kinds)) assert.ok(existsSync(file(`parts/${k}.webp`)), k);
+  for (const k of Object.keys(domain.kinds)) {
+    assert.ok(existsSync(file(`parts/${k}.webp`)), k);
+    assert.ok(existsSync(file(`part-thumbs/${k}.webp`)), k);
+  }
   for (const k of Object.values(faces)) assert.ok(existsSync(file(`parts/${k}.webp`)), k);
   const used = generations.map(g => g[4]);
   assert.ok(used.length > 20);

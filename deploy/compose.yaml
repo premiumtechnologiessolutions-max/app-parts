@@ -26,6 +26,7 @@ services:
       DATABASE_URL: postgres://owner:${OWNER_DB_PASSWORD}@db/parts
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       NODE_ENV: ${NODE_ENV}
+      STAFF_AUTH_KEY: ${STAFF_AUTH_KEY:-}
       SEED: ${SEED:-true}
     networks: [inside]
     depends_on: { db: { condition: service_healthy } }
@@ -39,6 +40,7 @@ services:
     environment:
       DATABASE_URL: postgres://app_web:${APP_DB_PASSWORD}@db/parts
       NODE_ENV: ${NODE_ENV}
+      STAFF_AUTH_KEY: ${STAFF_AUTH_KEY:-}
       TRUST_PROXY: '1'
       DEMO_DATA: ${DEMO_DATA:-}
       PHONE_CODES: ${PHONE_CODES:-}

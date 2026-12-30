@@ -8,11 +8,6 @@ import { $, fail } from './ui.js';
 import { newKey, keepPage, restorePage } from './memory.js';
 import { empty, broken, skeleton } from './components.js';
 import { home } from './views/home.js';
-import { catalogue } from './views/catalogue.js';
-import { partPage } from './views/shop.js';
-import { checkout } from './views/checkout.js';
-import { orders, orderPage } from './views/orders.js';
-import { garage, addCar } from './views/garage.js';
 import { roadside } from './views/roadside.js';
 import { pushSync } from './push.js';
 import { watchErrors } from './oops.js';
@@ -24,7 +19,7 @@ const catalogueShape = q => (q.has('kind') || q.has('q') ? 'cards' : q.has('zone
 const wizardShape = q => (q.has('year') ? 'form' : 'wizard');
 const routes = [
   ['/', home, 'home', 'home'],
-  ['/parts', catalogue, 'parts', catalogueShape],
+  ['/parts', async ctx => (await import('./views/catalogue.js')).catalogue(ctx), 'parts', catalogueShape],
   ['/requests', async ctx => (await import('./views/requests.js')).requests(ctx, false), 'parts', 'form'],
   [
     '/supplier/requests',
@@ -32,23 +27,26 @@ const routes = [
     'shop',
     'rows',
   ],
-  ['/parts/:id', partPage, 'parts', 'part'],
-  ['/order/:offer', checkout, 'parts', 'form'],
-  ['/orders', orders, 'orders', 'rows'],
-  ['/orders/:id', orderPage, 'orders', 'order'],
-  ['/garage', garage, 'garage', 'cars'],
+  ['/parts/:id', async ctx => (await import('./views/shop.js')).partPage(ctx), 'parts', 'part'],
+  ['/order/:offer', async ctx => (await import('./views/checkout.js')).checkout(ctx), 'parts', 'form'],
+  ['/orders', async ctx => (await import('./views/orders.js')).orders(ctx), 'orders', 'rows'],
+  ['/orders/:id', async ctx => (await import('./views/orders.js')).orderPage(ctx), 'orders', 'order'],
+  ['/garage', async ctx => (await import('./views/garage.js')).garage(ctx), 'garage', 'cars'],
   [
     '/garage/:id/expenses',
     async ctx => (await import('./views/expenses.js')).expenses(ctx),
     'garage',
     'rows',
   ],
-  ['/garage/add', addCar, 'garage', wizardShape],
+  ['/garage/add', async ctx => (await import('./views/garage.js')).addCar(ctx), 'garage', wizardShape],
   ['/garage/:id', async ctx => (await import('./views/book.js')).book(ctx), 'garage', 'form'],
   // A long press on the app's picture opens the book of the car in use, whichever that is.
   [
     '/book',
-    ctx => (store.car ? ctx.go('/garage/' + store.car.id, { replace: true }) : addCar(ctx)),
+    async ctx =>
+      store.car
+        ? ctx.go('/garage/' + store.car.id, { replace: true })
+        : (await import('./views/garage.js')).addCar(ctx),
     'garage',
     'form',
   ],
@@ -205,7 +203,20 @@ export async function refreshMe() {
  * A page that could not open promises to open by itself. The phone's own "online" is not enough for that: with a weak
  * signal it never went offline. So ask quietly, less and less often, and draw the page once somebody answers.
  */
-let probe;
+let probe,
+  moduleMissing = false;
+// Browsers cache a failed dynamic import for the lifetime of a document.
+// Use one fresh document after connectivity returns. Never loop if the file
+// is missing from the release, and retain manual retry.
+function retryScreen() {
+  if (!moduleMissing) return render();
+  history.replaceState(
+    { ...history.state, moduleRetry: true },
+    '',
+    location.pathname + location.search + location.hash,
+  );
+  location.reload();
+}
 function awaitSignal(wait = 3000) {
   clearTimeout(probe);
   probe = setTimeout(async () => {
@@ -217,7 +228,7 @@ function awaitSignal(wait = 3000) {
         () => false,
       ));
     if (shown || mine !== turn) return;
-    back ? render() : awaitSignal(Math.min(wait * 1.5, 15000));
+    back ? retryScreen() : awaitSignal(Math.min(wait * 1.5, 15000));
   }, wait);
 }
 const keepHere = () => settled && keepPage(here, $('#main'));
@@ -227,8 +238,9 @@ function arrive() {
 }
 
 /** `keepScroll` refreshes the page in place; `restore` also returns to what was typed and seen there before. */
-async function render({ keepScroll = false, restore = false } = {}) {
+async function render({ keepScroll = false, restore = false, recheckStaff = true } = {}) {
   const mine = ++turn;
+  moduleMissing = false;
   settled = false;
   clearTimeout(probe);
   const depart = () => {
@@ -265,12 +277,29 @@ async function render({ keepScroll = false, restore = false } = {}) {
         .catch(() => {});
     } else await booted();
     if (mine !== turn) return;
+    let staffNote = '';
+    if (hit?.[0].tab === 'admin') {
+      const staff = await import('./staff.js');
+      if (mine !== turn) return;
+      const invite =
+        hit[0].name === '/admin' ? new URLSearchParams(location.hash.slice(1)).get('invite') : null;
+      staffNote = await staff.redeemStaffInvite(invite, refreshMe);
+      if (mine !== turn) return;
+      if (store.admin) {
+        const session = await api.staffSession();
+        if (mine !== turn) return;
+        page = staff.checkStaffSession(session, path, staffNote, () => {
+          if (mine === turn) return render();
+        });
+      }
+    }
     chrome(hit?.[0].tab);
-    page = hit
+    page ??= hit
       ? await hit[0].view({
           initialized: booted,
           params: { ...hit[1].groups },
           query: new URLSearchParams(location.search),
+          staffNote,
           go,
           reload: () => render({ keepScroll: true }),
           refresh,
@@ -279,7 +308,21 @@ async function render({ keepScroll = false, restore = false } = {}) {
           title: t.notFound,
           body: html`<div class="wrap">${empty(t.notFound, t.notFoundBody, html`<a class="btn" href="/">${t.goHome}</a>`, 'side_mirror')}</div>`,
         };
-  } catch (e) {
+  } catch (error) {
+    let e = error;
+    if (mine !== turn) return;
+    // The elevated session can expire between the status check and a protected read.
+    if (hit?.[0].tab === 'admin' && recheckStaff && e.code === 'STAFF_CODE_REQUIRED') {
+      clearTimeout(slow);
+      return render({ recheckStaff: false });
+    }
+    if (
+      e instanceof TypeError &&
+      /dynamically imported module|importing a module script|module script failed/i.test(e.message)
+    ) {
+      moduleMissing = true;
+      e = { code: 'OFFLINE' };
+    }
     if (!e.code) {
       console.error(e);
       tellError(e);
@@ -304,7 +347,12 @@ async function render({ keepScroll = false, restore = false } = {}) {
   if (mine !== turn) return; // a newer navigation won
   depart();
   shown = !page.failed;
-  if (page.offline) awaitSignal();
+  if (shown && history.state?.moduleRetry) {
+    const state = { ...history.state };
+    delete state.moduleRetry;
+    history.replaceState(state, '', location.pathname + location.search + location.hash);
+  }
+  if (page.offline && !(moduleMissing && history.state?.moduleRetry)) awaitSignal();
   // One screen turns into the next where the phone can do that; everywhere else the new one just arrives.
   const turnsInto = started && !keepScroll && !waited && canTurn();
   if (!turnsInto) return paint();
@@ -436,7 +484,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (e.target.closest('[data-retry]')) {
-    render();
+    retryScreen();
     return;
   }
   const a = e.target.closest('a[href]');
@@ -467,7 +515,7 @@ addEventListener('popstate', () => {
   render({ restore: true });
 });
 // The connection is back: a page that could not open tries again by itself.
-addEventListener('online', () => settled && !shown && render());
+addEventListener('online', () => settled && !shown && retryScreen());
 addEventListener('pagehide', keepHere);
 addEventListener('shop', () => {
   chrome(routes.find(r => r.re.test(location.pathname))?.tab);

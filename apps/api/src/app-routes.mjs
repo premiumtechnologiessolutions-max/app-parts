@@ -32,6 +32,7 @@ export function createAppRoutes({
   authenticate,
   limit,
   demo = false,
+  staff = null,
   push = null,
   codes = null,
   logger,
@@ -68,10 +69,46 @@ export function createAppRoutes({
       shop.changed();
     }
   };
+  const accessPath = '/v1/admin/staff-session';
+  const protect = r => {
+    let handle = changesStock(r) ? thenForget(r.handle) : r.handle;
+    if (
+      staff &&
+      /^\/v1\/admin(?:\/|$)/.test(r.path) &&
+      r.path !== '/v1/admin/redeem' &&
+      r.path !== accessPath
+    ) {
+      const run = handle;
+      handle = async args => {
+        await staff.authorize(args, r.path.split('/')[3]);
+        return run(args);
+      };
+    }
+    return { ...r, handle };
+  };
   return createRoutes({
     authenticate,
     limit,
     routes: [
+      {
+        method: 'GET',
+        path: accessPath,
+        limit: browse,
+        handle: async args => {
+          if (staff) return staff.session(args);
+          if (!(await admin.who(args.ctx))) throw new ServiceError('NOT_FOUND', 404);
+          return { status: 'open', scope: 'full' };
+        },
+      },
+      {
+        method: 'POST',
+        path: accessPath,
+        limit: scarce,
+        handle: args => {
+          if (!staff) throw new ServiceError('NOT_FOUND', 404);
+          return staff.verify(args);
+        },
+      },
       ...operationRoutes(client, browse, scarce),
       ...requestRoutes(client, browse, scarce),
       {
@@ -167,6 +204,13 @@ export function createAppRoutes({
         auth: false,
         limit: browse,
         handle: ({ query }) => places.list(query),
+      },
+      {
+        method: 'GET',
+        path: '/v1/shop/places/:id/slots',
+        auth: false,
+        limit: browse,
+        handle: ({ params, query }) => appointments.openings(params.id, query),
       },
       {
         method: 'POST',
@@ -566,6 +610,6 @@ export function createAppRoutes({
         limit: write,
         handle,
       })),
-    ].map(r => (changesStock(r) ? { ...r, handle: thenForget(r.handle) } : r)),
+    ].map(protect),
   });
 }

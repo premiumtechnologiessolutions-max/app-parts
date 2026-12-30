@@ -27,7 +27,8 @@ export function example(company, type, body, now = Date.now()) {
   };
 }
 
-/** @typedef {{state:'requested'|'received',premium:number|null,deductible:number|null,limit:number|null,exclusions:string,recorded:string|null,validUntil?:string}} Quote */
+/** @typedef {{en:string,ar:string}} ProviderName */
+/** @typedef {{state:'requested'|'received',premium:number|null,deductible:number|null,limit:number|null,exclusions:string,recorded:string|null,validUntil?:string,providerName?:ProviderName}} Quote */
 /** @param {number|null|undefined} n */
 export const decimal = n => (n == null ? '' : usdText(n));
 /** @param {unknown} amount */
@@ -60,6 +61,14 @@ function valid(q) {
 // Unlisted companies may still have a personal quote. Preserve it under its immutable key.
 /** @param {string} code */
 const insurerKey = code => Object.hasOwn(plans, code) || /^lb_[0-9a-f]{32}$/.test(code);
+/** @param {unknown} value @returns {value is string} */
+const nameText = value => typeof value === 'string' && !!value.trim() && value.length <= 90;
+/** @param {Quote} quote @returns {Quote} */
+function withValidName({ providerName, ...quote }) {
+  if (nameText(providerName?.en) && nameText(providerName?.ar))
+    return { ...quote, providerName: { en: providerName.en.trim(), ar: providerName.ar.trim() } };
+  return quote;
+}
 /** @param {string} key @returns {Record<string,Quote>} */
 export function readPolicies(key) {
   let saved;
@@ -81,7 +90,7 @@ export function readPolicies(key) {
         exclusions: '',
         recorded: null,
       };
-    else if (valid(q)) rows[company] = q;
+    else if (valid(q)) rows[company] = withValidName(q);
   }
   return rows;
 }
@@ -90,7 +99,7 @@ export function savePolicy(key, company, quote) {
   if (!insurerKey(company) || (quote !== null && !valid(quote))) throw new RangeError('Invalid quote');
   const rows = readPolicies(key);
   if (quote === null) delete rows[company];
-  else rows[company] = quote;
+  else rows[company] = withValidName(quote);
   if (Object.keys(rows).length) localStorage.setItem(key, JSON.stringify(rows));
   else localStorage.removeItem(key);
   return rows;

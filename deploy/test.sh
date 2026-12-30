@@ -24,7 +24,8 @@ fails "$here/setup.sh" live localhost --private
 sudo pkill -f 'http.server 443'
 
 step 'A live site, once the port is free'
-"$here/setup.sh" live localhost
+"$here/setup.sh" live localhost | tee /tmp/setup-961
+grep -q 'Ready: https://localhost' /tmp/setup-961
 [ "$(owner 'SELECT mode FROM installation_mode')" = live ]
 [ "$(ask -o /dev/null -w '%{http_version}' https://localhost/)" = 2 ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308 ]
@@ -119,6 +120,10 @@ MODE=live "$here/stop.sh"
 mv "$here/.env.live" "$here/.env.dedicated-ci"
 "$here/setup.sh" live localhost --private
 fails "$here/setup.sh" live localhost
+sed -i 's/^NODE_ENV=production$/NODE_ENV=development/' "$here/.env.live"
+fails env SKIP_PULL=1 "$here/update.sh"
+grep -q 'Live deployment requires NODE_ENV=production' /tmp/out
+sed -i 's/^NODE_ENV=development$/NODE_ENV=production/' "$here/.env.live"
 private_origin() {
   [ -z "$(docker ps -q --filter label=com.docker.compose.project=961-private --filter label=com.docker.compose.service=web)" ]
   [ "$(docker compose --env-file "$here/.env.live" -f "$here/compose.yaml" -f "$here/private.yaml" port app 3000)" = 127.0.0.1:19610 ]

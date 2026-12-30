@@ -86,8 +86,8 @@ if [ "$project" = 961-private ]; then
 elif public 20; then # tries, three seconds apart
   say "Ready: https://$site"
 else
-  say "The site runs on this server, but https://$site cannot be reached yet."
-  echo "Check that the name leads to this server, and that ports 80 and 443 are open: docs/HOSTING.md, step 2."
+  say "The app runs locally, but https://$site has not verified this release."
+  echo "Check the Git revision, DNS, certificate and proxy routing using docs/HOSTING.md."
 fi
 echo 'Your way into the admin side: deploy/admin-link.sh "Your name"'
 if [ "$MODE" = live ]; then

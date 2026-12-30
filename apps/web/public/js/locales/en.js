@@ -17,6 +17,7 @@ export const en = {
     ask: 'What do you need today?',
     search: 'Search by part, number or brand.',
     shortcuts: 'Shortcuts',
+    addPhoto: 'Add your car’s photo in the garage',
     ownPhoto: 'Your photo · this device only',
     modelPhoto: 'Model photo · year and trim may differ',
     cover: 'How much is your cover?',

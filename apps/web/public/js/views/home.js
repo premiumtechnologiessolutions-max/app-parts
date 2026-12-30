@@ -4,7 +4,7 @@ import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { t, pick, money } from '../i18n.js';
-import { carSpots, makeLogo, partPhoto, icon } from '../visuals.js';
+import { carSpots, makeLogo, partPhoto, icon, modelId } from '../visuals.js';
 import {
   carLabel,
   carText,
@@ -51,7 +51,7 @@ export async function home({ go }) {
  <nav class="quick" aria-label="${t.driverHome.shortcuts}">${shortcuts.map(([ic, to, label]) => html`<a href="${to}">${icon(ic)}<span>${label}</span></a>`)}</nav></div>
  <div class="bay">${car ? html`<a class="mycar" href="/garage">${makeLogo(car.make)}${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}
  ${carSpots(car, z => '/parts?zone=' + z)}
- ${car ? html`<p class="small muted hint">${ownerPhoto(car.id) ? t.driverHome.ownPhoto : t.driverHome.modelPhoto}</p>` : html`<a class="btn wide primary-car" href="/garage/add">${icon('plus')}${t.addCar}</a>`}</div></section>
+ ${car ? html`<p class="small muted hint">${ownerPhoto(car.id) ? t.driverHome.ownPhoto : car.credit || modelId(car) ? t.driverHome.modelPhoto : html`<a class="textlink" data-add-photo href="/garage">${t.driverHome.addPhoto}</a>`}</p>` : html`<a class="btn wide primary-car" href="/garage/add">${icon('plus')}${t.addCar}</a>`}</div></section>
  <a href="/insurance" class="ins-banner"><span class="shield">${icon('admin')}</span><span><b>${t.driverHome.cover}</b><small>${t.driverHome.compare}</small></span>${icon('next')}</a>
  <div data-order aria-live="polite"></div>
  ${book ? book.bookCard(car) : ''}<div class="type-choice"><button class="textlink" type="button" data-type aria-pressed="${String(store.large)}"><bdi>A+</bdi> ${t.largeType} ${icon('check')}</button></div>

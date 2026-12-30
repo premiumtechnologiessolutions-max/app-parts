@@ -873,6 +873,10 @@ try {
         console.log('PASS design library gated in normal mode and available in demo');
       }
       assert.equal(await page.locator('main > [role=alert]').count(), 0, pattern);
+      if (pattern === '/') {
+        await page.locator('.road-photo .make-mark').waitFor();
+        assert.equal(await page.locator('[data-add-photo]').getAttribute('href'), '/garage');
+      }
       const summary = await page.evaluate(() => ({
         buttons: document.querySelectorAll('main button').length,
         links: document.querySelectorAll('main a[href]').length,

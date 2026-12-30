@@ -131,6 +131,7 @@ console.log(
 await build({
   entryPoints: [join(here, 'worker.js')],
   outfile: join(out, 'engine/engine.js'),
+  external: ['./pieces.js'],
   bundle: true,
   minify: true,
   format: 'esm',
@@ -310,13 +311,16 @@ for (const { code } of markets)
     };
     countries({ method: 'GET', url: '/markets/' + code + '?lang=' + lang, headers: {} }, res);
   }
-const page = readFileSync(join(here, 'page.js'), 'utf8');
-writeFileSync(join(out, 'page.js'), change(page, [/\/\*.*?\*\/ null/, JSON.stringify(pieces)]));
+cpSync(join(here, 'page.js'), join(out, 'page.js'));
+// Each release carries its own read-only asset list, loaded directly by the worker.
+const manifest = dir =>
+  writeFileSync(join(dir, 'engine/pieces.js'), 'export default ' + JSON.stringify(pieces) + ';');
+manifest(out);
 const kit = join(root, 'dist/local-seed');
 rmSync(kit, { recursive: true, force: true });
 delete pieces.demo;
 piece('snapshot', snapshot, false, kit);
-writeFileSync(join(kit, 'page.js'), change(page, [/\/\*.*?\*\/ null/, JSON.stringify(pieces)]));
+manifest(kit);
 const files = every(out);
 console.log(
   `dist/demo: ${files.length} files, ${Math.round(files.reduce((n, f) => n + statSync(f).size, 0) / 1e6)} MB`,

@@ -20,6 +20,8 @@ async function bring(pieces, tell) {
   const results = new Map();
   let loaded = 0;
   async function download({ path, size }) {
+    if (!/^engine\/assets\/(?:postgres|initdb|system|trgm|snapshot|demo)-[a-f0-9]{64}\.bin$/.test(path))
+      throw Error('Invalid demo asset');
     const url = new URL('/' + path, self.location.origin);
     for (let attempt = 0; ; attempt++) {
       try {
@@ -27,6 +29,8 @@ async function bring(pieces, tell) {
         const timeout = setTimeout(() => controller.abort(), 30000);
         try {
           const response = await fetch(url, {
+            mode: 'same-origin',
+            redirect: 'error',
             cache: attempt ? 'reload' : 'default',
             signal: controller.signal,
           });

@@ -31,12 +31,13 @@ for (const item of readdirSync(dir, { recursive: true, withFileTypes: true })) {
 for (const route of ['/', '/demo', '/insurance', '/demo/', '/insurance/'])
   files.set(route, files.get('/index.html'));
 const manifest = files
-  .get('/page.js')
+  .get('/engine/pieces.js')
   ?.data.toString()
   .match(/engine\/assets\/[a-z0-9]+-[a-f0-9]{64}\.bin/g);
 if (
   !files.has('/') ||
   !files.has('/engine/engine.js') ||
+  !files.has('/page.js') ||
   !manifest ||
   !manifest.every(f => files.has('/' + f))
 )

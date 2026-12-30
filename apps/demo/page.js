@@ -1,5 +1,5 @@
 // All four views share one in-memory database and forget customer data on page reload.
-const pieces = /* build.mjs writes the list here */ null;
+import pieces from './engine/pieces.js';
 const $ = s => document.querySelector(s);
 const sides = [...document.querySelectorAll('[data-side]')];
 const frames = new Map();
@@ -223,7 +223,6 @@ function connect() {
       active.get(data.id)?.(data.answer);
       active.delete(data.id);
     };
-    worker.postMessage({ pieces });
   });
 }
 function showFailure() {

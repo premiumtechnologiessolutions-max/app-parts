@@ -1,7 +1,7 @@
-import { hkdfSync } from 'node:crypto';
+import { hkdfSync, createHmac } from 'node:crypto';
 import { TOTP, Secret } from 'otpauth';
 import { ServiceError } from './service-error.mjs';
-import { hashToken, readSessionCookie } from './session.mjs';
+import { readSessionCookie } from './session.mjs';
 
 // One independent 160-bit authenticator secret per enrollment. Neither the
 // database nor a restored dump contains the operator's root key.
@@ -27,7 +27,10 @@ export function createStaffAccess(client, key) {
   async function read({ ctx, req }) {
     const token = readSessionCookie(req.headers.cookie);
     if (!token) return deny();
-    const binding = hashToken(token + '|' + key);
+    // A deployment-specific MAC binds the active browser to this installation.
+    const binding = configured
+      ? createHmac('sha256', Buffer.from(key, 'hex')).update('961 staff session v1|').update(token).digest()
+      : null;
     const {
       rows: [row],
     } = await client.query(

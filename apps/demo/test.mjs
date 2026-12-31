@@ -93,8 +93,13 @@ try {
   await driver.locator('#nick').waitFor();
   await page.evaluate(() => history.back());
   await driver.getByRole('link', { name: '2016', exact: true }).click();
+  await driver
+    .locator('.photo-tools input[type=file]')
+    .setInputFiles(join(root, 'apps/web/public/img/models/Q243543.jpg'));
+  await driver.locator('[data-photo-preview]').waitFor();
   await driver.locator('form .btn.wide').click();
   await driver.locator('.mycar').waitFor();
+  await driver.locator('.road-photo .personal[src^="data:image/jpeg;base64,"]').waitFor();
   await driver.locator('#line').fill('غيرت زيت مبارح 84000 ب 45$');
   await driver.locator('[data-quick] .btn').click();
   await driver.locator('#remind label').first().click();

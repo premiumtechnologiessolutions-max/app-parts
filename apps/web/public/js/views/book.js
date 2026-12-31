@@ -72,7 +72,7 @@ export async function book({ params, query, reload }) {
       <div class="stack">
         <div class="bookhead">
           <div><p class="muted">${b.title}</p><h1>${carLabel(car)}</h1></div>
-          ${carPhoto(car, { eager: true })}
+          ${carPhoto(car, { eager: true, personal: true })}
         </div>
         <a class="textlink" href="/garage/${car.id}/expenses">${w.title}</a>
         <div class="stack" data-start-entry>${c.quickLine()} ${c.topicChips()}</div>

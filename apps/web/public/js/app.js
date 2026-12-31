@@ -178,7 +178,7 @@ function chrome(tab) {
         html`<a href="${href}" ${k === tab ? html`aria-current="page"` : ''}>${withIcon ? icon(k) : ''}${t[k]}${count(k)}</a>`,
     );
   $('.top').innerHTML =
-    html`<a class="home-link" href="/">${logo}</a><nav aria-label="${t.mainNav}">${links(false)}</nav><button class="lang" type="button" lang="${en ? 'ar' : 'en'}">${t.language}</button><a class="stuck" href="/roadside">${icon('triangle')}${t.roadside}</a>`.s;
+    html`<a class="home-link" href="/">${logo}</a><nav aria-label="${t.mainNav}">${links(false)}</nav><button class="lang" type="button" lang="${en ? 'ar' : 'en'}">${icon('world')}${t.language}</button><a class="stuck" href="/roadside">${icon('road')}${t.roadside}</a>`.s;
   $('.tabs').setAttribute('aria-label', t.mainNav);
   $('.tabs').innerHTML = links(true).join('');
   $('.tabs').className = 'tabs ' + ({ 5: 'five', 6: 'six' }[myTabs().length] ?? '');

@@ -16,8 +16,9 @@ export function clearPhoto(id) {
   }
   return true;
 }
-export async function keepPhoto(id, file) {
-  localStorage.setItem(key(id), await compressedPhoto(file));
+export function storePhoto(id, photo) {
+  if (!id || !photo.startsWith('data:image/jpeg;base64,')) throw Error('photo');
+  localStorage.setItem(key(id), photo);
 }
 export async function compressedPhoto(file) {
   if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12000000)

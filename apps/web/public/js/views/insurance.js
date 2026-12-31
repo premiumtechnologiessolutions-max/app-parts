@@ -3,6 +3,7 @@ import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { market } from '../domain/market.mjs';
+import { ownerPhoto } from '../owner-photo.js';
 import { icon, makeLogo } from '../visuals.js';
 import { toast, fail, busy } from '../ui.js';
 const txt = (a, e) => (store.lang === 'ar' ? a : e);
@@ -87,6 +88,7 @@ export async function insurancePage({ query }) {
     if (!rows.length) return store.demo && !plans[company]?.until ? illustration(company, type, body) : null;
     return { rows, amounts: rows.map(r => r.premium), limits: rows.map(r => r.ceiling) };
   }
+  const personal = car && ownerPhoto(car.id);
   const carName = car ? [car.make, car.model, car.year, car.engine].filter(Boolean).join(' ') : '';
   // Only public choices cross from the tour. No personal records or garage IDs in links.
   const initialCompany = list.includes(query.get('company')) ? query.get('company') : '';
@@ -167,11 +169,12 @@ export async function insurancePage({ query }) {
  ${price.amounts.length > 1 ? html`<p class="small" data-difference role="status">${t.coverChoice.first}</p>` : ''}
  <p class="small">${txt('لسيارة ركّاب خصوصية. أكّد السعر والتغطية قبل الشراء.', 'Private passenger cars. Confirm price and cover before buying.')}</p>
  ${price.rows ? price.rows.map(row => html`<p class="small">${link(row.source, txt('المصدر', 'Source') + ' · USD ' + dollars(row.ceiling))} · ${txt('لغاية', 'through')} <bdi>${row.until}</bdi></p>`) : html`${link(price.source, txt('تعرفة RTF', 'RTF tariff'))} <time class="small" datetime="${price.checked}">${new Date(price.checked).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}</time>`}</section>`
-     : html`<p class="muted">${txt('السعر حسب عرض الشركة', 'Ask the provider for a quote')}</p>`
+     : ''
  }
- <button type="button" data-prepare class="btn plain wide">${txt('حضّر طلب عرض', 'Draft a request')}<span class="sr"> ${name}</span></button>
- ${link(url, txt('التغطية والتواصل', 'Plans & contact'))}
- <details data-remember-open="${scope}"><summary>${txt('سجّل عرض أو قيّم الشركة', 'Save a quote or rate')}<span class="sr"> ${name}</span></summary>
+ <div class="policy-actions">
+ <button type="button" data-prepare class="btn plain sm">${icon('draft')}${txt('حضّر طلب عرض', 'Draft request')}<span class="sr"> ${name}</span></button>
+ <a class="provider-url" target="_blank" rel="noopener noreferrer" href="${url}">${txt('موقع الشركة', 'Website')}<span class="sr"> ${name}</span>${icon('external')}</a></div>
+ <details data-remember-open="${scope}"><summary>${txt('سجّل عرض أو قيّم الشركة', 'Save a quote or rate')}<span class="sr"> ${name}</span>${icon('down')}</summary>
  <form data-quote data-draft="${scope}.quote" novalidate><label>${txt('عرضك السنوي بالدولار', 'Your annual quote in USD')}<input class="input" dir="ltr" type="text" required maxlength="20" aria-describedby="error-${k}" inputmode="decimal" name="premium" value="${decimal(quotes[k]?.premium)}"></label>
  <p class="small muted">${words.hint}</p>
  ${['deductible', 'limit'].map(f => html`<label>${words[f]}<input class="input" dir="ltr" inputmode="decimal" maxlength="20" aria-describedby="error-${k}" name="${f}" value="${decimal(quotes[k]?.[f])}"></label>`)}
@@ -217,21 +220,23 @@ export async function insurancePage({ query }) {
   };
   return {
     title,
-    body: html`<div class="wrap cover-page"><section class="cover-top"><div><span class="eyebrow">${txt('لبنان  /  دليل التأمين', 'LEBANON  /  INSURANCE')}</span><h1>${title}</h1><p>${txt('قارِن نفس نوع التغطية · وخبّي عروضك عَ هالجهاز.', 'Compare like coverage and keep quotes on this device.')}</p></div>
- <a class="my-policy" href="${car ? '/garage/' + car.id : '/garage/add'}">${car ? makeLogo(car.make) : icon('plus')}<span>${car ? html`<bdi>${carName}</bdi><small>${txt('دفتر السيارة وتذكير التجديد', 'Car book & renewal reminder')}</small>` : txt('زيد سيّارتك', 'Add your car')}</span>${icon('next')}</a></section>
- <nav class="policy-types" aria-label="${title}">${Object.entries(types).map(([id, label]) => html`<a href="/insurance?type=${id}" ${id === kind ? html`aria-current="page"` : ''}>${label}</a>`)}</nav><p class="muted">${about[kind]}</p>
- <details class="quote-letter" data-remember-open="${key}.request"><summary>${txt('حضّر رسالة لطلب عرض', 'Prepare a quote request')}</summary>
+    body: html`<div class="wrap cover-page"><section class="cover-top"><div><span class="eyebrow">${txt('لبنان  /  دليل التأمين', 'LEBANON  /  INSURANCE')}</span><h1>${title}</h1><p>${txt('اختار التغطية وقارن عروض الشركات.', 'Choose your cover and compare quotes.')}</p></div>
+ <a class="my-policy" href="${car ? '/garage/' + car.id : '/garage/add'}">${personal ? html`<img class="policy-photo" src="${personal}" alt="">` : car ? makeLogo(car.make) : icon('plus')}<span>${car ? html`<bdi>${carName}</bdi><small>${txt('دفتر السيارة وتذكير التجديد', 'Car book & renewal reminder')}</small>` : txt('زيد سيّارتك', 'Add your car')}</span>${icon('next')}</a></section>
+ <nav class="policy-types" aria-label="${title}">${Object.entries(types).map(([id, label]) => html`<a href="/insurance?type=${id}" ${id === kind ? html`aria-current="page"` : ''}>${label}</a>`)}</nav><p class="cover-guide">${icon('admin')}${about[kind]}</p>
+ <details class="quote-letter" data-remember-open="${key}.request"><summary>${icon('draft')}${txt('حضّر رسالة لطلب عرض', 'Prepare a quote request')}${icon('down')}</summary>
+ <div class="draft-body">
  <div class="request-options">
  <label>${txt('شركة التأمين', 'Insurance company')}<select class="input" data-recipient>
  <option value="">${txt('طلب عام', 'General enquiry')}</option>${list.map(k => html`<option value="${k}">${plans[k].name}</option>`)}
  </select></label>
  <label hidden data-ceiling>${txt('السقف المطلوب بالدولار', 'Requested limit in USD')}<select class="input" data-request-limit></select></label></div>
- <p role="status" data-letter dir="auto"></p>
- <small class="muted">${txt('راجع النص قبل النسخ. ما بينبعت شي تلقائياً.', 'Review the draft before copying. Nothing is sent automatically.')}</small>
- <button data-copy class="btn sm">${txt('انسخ الرسالة', 'Copy request')}</button></details>
+ <div class="draft-text"><p role="status" data-letter dir="auto"></p>
+ <div class="draft-footer"><small class="muted">${txt('النسخ ما بيبعت الرسالة للشركة.', 'Copying won’t send the message.')}</small>
+ <button data-copy class="btn sm">${icon('copy')}${txt('انسخ الرسالة', 'Copy request')}</button></div></div></div></details>
  <div data-summary aria-live="polite">${summary()}</div>
  ${directory ? (list.length ? '' : html`<p role="status">${txt('بعد ما في شركة منشورة لهالتغطية.', 'No providers listed for this coverage yet.')}</p>`) : html`<div data-insurer-directory><p role="alert">${txt('ما قدرنا نحمّل دليل الشركات.', 'The provider directory could not be loaded.')}</p><button type="button" class="textlink" data-retry>${txt('جرّب مرّة تانية', 'Retry directory')}</button></div>`}
- ${terms ? '' : html`<p role="status">${txt('ما قدرنا نحمّل التعرفات', 'Rates unavailable')}</p>`}<div class="policy-grid">${list.map(detail)}</div>
+ ${terms ? '' : html`<p role="status">${txt('ما قدرنا نحمّل التعرفات', 'Rates unavailable')}</p>`}${list.length ? html`<div class="directory-heading"><h2>${txt('شركات التأمين', 'Insurance providers')}</h2>${terms && list.some(k => !example(k, kind, car?.body)) ? html`<p class="small muted">${txt('ما في سعر منشور؟ اطلب عرض من الشركة.', 'For unlisted prices, request a quote from the provider.')}</p>` : ''}</div>` : ''}
+ <div class="policy-grid">${list.map(detail)}</div>
  <p class="small muted section">${txt('دليل مختصر. منعرض بس التغطيات اللي لقيناها بالمصادر. التقييمات آراء مستخدمين بالتطبيق. ما تحقّقنا من البوالص. تقييم واحد لكل حساب ولكل شركة. عروضك الشخصية بتنحفظ محلياً.', 'Selected providers and documented plans only. One community rating per account and provider. Policy ownership is unverified. Personal quotes stay on this device.')}</p></div>`,
     mount(root) {
       const letter = root.querySelector('.quote-letter');

@@ -1,6 +1,7 @@
 // Run on a seeded local test instance. No company is contacted.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
 if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw Error('Local only');
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -15,6 +16,82 @@ try {
   p.setDefaultTimeout(12000);
   p.on('pageerror', e => errors.push(e.message));
   const headers = { 'X-App-Parts': '1' };
+  const photo = 'apps/web/public/img/models/Q243543.jpg';
+  const fresh = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+  });
+  fresh.setDefaultTimeout(12000);
+  fresh.on('pageerror', e => errors.push(e.message));
+  const shots = process.env.SCREENSHOT_DIR;
+  const snapshot = async name => {
+    if (!shots) return;
+    mkdirSync(shots, { recursive: true });
+    await fresh.evaluate(() => document.fonts.ready.then(() => true));
+    await fresh.screenshot({ path: shots + '/' + name + '.png' });
+  };
+  const posts = [];
+  fresh.on('request', req => {
+    if (req.method() === 'POST') posts.push(req.postData() || '');
+  });
+  await fresh.goto(base + '/');
+  await fresh.locator('.primary-car').waitFor();
+  await snapshot('01-home');
+  await fresh.locator('.primary-car').click();
+  await fresh.locator('[data-find]').waitFor();
+  await fresh.goto(base + '/garage/add?make=Toyota&model=Corolla&year=2016');
+  const picker = fresh.locator('.photo-tools [data-file]');
+  const preview = fresh.locator('[data-photo-preview]');
+  await picker.setInputFiles(photo);
+  await preview.waitFor();
+  await snapshot('02-personal-preview');
+  const src = await preview.getAttribute('src');
+  assert.ok(src.startsWith('data:image/jpeg;base64,'));
+  await fresh.locator('[data-clear-photo]').click();
+  await preview.waitFor({ state: 'hidden' });
+  await picker.setInputFiles(photo);
+  await preview.waitFor();
+  await fresh.locator('form [type=submit]').click();
+  const saved = fresh.locator('.road-photo img.personal');
+  await saved.waitFor();
+  assert.ok((await saved.getAttribute('src')) === src);
+  assert.ok(posts.length > 0 && posts.every(body => !body.includes('base64') && body.length < 4096));
+  await fresh.reload();
+  await saved.waitFor();
+  await snapshot('03-personal-home');
+  await fresh.locator('.vehicle-stage .photo-pick').waitFor();
+  await fresh.locator('.quick a[href="/insurance"]').click();
+  await fresh.locator('.policy-photo').waitFor();
+  assert.ok((await fresh.locator('.policy-photo').getAttribute('src')) === src);
+  await snapshot('04-insurance');
+  await fresh.setViewportSize({ width: 768, height: 1024 });
+  await fresh.locator('[data-company=adir] [data-prepare]').click();
+  assert.equal(await fresh.locator('[data-recipient]').inputValue(), 'adir');
+  assert.match(await fresh.locator('[data-letter]').textContent(), /Toyota Corolla/);
+  await snapshot('05-draft');
+  await fresh.setViewportSize({ width: 390, height: 844 });
+  await fresh.goto(base + '/garage');
+  await fresh.locator('.carcard img.personal').waitFor();
+  await fresh.locator('.carcard a.btn').click();
+  await fresh.locator('.bookhead img.personal').waitFor();
+  assert.ok((await fresh.locator('.bookhead img.personal').getAttribute('src')) === src);
+  await fresh.goto(base + '/');
+  await picker.setInputFiles({ name: 'not-a-photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('bad') });
+  await fresh.locator('.photo-tools [role=alert]').waitFor();
+  assert.ok((await saved.getAttribute('src')) === src);
+  await picker.setInputFiles('apps/web/public/img/models/Q914069.jpg');
+  await fresh.locator('.photo-tools [role=alert]').waitFor({ state: 'hidden' });
+  await fresh.locator('[data-pick-photo]:enabled').waitFor();
+  assert.ok((await saved.getAttribute('src')) !== src);
+  await fresh.locator('[data-clear-photo]').click();
+  await fresh.locator('dialog button[value=yes]').click();
+  await saved.waitFor({ state: 'detached' });
+  await fresh.reload();
+  await fresh.locator('.road-photo img:not(.personal)').waitFor();
+  await fresh.close();
+  console.log('Car creation, local preview, personal home and insurance, replacement and removal passed');
   await c.request.post(base + '/v1/session', { headers });
   const car = (
     await (await c.request.get(base + '/v1/shop/vehicles/years?make=Toyota&model=Corolla')).json()

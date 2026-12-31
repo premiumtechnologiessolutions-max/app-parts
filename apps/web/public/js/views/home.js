@@ -1,3 +1,4 @@
+import { photoControls, mountPhotos } from '../photo-controls.js';
 import { ownerPhoto } from '../owner-photo.js';
 import { brand } from '../brand.js';
 import { html } from '../html.js';
@@ -29,13 +30,13 @@ const approval = o => html`<a class="review-order" href="/orders/${o.id}">
   <span class="small">${t.driverHome.total} <bdi class="price" dir="ltr">${money(o.dueMinor)}</bdi></span></div>
   <span class="btn sm">${t.driverHome.review}${icon('next')}</span>
  </a>`;
-export async function home({ go }) {
+export async function home({ go, reload }) {
   const car = store.car;
   const shortcuts = [
     ['admin', '/insurance', t.driverHome.insurance],
     ['services', '/services', t.driverHome.services],
-    ['light', '/lights', t.driverHome.lights],
-    ['pen', car ? '/garage/' + car.id : '/garage/add', t.driverHome.book],
+    ['speed', '/lights', t.driverHome.lights],
+    ['book', car ? '/garage/' + car.id : '/garage/add', t.driverHome.book],
   ];
   // The car's book comes with its own code, and only to a driver who has a car.
   const order = api.openOrder().catch(() => null);
@@ -50,11 +51,11 @@ export async function home({ go }) {
  ${finder('', true)}
  <nav class="quick" aria-label="${t.driverHome.shortcuts}">${shortcuts.map(([ic, to, label]) => html`<a href="${to}">${icon(ic)}<span>${label}</span></a>`)}</nav></div>
  <div class="bay">${car ? html`<a class="mycar" href="/garage">${makeLogo(car.make)}${carLabel(car)}<span class="swap">${t.changeCar}</span></a>` : ''}
- ${carSpots(car, z => '/parts?zone=' + z)}
- ${car ? html`<p class="small muted hint">${ownerPhoto(car.id) ? t.driverHome.ownPhoto : car.credit || modelId(car) ? t.driverHome.modelPhoto : html`<a class="textlink" data-add-photo href="/garage">${t.driverHome.addPhoto}</a>`}</p>` : html`<a class="btn wide primary-car" href="/garage/add">${icon('plus')}${t.addCar}</a>`}</div></section>
- <a href="/insurance" class="ins-banner"><span class="shield">${icon('admin')}</span><span><b>${t.driverHome.cover}</b><small>${t.driverHome.compare}</small></span>${icon('next')}</a>
+ <div class="vehicle-stage">${carSpots(car, z => '/parts?zone=' + z)}
+ ${car ? html`${photoControls(car.id)}${ownerPhoto(car.id) ? '' : car.credit || modelId(car) ? html`<p class="small muted hint">${t.driverHome.modelPhoto}</p>` : html`<a class="textlink" data-add-photo href="/garage">${t.garage} ${icon('next')}</a>`}` : html`<a class="btn primary-car" href="/garage/add">${icon('camera')}<span><b>${t.addCar}</b><small>${t.driverHome.addPhoto}</small></span>${icon('plus')}</a>`}</div></div></section>
+ <a href="/insurance" class="ins-banner"><span><b>${t.driverHome.cover}</b><small>${t.driverHome.compare}</small></span>${icon('arrow')}</a>
  <div data-order aria-live="polite"></div>
- ${book ? book.bookCard(car) : ''}<div class="type-choice"><button class="textlink" type="button" data-type aria-pressed="${String(store.large)}"><bdi>A+</bdi> ${t.largeType} ${icon('check')}</button></div>
+ ${book ? book.bookCard(car) : ''}<div class="reading-size"><button class="textlink" type="button" data-type aria-pressed="${String(store.large)}"><bdi>A+</bdi> ${t.largeType} ${icon('check')}</button></div>
  <section class="section" data-offer hidden></section>
  <section class="section"><div class="head"><h2>${t.sections}</h2><a class="textlink" href="/parts">${t.allParts}</a></div>
   ${sectionTiles()}</section>
@@ -62,6 +63,7 @@ export async function home({ go }) {
  <section class="section"><h2>${t.symptomsTitle}</h2><p class="muted small">${t.symptomsSub}</p><br>
   <ul class="rows say">${symptoms.map(s => html`<li><a href="/parts?zone=${s.zone}">${partPhoto(faces[s.zone])}<span>${pick(s)}</span>${icon('next')}</a></li>`)}</ul></section></div>`,
     mount(root) {
+      if (car) mountPhotos(root, reload);
       const slot = root.querySelector('[data-order]');
       order.then(open => {
         if (!slot.isConnected || open === undefined) return;

@@ -15,7 +15,7 @@ export const carLabel = c =>
 /** A used part may have lost its number. That is said, never left blank. */
 export const partNo = p => (p.partNumber ? html`<span class="ltr">${p.partNumber}</span>` : t.noNumber);
 export const mine = c =>
-  html`<div class="mine">${c ? html`<a class="mycar" href="/garage">${carPhoto(c)}${carLabel(c)}<span class="swap">${t.changeCar}</span></a>` : html`<a class="mycar" href="/garage/add">${carPhoto(null)}<span><b>${t.addCar}</b><small>${t.addCarHint}</small></span>${icon('plus')}</a>`}</div>`;
+  html`<div class="mine">${c ? html`<a class="mycar" href="/garage">${carPhoto(c, { personal: true })}${carLabel(c)}<span class="swap">${t.changeCar}</span></a>` : html`<a class="mycar" href="/garage/add">${carPhoto(null)}<span><b>${t.addCar}</b><small>${t.addCarHint}</small></span>${icon('plus')}</a>`}</div>`;
 /** What a finder offers while someone types, from `suggest` in the domain. */
 export const suggestions = found =>
   found.map(
@@ -75,7 +75,7 @@ export function fitBand(car, fit, basis) {
       ><i>${icon('plus')}</i></a
     >`;
   return html`<div class="fitband ${fit}" data-basis="${basis ?? ''}">
-    ${carPhoto(car, { eager: true })}<span
+    ${carPhoto(car, { eager: true, personal: true })}<span
       ><b>${fitWord(fit, basis)}</b><small>${carName(car)} <span class="ltr">${car.year}</span></small></span
     ><i>${icon(basis === 'unverified' ? 'triangle' : fitIcon[fit])}</i>
   </div>`;

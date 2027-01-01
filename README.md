@@ -1,5 +1,11 @@
 # 961 Auto Parts
 
+**Lebanon · 1.0.0-rc.1** · [Release checklist](docs/RELEASE.md) · [Contributing](CONTRIBUTING.md) · [Private hosting](docs/SHARED-HOST.md)
+
+The driver can keep a photo per car in the current browser. Photos stay out of supplier
+requests, insurance messages and public history. The [standalone demo](apps/demo/README.md)
+keeps all customer data in memory and resets on reload.
+
 > [Run the local driver, supplier and insurance demo](docs/DEMO-STUDIO.md) with a disposable catalogue and separate role sessions.
 >
 > **961 global platform review** · [Architecture and changes](docs/GLOBAL-PLATFORM.md) · [Market decisions](docs/COUNTRY-READINESS.md) · [API, security and recovery](docs/GLOBAL-OPERATIONS.md) · [Measured results](docs/ENGINEERING-ACCEPTANCE.md)
@@ -32,6 +38,7 @@ Seeded makers, part numbers, prices and suppliers are fictional.
 
 ## Test
 ```sh
+npm run verify     # lint, formatting, both type checks, then the unit and HTTP tests
 npm run test:all   # units and HTTP boundary
 npm run test:load  # how many drivers one local server can take
 npm run test:race  # many buyers at once on one offer (needs PostgreSQL)
@@ -57,6 +64,9 @@ The customer journey runs end to end with demo data: add a car, find a part, ord
 cash on delivery, supplier confirms and delivers. It is not live: `docs/CUSTOMER-APP.md`
 lists what must be true before real customers use it.
 
-GitHub Actions runs every test on every pull request and installs, updates and restores a whole
-server, on Intel and ARM. All pictures are illustrative; no affiliation with vehicle
-manufacturers is implied.
+Pull requests run the [engineering checks](.github/workflows/checks.yml) and
+[CodeQL](.github/workflows/security.yml). The server jobs exercise installation,
+updates and recovery on x86-64 and ARM64. A merge updates the source tree.
+Hosting and commercial release have separate approval steps.
+
+Catalogue photos are illustrative. No affiliation with vehicle manufacturers is implied.

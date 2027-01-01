@@ -1,14 +1,23 @@
+import { cancelRoadside } from './roadside-request.mjs';
 import { randomUUID } from 'node:crypto';
 import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { checkContact } from '../../../packages/domain/src/contact.mjs';
 import { checkDelivery } from '../../../packages/domain/src/offer.mjs';
 import { isMobile } from '../../../packages/domain/src/phone.mjs';
+import { spendingNow } from './expenses.mjs';
 import { carNow } from './car-book.mjs';
 import { engines } from '../../../packages/domain/src/engine.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 
-const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
+// The private garage key is only projected into buyer reads. An archived or transferred car must not be substituted.
+const orderSelect = (buyer = false) => `SELECT ${
+  buyer
+    ? `v.id AS "vehicleId",CASE WHEN installed.id IS NOT NULL THEN jsonb_build_object(
+      'on',to_char(installed.performed_at AT TIME ZONE 'Asia/Beirut','YYYY-MM-DD'),
+      'costMinor',installed.cost_minor::text) END AS installation,`
+    : ''
+} o.id,o.state,o.version::int AS version,o.currency,o.created_at AS "createdAt",c.confirmed_at IS NOT NULL AS confirmed,
   c.agreed_at IS NOT NULL AS agreed,c.delivery_minor::text AS "deliveryMinor",(l.quantity*l.unit_minor+coalesce(c.delivery_minor,0))::text AS "dueMinor",
   CASE WHEN c.confirmed_at IS NOT NULL THEN s.phone END AS "supplierPhone",
   CASE WHEN x.id IS NOT NULL THEN jsonb_build_object('make',x.make,'makeAr',x.make_ar,'model',x.model,'modelAr',x.model_ar,'year',x.model_year,'engine',coalesce(nullif(x.engine_code,''),c.engine_said)) END AS car,
@@ -21,7 +30,13 @@ const orderSelect = `SELECT o.id,o.state,o.version::int AS version,o.currency,o.
  FROM cod_orders c JOIN orders o ON o.id=c.order_id JOIN order_lines l ON l.order_id=o.id
  JOIN inventory_reservations ir ON ir.id=l.reservation_id JOIN supplier_offers so ON so.id=ir.offer_id
  JOIN parts p ON p.id=so.part_id JOIN manufacturers m ON m.id=p.manufacturer_id JOIN organizations s ON s.id=c.organization_id
- LEFT JOIN vehicle_variants x ON x.id=c.variant_id`;
+ LEFT JOIN vehicle_variants x ON x.id=c.variant_id${
+   buyer
+     ? ` LEFT JOIN vehicles v ON v.id=c.selected_vehicle AND v.owner_id=o.buyer_id
+        AND v.variant_id=c.variant_id AND v.archived_at IS NULL
+       LEFT JOIN maintenance_records installed ON installed.vehicle_id=v.id AND installed.source_order=o.id`
+     : ''
+ }`;
 const present = o => ({
   ...o,
   name: kinds[o.kind]
@@ -34,7 +49,7 @@ const only = (input, keys) =>
   !Array.isArray(input) &&
   Object.keys(input).every(k => keys.includes(k));
 function translate(e, map) {
-  if (map[e.code]) throw new ServiceError(...map[e.code]);
+  if (map[e.code]) throw ServiceError.fromTuple(map[e.code]);
   throw e;
 }
 
@@ -61,8 +76,10 @@ export function createCustomer(client, { codes = false } = {}) {
   return {
     async garage(ctx) {
       const r = await client.query(
-        'SELECT v.id,v.nickname,v.variant_id AS "variantId",x.make,x.make_ar AS "makeAr",x.model,x.model_ar AS "modelAr",x.model_year AS year,coalesce(nullif(x.engine_code,\'\'),v.engine_said) AS engine,x.body,' +
+        'SELECT v.id,v.nickname,v.variant_id AS "variantId",x.make,x.make_ar AS "makeAr",x.model,x.model_ar AS "modelAr",x.model_year AS year,coalesce(nullif(x.engine_code,\'\'),v.engine_said) AS engine,x.body,x.profile,x.source,x.revision,(SELECT credit FROM vehicle_photos WHERE variant_id=x.id) AS credit,' +
           carNow +
+          ',' +
+          spendingNow +
           ' FROM vehicles v JOIN vehicle_variants x ON x.id=v.variant_id WHERE v.owner_id=$1 AND v.archived_at IS NULL ORDER BY v.created_at DESC,v.id DESC LIMIT 20',
         [ctx.accountId],
       );
@@ -80,7 +97,7 @@ export function createCustomer(client, { codes = false } = {}) {
       if (engine !== null && !engines.includes(engine)) throw new ServiceError('INVALID_ENGINE', 400);
       const r = await client.query(
         `INSERT INTO vehicles(id,owner_id,variant_id,nickname,engine_said) SELECT $1,$2,id,$4,$5 FROM vehicle_variants
-         WHERE id=$3 AND (SELECT count(*) FROM vehicles WHERE owner_id=$2 AND archived_at IS NULL)<20 RETURNING id,variant_id AS "variantId",nickname`,
+         WHERE id=$3 AND listed AND (SELECT count(*) FROM vehicles WHERE owner_id=$2 AND archived_at IS NULL)<20 RETURNING id,variant_id AS "variantId",nickname`,
         [randomUUID(), ctx.accountId, input.variantId, nickname?.trim() ?? null, engine],
       );
       if (r.rows[0]) return r.rows[0];
@@ -118,14 +135,22 @@ export function createCustomer(client, { codes = false } = {}) {
     },
     async orders(ctx) {
       const r = await client.query(
-        orderSelect + ' WHERE o.buyer_id=$1 ORDER BY o.created_at DESC,o.id DESC LIMIT 50',
+        // Keep outstanding decisions visible even after 50 newer completed orders.
+        orderSelect(true) +
+          ` WHERE o.buyer_id=$1 ORDER BY
+        CASE WHEN o.state='processing' AND c.confirmed_at IS NOT NULL AND c.agreed_at IS NULL THEN 0
+             WHEN o.state IN ('processing','shipped') THEN 1 ELSE 2 END,
+        o.created_at DESC,o.id DESC LIMIT 50`,
         [ctx.accountId],
       );
       return r.rows.map(forBuyer);
     },
     async order(ctx, id) {
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
-      const r = await client.query(orderSelect + ' WHERE o.id=$1 AND o.buyer_id=$2', [id, ctx.accountId]);
+      const r = await client.query(orderSelect(true) + ' WHERE o.id=$1 AND o.buyer_id=$2', [
+        id,
+        ctx.accountId,
+      ]);
       if (!r.rows[0]) throw new ServiceError('NOT_FOUND', 404);
       return forBuyer(r.rows[0]);
     },
@@ -138,6 +163,7 @@ export function createCustomer(client, { codes = false } = {}) {
           'quantity',
           'version',
           'variantId',
+          'vehicleId',
           'fullName',
           'phone',
           'governorate',
@@ -146,6 +172,7 @@ export function createCustomer(client, { codes = false } = {}) {
         ]) ||
         !isUuid(input.requestId) ||
         !isUuid(input.offerId) ||
+        (input.vehicleId !== undefined && (!isUuid(input.vehicleId) || !input.variantId)) ||
         (input.variantId !== undefined && !isUuid(input.variantId)) ||
         !Number.isInteger(input.quantity) ||
         input.quantity < 1 ||
@@ -161,7 +188,7 @@ export function createCustomer(client, { codes = false } = {}) {
       admit();
       try {
         const r = await client.query(
-          'SELECT place_cod_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
+          'SELECT place_cod_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) AS id',
           [
             ctx.accountId,
             input.requestId,
@@ -177,6 +204,7 @@ export function createCustomer(client, { codes = false } = {}) {
             value.address,
             value.note,
             input.variantId ?? null,
+            input.vehicleId ?? null,
           ],
         );
         return { id: r.rows[0].id };
@@ -187,6 +215,8 @@ export function createCustomer(client, { codes = false } = {}) {
           23503: ['OFFER_UNAVAILABLE', 404],
           40001: ['OFFER_CHANGED', 409],
           54000: ['TOO_MANY_OPEN_ORDERS', 409],
+          P0961: ['WRONG_FIT', 409],
+          P0962: ['PICK_CAR', 409],
         });
       }
     },
@@ -226,19 +256,10 @@ export function createCustomer(client, { codes = false } = {}) {
       );
       return r.rows;
     },
-    async cancelRoadside(ctx, id) {
-      if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
-      // Only before anyone is assigned; later stages have their own release workflow.
-      const r = await client.query(
-        "UPDATE roadside_requests SET state='cancelled',version=version+1 WHERE id=$1 AND customer_id=$2 AND state='requested' RETURNING id,state",
-        [id, ctx.accountId],
-      );
-      if (!r.rows[0]) throw new ServiceError('REQUEST_CONFLICT', 409);
-      return r.rows[0];
-    },
+    cancelRoadside: (ctx, id) => cancelRoadside(client, ctx, id),
     async supplierOrders(ctx) {
       const r = await client.query(
-        orderSelect +
+        orderSelect() +
           " JOIN memberships me ON me.organization_id=c.organization_id AND me.account_id=$1 AND me.role='supplier' WHERE s.status='active' ORDER BY (o.state IN ('processing','shipped')) DESC,o.created_at DESC,o.id DESC LIMIT 100",
         [ctx.accountId],
       );

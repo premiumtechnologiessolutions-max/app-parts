@@ -12,7 +12,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { brand } from '../public/js/brand.js';
 import { logo } from '../public/js/visuals.js';
 import { faces } from '../public/js/vocabulary.js';
-import { photos } from '../public/js/photos.js';
+import { photos } from './legacy-photos.js';
 import { generations } from '../../../packages/domain/src/car-photo.mjs';
 import * as domain from '../../../packages/domain/src/taxonomy.mjs';
 import { governorates } from '../../../packages/domain/src/contact.mjs';
@@ -52,7 +52,12 @@ test('one name everywhere, and it never reads backwards in Arabic', () => {
 test('punctuation belongs to the language: no Arabic comma is written into markup', () => {
   const js = new URL('../public/js/', import.meta.url);
   for (const f of readdirSync(js, { recursive: true }))
-    if (/\.js$/.test(f) && !/^locales|-words\.js$/.test(f))
+    if (
+      f.endsWith('.js') &&
+      !f.startsWith('locales/') &&
+      !f.startsWith('locales\\') &&
+      !f.endsWith('-words.js')
+    )
       for (const line of readFileSync(new URL(f, js), 'utf8').split('\n'))
         assert.ok(
           !line.replace(/\/[/*].*|^\s*\*.*/, '').includes('،') || /replace\(/.test(line),
@@ -74,7 +79,10 @@ test('client vocabulary matches the domain', () => {
 });
 const file = p => new URL('../public/img/' + p, import.meta.url);
 test('every part kind has a photo, and every referenced car photo exists with spots inside it', () => {
-  for (const k of Object.keys(domain.kinds)) assert.ok(existsSync(file(`parts/${k}.webp`)), k);
+  for (const k of Object.keys(domain.kinds)) {
+    assert.ok(existsSync(file(`parts/${k}.webp`)), k);
+    assert.ok(existsSync(file(`part-thumbs/${k}.webp`)), k);
+  }
   for (const k of Object.values(faces)) assert.ok(existsSync(file(`parts/${k}.webp`)), k);
   const used = generations.map(g => g[4]);
   assert.ok(used.length > 20);

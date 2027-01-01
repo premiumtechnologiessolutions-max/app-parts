@@ -1,3 +1,5 @@
+import { deployment } from '../../../packages/domain/src/market.mjs';
+import { countrySite } from './country-site.mjs';
 import { createApi } from './server.mjs';
 import { createSessions, requireSameOriginWrite } from './session.mjs';
 import { createAppRoutes } from './app-routes.mjs';
@@ -8,17 +10,20 @@ import { createPageHeads } from './page-heads.mjs';
 /** The site and its API as one server. Whoever calls is a device with a session cookie, or nobody. */
 export function createApplication({
   client,
-  logger,
+  logger = console,
   site = null,
   limit,
   secureCookies = false,
+  staff = null,
   demo = false,
   push = null,
   codes = null,
   version = null,
   siteUrl = null,
+  installation = deployment(),
 }) {
   if (typeof client?.query !== 'function') throw new TypeError('Missing database client');
+  if (secureCookies && !staff) throw new Error('Secure deployments require a staff authorizer');
   const sessions = createSessions(client, { secure: secureCookies });
   const authenticate = async req => {
     const ctx = await sessions.resolve(req.headers.cookie);
@@ -36,13 +41,17 @@ export function createApplication({
   };
   return createApi({
     logger,
-    site: site && ((req, res) => site(req, res, url => heads.describe(url, originOf(req)))),
+    site: countrySite(
+      installation,
+      site && ((req, res) => site(req, res, url => heads.describe(url, originOf(req)))),
+    ),
     version,
     ready: () => client.query('SELECT 1'),
     route: createAppRoutes({
       client,
       sessions,
       authenticate,
+      staff,
       limit,
       demo,
       push,

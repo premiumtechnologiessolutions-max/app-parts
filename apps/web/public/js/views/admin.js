@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { refreshMe } from '../app.js';
 import { t } from '../i18n.js';
 import { a } from '../admin-words.js';
+import { staffSections } from '../staff.js';
 import { busy, toast, fail, confirmBox } from '../ui.js';
 import { empty, notice } from '../components.js';
 import {
@@ -23,7 +24,8 @@ export const gate = (note = '') => ({
   title: t.admin,
   body: html`<div class="wrap narrow stack">${note}${empty(a.denied, a.deniedBody, '', 'battery')}</div>`,
 });
-/** The frame of every admin screen. `body` is a list of sections. */
+/** The frame of every admin screen. `body` is a list of sections.
+ * @param {ReturnType<typeof html>|string} [more] */
 export const page = (tab, title, body, mount, more = '') => ({
   title,
   body: html`<div class="wrap">
@@ -38,13 +40,14 @@ export const page = (tab, title, body, mount, more = '') => ({
   },
 });
 /** Runs one change from a button: asks first when there is something to ask, says what happened, shows the result. */
-export async function act(button, { ask, yes, stop = true, work, said, reload }) {
+export async function act(button, { ask = undefined, yes = undefined, stop = true, work, said, reload }) {
   if (ask && !(await confirmBox(ask, yes, { stop }))) return;
   await busy(button, async () => {
     try {
       await work();
       toast(said);
     } catch (e) {
+      if (e.code === 'STAFF_CODE_REQUIRED') return reload();
       fail(e);
       if (e.status !== 409 && e.status !== 404) return;
     }
@@ -53,28 +56,25 @@ export async function act(button, { ask, yes, stop = true, work, said, reload })
 }
 
 export async function admin(ctx) {
-  const token = new URLSearchParams(location.hash.slice(1)).get('invite');
-  let note = '';
-  if (token) {
-    history.replaceState(history.state, '', location.pathname); // keep the one-time token out of history
-    try {
-      const { name } = await api.adminIn(token);
-      await refreshMe();
-      note = notice('good', a.joined(name));
-    } catch (e) {
-      if (e.code !== 'INVITE_UNAVAILABLE') throw e;
-      note = notice('bad', t.inviteDead);
-    }
-  }
+  const note = ctx.staffNote;
   if (!store.admin) return gate(note);
-  const { waiting, week } = await api.admin();
+  if (staffSections()) return page('home', a.tabs, note);
+  const [{ waiting, week }, queue, permit] = await Promise.all([
+    api.admin(),
+    api.caseQueue().catch(() => null),
+    api.operations('access').catch(() => null),
+  ]);
   const calm = !Object.entries(waiting).some(([k, n]) => k !== 'suppliers' && n);
   return page(
     'home',
     a.hello,
     [
       note,
-      calm ? notice('good', a.calm) : '',
+      permit?.owner
+        ? html`<a class="btn" href="/admin/operations">${store.lang === 'ar' ? 'إدارة الأسعار والمخزون والسيارات والتأمين' : 'Manage prices, inventory, vehicles and insurance'}</a><a class="btn plain" href="/admin/finance">${store.lang === 'ar' ? 'التحصيل والمرتجعات' : 'Collections and refunds'}</a>`
+        : '',
+      queue?.items.length ? html`<a class="btn plain" href="/admin/orders">${t.support.queue}</a>` : '',
+      calm && queue && !queue.items.length ? notice('good', a.calm) : '',
       waitCards(waiting),
       waiting.suppliers
         ? ''
@@ -92,11 +92,31 @@ export async function admin(ctx) {
 export async function adminOrders(ctx) {
   if (!store.admin) return gate();
   const show = Object.hasOwn(a.show, ctx.query.get('show') ?? '') ? ctx.query.get('show') : 'late',
-    list = await api.adminOrders(show);
+    [list, queue] = await Promise.all([
+      api.adminOrders(show),
+      api.caseQueue(ctx.query.get('cases')).catch(() => null),
+    ]),
+    help = t.support;
+  const link = page => '/admin/orders?show=' + show + '&cases=' + page;
   return page(
     'orders',
     a.tab.orders,
     [
+      html`<section class="stack"><h2>${help.queue}</h2>
+      ${
+        queue
+          ? html`${
+              queue.items.length
+                ? queue.items.map(
+                    c => html`<article class="panel stack" data-support="${c.id}"><h3>${help[c.kind]} · ${c.supplier}</h3>
+      <span class="small muted"><bdi>${c.orderId}</bdi> · ${help[c.stage]}</span>
+      <div class="actions">${(c.stage === 'open' ? ['review'] : ['contact_supplier', 'outside_terms', 'resolved']).map(k => html`<button type="button" class="btn plain sm" data-decision="${k}">${k === 'review' ? help.start : help[k]}</button>`)}</div></article>`,
+                  )
+                : html`<p class="muted">${help.empty}</p>`
+            }
+      ${queue.page > 1 ? html`<a class="textlink" href="${link(queue.page - 1)}">${help.prev}</a>` : ''}${queue.more ? html`<a class="textlink" href="${link(queue.page + 1)}">${help.next}</a>` : ''}`
+          : html`<button class="textlink" data-retry>${t.retry}</button>`
+      }</section>`,
       choiceChips(a.show, show, k => (k === 'late' ? '/admin/orders' : '/admin/orders?show=' + k)),
       list.length
         ? html`<ul class="desklist">${list.map(adminOrder)}</ul>`
@@ -104,6 +124,17 @@ export async function adminOrders(ctx) {
       html`<p class="small muted">${a.privacy}</p>`,
     ],
     root => {
+      for (const b of root.querySelectorAll('[data-decision]')) {
+        b.onclick = () =>
+          act(b, {
+            ask: help.confirm + ' ' + help.noMoney,
+            yes: b.textContent,
+            stop: false,
+            work: () => api.decideCase(b.closest('[data-support]').dataset.support, b.dataset.decision),
+            said: b.dataset.decision === 'review' ? help.review : help.closed,
+            reload: ctx.reload,
+          });
+      }
       root.querySelectorAll('[data-close]').forEach(b => {
         const o = list.find(x => x.id === b.closest('[data-order]').dataset.order);
         b.addEventListener('click', () =>
@@ -124,7 +155,7 @@ export async function adminSearches(ctx) {
   if (!store.admin) return gate();
   const list = await api.missedSearches();
   return page(
-    'home',
+    staffSections() ? 'searches' : 'home',
     a.missed,
     list.length
       ? [

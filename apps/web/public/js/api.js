@@ -1,3 +1,4 @@
+import { market } from './domain/market.mjs';
 import { store } from './store.js';
 
 export class ApiError extends Error {
@@ -14,6 +15,7 @@ async function call(method, path, body) {
     res = await fetch(path, {
       method,
       headers: {
+        'X-Market': market.code,
         ...(method !== 'GET' && { 'X-App-Parts': '1' }),
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
       },
@@ -25,17 +27,17 @@ async function call(method, path, body) {
   }
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(json?.error?.code ?? 'UNKNOWN', res.status, json?.error?.fields);
-  return json?.data;
+  if (!json || !Object.hasOwn(json, 'data')) throw new ApiError('INVALID_RESPONSE', res.status);
+  return json.data;
 }
 const query = o => {
   const s = new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
   return s ? '?' + s : '';
 };
-const years = new Map();
+
 const nobody = { garage: [], suppliers: [], admin: null };
 let ordering = false; // an order is under way
-let vehicles,
-  known = false; // known: this device already has a session, so personal reads are worth sending
+let known = false; // known: this device already has a session, so personal reads are worth sending
 const mine = (path, none) =>
   known
     ? call('GET', path).catch(e => {
@@ -44,11 +46,16 @@ const mine = (path, none) =>
       })
     : Promise.resolve(none);
 // A session starts with the first thing worth remembering. If this one has ended, start another and ask again.
+let starting;
+const start = () =>
+  (starting ??= call('POST', '/v1/session')
+    .then(() => {
+      known = true;
+    })
+    .finally(() => {
+      starting = null;
+    }));
 async function owned(path, body) {
-  const start = async () => {
-    await call('POST', '/v1/session');
-    known = true;
-  };
   if (!known) await start();
   try {
     return await call('POST', path, body);
@@ -59,35 +66,38 @@ async function owned(path, body) {
   }
 }
 export const api = {
+  ratings: () => call('GET', '/v1/shop/ratings'),
+  rate: (insurer, stars) => owned('/v1/me/ratings', { insurer, stars }),
   async config() {
     const c = await call('GET', '/v1/shop/config');
+    if (
+      !c ||
+      (c.market && c.market !== market.code) ||
+      typeof c.demo !== 'boolean' ||
+      (c.me !== null && (!Array.isArray(c.me?.garage) || !Array.isArray(c.me?.suppliers)))
+    )
+      throw new ApiError('INVALID_RESPONSE', 200);
     known = !!c.me;
     ordering = !!c.me?.ordering;
     return { ...c, me: c.me ?? nobody };
   },
-  vehicles: () =>
-    (vehicles ??= call('GET', '/v1/shop/vehicles').catch(e => {
-      vehicles = undefined;
-      throw e;
-    })),
-  /** The years of one model, newest first, each with the id of that car. */
-  years(make, model) {
-    const path = '/v1/shop/vehicles/years' + query({ make, model });
-    if (!years.has(path))
-      years.set(
-        path,
-        call('GET', path).catch(e => {
-          years.delete(path);
-          throw e;
-        }),
-      );
-    return years.get(path);
-  },
+  vehicles: () => call('GET', '/v1/shop/vehicles'),
+  years: (make, model) => call('GET', '/v1/shop/vehicles/years' + query({ make, model })),
+  requests: (shop, page) =>
+    call('GET', (shop ? '/v1/supplier/requests' : '/v1/me/requests') + query({ page })),
+  requestPart: entry => call('POST', '/v1/me/requests', entry),
+  reply: (id, offer, version) => call('POST', '/v1/supplier/requests/' + id, { offer, version }),
+  closeRequest: id => call('DELETE', '/v1/me/requests/' + id),
+  insurers: () => call('GET', '/v1/shop/insurers'),
+  terms: () => call('GET', '/v1/shop/terms'),
+  operations: (section, filters = {}) => call('GET', '/v1/admin/operations/' + section + query(filters)),
+  publishEntry: (section, body) => call('POST', '/v1/admin/operations/' + section, body),
   stock: variant => call('GET', '/v1/shop/stock' + query({ variant })),
   parts: f => call('GET', '/v1/shop/parts' + query(f)),
-  part: (id, variant) => call('GET', `/v1/shop/parts/${id}` + query({ variant })),
+  part: (id, variant, { condition = undefined, offer = undefined, page = undefined } = {}) =>
+    call('GET', `/v1/shop/parts/${encodeURIComponent(id)}` + query({ variant, condition, offer, page })),
   me: () => mine('/v1/me', nobody),
-  /** The order to show on the home screen, if there is one. Most visits have none and ask nothing. */
+  /** The buyer feed ranks decisions first, before its page limit. Skip it on visits with no open order. */
   openOrder: async () =>
     ordering ? (await api.orders()).find(o => ['processing', 'shipped'].includes(o.state)) : undefined,
   addCar: (variantId, { nickname, engine }) =>
@@ -95,6 +105,9 @@ export const api = {
   makeCode: () => call('POST', '/v1/me/devices'),
   join: code => call('POST', '/v1/session/join', { code }),
   removeCar: id => call('DELETE', `/v1/me/vehicles/${id}`),
+  expenses: (id, month, page) => call('GET', `/v1/me/cars/${id}/expenses` + query({ month, page })),
+  addExpense: (id, body) => call('POST', `/v1/me/cars/${id}/expenses`, body),
+  removeExpense: (id, expense) => call('DELETE', `/v1/me/cars/${id}/expenses/${expense}`),
   book: id => call('GET', `/v1/me/cars/${id}`),
   addEntry: (id, e) => call('POST', `/v1/me/cars/${id}/entries`, e),
   removeEntry: (id, entry) => call('DELETE', `/v1/me/cars/${id}/entries/${entry}`),
@@ -105,6 +118,12 @@ export const api = {
   unshareCar: id => call('DELETE', `/v1/me/cars/${id}/share`),
   sharedCar: token => call('GET', '/v1/shop/history/' + encodeURIComponent(token)),
   places: f => call('GET', '/v1/shop/places' + query(f)),
+  placeSlots: (id, f) => call('GET', `/v1/shop/places/${id}/slots` + query(f)),
+  visits: () => mine('/v1/me/visits', []),
+  serviceDesk: () => call('GET', '/v1/supplier/visits'),
+  slot: (id, body) => call('POST', `/v1/supplier/places/${id}/slots`, body),
+  visit: (id, state, staff) =>
+    staff ? call('POST', `/v1/supplier/visits/${id}`, { state }) : owned(`/v1/me/visits/${id}`, { state }),
   suggestPlace: p => owned('/v1/me/places', p),
   reportPlace: (id, reason) => owned(`/v1/me/places/${id}/report`, { reason }),
   /** The driver's own people. Without a signal, the ones this phone remembers. */
@@ -119,6 +138,11 @@ export const api = {
   },
   keepPerson: p => owned('/v1/me/people', p),
   dropPerson: id => call('DELETE', `/v1/me/people/${id}`),
+  cases: id => call('GET', `/v1/me/orders/${id}/cases`),
+  openCase: (id, kind) => call('POST', `/v1/me/orders/${id}/cases`, { kind }),
+  caseQueue: page => call('GET', '/v1/admin/cases' + query({ page })),
+  decideCase: (id, action) => call('POST', `/v1/admin/cases/${id}`, { action }),
+  performance: () => call('GET', '/v1/supplier/performance'),
   orders: () => mine('/v1/me/orders', []),
   order: id => call('GET', `/v1/me/orders/${id}`),
   placeOrder(o) {
@@ -148,6 +172,8 @@ export const api = {
   saveOffer: (id, o) => call('PUT', `/v1/supplier/offers/${id}`, o),
   offerStatus: (id, status, version) => call('POST', `/v1/supplier/offers/${id}/status`, { status, version }),
   adminIn: token => owned('/v1/admin/redeem', { token }),
+  staffSession: () => call('GET', '/v1/admin/staff-session'),
+  staffVerify: code => call('POST', '/v1/admin/staff-session', { code }),
   admin: () => call('GET', '/v1/admin'),
   adminOrders: show => call('GET', '/v1/admin/orders' + query({ show })),
   closeOrder: (id, version) => call('POST', `/v1/admin/orders/${id}/close`, { version }),

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readConfig } from '../src/config.mjs';
 const env = { DATABASE_URL: 'postgres://localhost/test' };
 test('nothing starts without a database', () => assert.throws(() => readConfig({}), /DATABASE_URL/));
+test('a production server cannot use the demo flag even with test phone codes disabled', () => {
+  assert.throws(() => readConfig({ ...env, NODE_ENV: 'production', DEMO_DATA: '1' }), /DEMO_DATA/);
+});
 test('reject invalid port and database protocol', () => {
   assert.throws(() => readConfig({ ...env, PORT: '0' }));
   assert.throws(() => readConfig({ ...env, DATABASE_URL: 'https://example.com' }));

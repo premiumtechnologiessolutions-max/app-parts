@@ -8,7 +8,7 @@ import { watchForm } from '../form.js';
 import { mountCarPicker, pickedCars } from '../car-picker.js';
 import { conditions, checkOffer, checkNewPart } from '../domain/offer.mjs';
 import { kinds, normalizeTerm } from '../domain/taxonomy.mjs';
-import { empty, field, finder, notice, partNo } from '../components.js';
+import { empty, field, finder, notice, partNo, referenceMatch } from '../components.js';
 import {
   deskTabs,
   typedPrice,
@@ -21,6 +21,7 @@ import {
 } from '../supplier-components.js';
 import { gate } from './supplier.js';
 
+/** @param {ReturnType<typeof html>|string} [more] */
 const input = (name, value, more = '') =>
   html`<input class="input" id="${name}" name="${name}" autocomplete="off" aria-describedby="${name}-h ${name}-e" value="${value}" ${more} />`;
 const cars = v => pickedCars(v.cars).map(c => c.id);
@@ -114,9 +115,9 @@ export async function addPart(ctx) {
         <h1>${t.desk.which}</h1>
         <p class="muted">${t.desk.whichSub}</p>
         ${finder(q)}
-        ${items.length ? html`<ul class="rows">${items.map(p => html`<li><a class="partrow" href="/supplier/parts/add?part=${p.id}">${partPhoto(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${p.manufacturer} ${partNo(p)}<br />${describe(p.description)}</p></div></a></li>`)}</ul>` : ''}
+        ${items.length ? html`<ul class="rows">${items.map(p => html`<li><a class="partrow" href="/supplier/parts/add?part=${p.id}">${partPhoto(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${p.manufacturer} ${partNo(p)}<br />${describe(p.description)}</p>${referenceMatch(p.matchedReference)}</div></a></li>`)}</ul>` : ''}
         ${q && !items.length ? html`<p><strong>${t.noneFor(q)}</strong></p>` : ''}
-        ${q ? html`<a class="btn plain" href="/supplier/parts/add?${new URLSearchParams({ new: 1, number })}">${icon('plus')}${t.desk.newPart}</a>` : ''}
+        ${q ? html`<a class="btn plain" href="/supplier/parts/add?${new URLSearchParams({ new: '1', number })}">${icon('plus')}${t.desk.newPart}</a>` : ''}
       </div>`,
       mount(root) {
         $('.finder', root).addEventListener('submit', e => {
@@ -219,7 +220,8 @@ export async function editPart(ctx) {
       <h1>${t.desk.edit}</h1>
       <p><strong class="state ${state}">${t.desk[state]}</strong> <span class="muted">${t.condition[o.condition]}</span></p>
       <br />
-      <form class="stack" novalidate>
+      <!-- Reloads must show the fetched offer, including its stock and fitment revisions. -->
+      <form class="stack" data-no-draft novalidate>
         ${partBrief(o)}
         <div data-fix></div>
         ${against.length ? notice('', t.desk.ruledOut(against.join(t.comma))) : ''}
@@ -252,6 +254,7 @@ export async function editPart(ctx) {
             await api.saveOffer(o.id, {
               version: o.version,
               seen: o.onHand,
+              fitRevision: o.fitRevision,
               price: v.price,
               stock: v.stock,
               fits: cars(v),

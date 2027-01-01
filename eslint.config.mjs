@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['prototypes/**', 'packages/assets/**', 'node_modules/**'] },
+  { ignores: ['prototypes/**', 'packages/assets/**', 'node_modules/**', 'dist/**'] },
   js.configs.recommended,
   {
     rules: {
@@ -13,7 +13,17 @@ export default [
     },
   },
   { files: ['**/*.mjs'], languageOptions: { globals: globals.node } },
-  { files: ['apps/web/public/**/*.js'], languageOptions: { globals: globals.browser } },
+  {
+    files: [
+      'apps/web/public/**/*.js',
+      'scripts/studio/*.js',
+      'apps/demo/*.js',
+      'apps/demo/engine.mjs',
+      'apps/demo/test.mjs',
+      'apps/demo/stand-ins/crypto.mjs',
+    ],
+    languageOptions: { globals: globals.browser },
+  },
   { files: ['apps/web/public/sw.js'], languageOptions: { globals: globals.serviceworker } },
   {
     files: ['apps/web/public/**', 'packages/domain/src/**'],

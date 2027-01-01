@@ -1,3 +1,4 @@
+import { usdText } from '../../../packages/domain/src/money.mjs';
 import { kinds } from '../../../packages/domain/src/taxonomy.mjs';
 import { guide } from '../../../packages/domain/src/guide.mjs';
 import { photoOf } from '../../../packages/domain/src/car-photo.mjs';
@@ -17,7 +18,7 @@ const pages = {
   },
   '/services': {
     title: 'ميكانيسيان، ونش، كهربجي سيارات',
-    says: 'خدمات لسيارتك حسب المنطقة. حكيناهن وتأكّدنا من أرقامن قبل ما نحطّن.',
+    says: 'فتّش عَ خدمة لسيارتك حسب المنطقة. اتّصل بالمحل لتتأكّد من الموعد والكلفة.',
   },
   '/lights': {
     title: 'شو يعني هاللمبة عالتابلو؟',
@@ -25,17 +26,17 @@ const pages = {
   },
   '/roadside': {
     title: 'علقت عالطريق؟',
-    says: 'أرقام الطوارئ بلبنان، شو تعمل بأول دقيقة، ومين بيجي لعندك.',
+    says: 'أرقام الطوارئ بلبنان وخطوات للسلامة. التطبيق ما بيبعت ونش أو فريق إنقاذ.',
   },
 };
-const dollars = minor => (Number(minor) / 100).toFixed(2);
+const dollars = minor => usdText(minor, { fixed: true });
 const ltr = s => `\u2066${s}\u2069`;
 const escape = s =>
   String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const share = name => `/img/share/${name}.jpg`;
 
 /** The lines of a page's head. `origin` makes its addresses whole, which chats and search engines insist on. */
-export function renderHead({ title, says, image, path, product, hidden }, origin) {
+export function renderHead({ title, says, image, path = null, product = null, hidden }, origin) {
   const name = title.includes('961 Auto Parts') ? title : `${title} | ${BRAND}`,
     meta = (key, value, kind = 'property') => `<meta ${kind}="${key}" content="${escape(value)}" />`;
   return [
@@ -94,8 +95,10 @@ export function createPageHeads({ shop, book }) {
               url: origin + path,
               priceCurrency: low.currency,
               lowPrice: dollars(low.unitMinor),
-              highPrice: dollars(p.offers.at(-1).unitMinor),
-              offerCount: p.offers.length,
+              highPrice: dollars(p.highMinor ?? p.offers.at(-1).unitMinor),
+              offerCount: p.groups
+                ? Object.values(p.groups).reduce((n, g) => n + g.offers, 0)
+                : p.offers.length,
               availability: 'https://schema.org/InStock',
             },
           }),
@@ -160,6 +163,6 @@ export function createPageHeads({ shop, book }) {
     robots: (origin, demo) =>
       demo
         ? 'User-agent: *\nDisallow: /\n'
-        : `User-agent: *\nDisallow: /admin\nDisallow: /supplier\nDisallow: /order\nDisallow: /garage\nDisallow: /car/\nDisallow: /v1/me\nSitemap: ${origin}/sitemap.xml\n`,
+        : `User-agent: *\nDisallow: /admin\nDisallow: /supplier\nDisallow: /order\nDisallow: /garage\nDisallow: /requests\nDisallow: /car/\nDisallow: /v1/me\nSitemap: ${origin}/sitemap.xml\n`,
   };
 }

@@ -1,4 +1,10 @@
 // Evidence is supplied by a trusted catalog repository, not by the customer.
+/**
+ * @typedef {{partId:string,variantId:string,active:boolean,reviewed:boolean,source:string,revision:string,status:'verified'|'incompatible'}} Evidence
+ * @param {string} partId
+ * @param {string} variantId
+ * @param {Evidence[]} evidence
+ */
 export function resolveFitment(partId, variantId, evidence) {
   if (
     typeof partId !== 'string' ||
@@ -28,7 +34,9 @@ export function resolveFitment(partId, variantId, evidence) {
     evidence: relevant.map(e => ({ source: e.source, revision: e.revision, status: e.status })),
   };
 }
-/** Reviewed evidence decides. A supplier's word only fills a silence, and never settles a contradiction. */
+/** Reviewed evidence decides. A supplier's word only fills a silence, and never settles a contradiction.
+ * @param {ReturnType<typeof resolveFitment>} resolved @param {boolean} claimed
+ */
 export function fitWithClaim(resolved, claimed) {
   return resolved.status === 'unknown' && !resolved.requiresReview && claimed ? 'claimed' : resolved.status;
 }

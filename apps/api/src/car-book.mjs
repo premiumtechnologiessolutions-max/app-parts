@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { checkEntry, checkReminder, parseKm, today } from '../../../packages/domain/src/car-book.mjs';
+import { expenseMethods } from './expenses.mjs';
 import { calendar } from './car-calendar.mjs';
 
 const lebanon = `AT TIME ZONE 'Asia/Beirut'`;
@@ -18,11 +19,12 @@ const refuse = e => {
     throw new ServiceError('KM_BACKWARDS', 422, { km: 'KM_BACKWARDS', ...near(e.detail) });
   const known = {
     P0002: ['NOT_FOUND', 404],
+    AP010: ['INSTALLATION_RECORDED', 409],
     22023: ['INVALID_DAY', 422],
     22008: ['INVALID_DAY', 422],
     54000: ['BOOK_FULL', 409],
   }[e.code];
-  if (known) throw new ServiceError(...known);
+  if (known) throw ServiceError.fromTuple(known);
   throw e;
 };
 const near = detail => {
@@ -56,6 +58,7 @@ export function createCarBook(client) {
     return row;
   };
   return {
+    ...expenseMethods(ask, mustBe),
     async book(ctx, id) {
       const { odometer, reminders } = await car(ctx, id);
       const [entries, spent, [shared]] = await Promise.all([
@@ -66,18 +69,27 @@ export function createCarBook(client) {
           [id],
         ),
         ask(
-          `SELECT extract(year FROM performed_at ${lebanon})::int AS year,topic,sum(cost_minor)::int AS cost
+          `SELECT extract(year FROM performed_at ${lebanon})::int AS year,topic,sum(cost_minor)::bigint AS cost
            FROM maintenance_records WHERE vehicle_id=$1 AND cost_minor>0 GROUP BY 1,2 ORDER BY 1 DESC,3 DESC`,
           [id],
         ),
         ask('SELECT token FROM car_shares WHERE vehicle_id=$1', [id]),
       ]);
-      return { odometer, reminders, entries, spent, share: shared?.token ?? null };
+      return {
+        odometer,
+        reminders,
+        entries,
+        spent: spent.map(x => ({
+          ...x,
+          cost: Number.isSafeInteger(Number(x.cost)) ? Number(x.cost) : x.cost,
+        })),
+        share: shared?.token ?? null,
+      };
     },
     async addEntry(ctx, id, input) {
       const { value: v, errors } = checkEntry(input ?? {}, today());
       first(errors);
-      const [row] = await ask('SELECT add_car_entry($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id', [
+      const args = [
         ctx.accountId,
         mustBe(id),
         v.topic,
@@ -88,7 +100,14 @@ export function createCarBook(client) {
         v.cost,
         v.everyKm,
         v.everyMonths,
-      ]);
+      ];
+      const [row] =
+        input.orderId === undefined
+          ? await ask('SELECT add_car_entry($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id', args)
+          : await ask('SELECT add_order_installation($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id', [
+              ...args,
+              mustBe(input.orderId),
+            ]);
       return row;
     },
     async removeEntry(ctx, id, entry) {

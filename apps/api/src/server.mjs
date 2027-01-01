@@ -6,7 +6,7 @@ const SLOW = 1000; // milliseconds after which an answer is worth a line in the 
 /** `version` is what is running, so that anyone can see which release is live. */
 export function createApi({
   logger = console,
-  route = async () => null,
+  route = async _req => null,
   ready = null,
   site = null,
   version = null,

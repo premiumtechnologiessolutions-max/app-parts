@@ -1,5 +1,6 @@
 // The page itself comes from the network, so a release is live on the next load. Everything it names is kept.
 const CACHE = 'shell-3';
+const offlineModules = [/* offline modules */];
 const PATIENCE = 2500; // how long a weak signal may hold up a page we already have
 // The first visit is not seen by a worker it has only just installed, so the page is fetched once more to keep it.
 self.addEventListener('install', e => {
@@ -21,13 +22,15 @@ self.addEventListener('activate', e =>
 const pathOf = request => new URL(request.url).pathname;
 /** Keeps a page once everything it names is here, so that what is kept always opens whole. Then drops older releases. */
 async function keep(res) {
-  if (!res.ok) return;
+  // Only a public, generic head may be used as the offline home page.
+  if (!res.ok || new URL(res.url).pathname !== '/') return;
   const cache = await caches.open(CACHE),
     named = [...new Set((await res.clone().text()).match(/\/r\/[\w-]+\/[^"]+/g) ?? [])];
   if (!named.length) return;
-  await Promise.all(named.map(async path => (await cache.match(path)) ?? cache.add(path)));
-  await cache.put('/', res);
   const release = named[0].split('/')[2];
+  const paths = new Set([...named, ...offlineModules.filter(p => p.startsWith('/r/' + release + '/'))]);
+  await Promise.all([...paths].map(async path => (await cache.match(path)) ?? cache.add(path)));
+  await cache.put('/', res);
   for (const k of await cache.keys()) {
     const [, r, of] = pathOf(k).split('/');
     if (r === 'r' && of !== release) await cache.delete(k);
@@ -62,6 +65,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || origin !== location.origin) return;
   // Everything else goes straight to the network. Customer data is never cached.
   if (e.request.mode === 'navigate') {
+    if (pathname === '/markets' || pathname.startsWith('/markets/')) return;
     if (!pathname.startsWith('/v1/') && !pathname.startsWith('/health/')) e.respondWith(page(e));
   } else if (/^\/(r|img|fonts)\//.test(pathname)) e.respondWith(asset(e, pathname));
 });

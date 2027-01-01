@@ -14,7 +14,7 @@ const allowed = (input, keys) =>
 const cars = list => (Array.isArray(list) && list.length <= maxCars && list.every(isUuid) ? list : null);
 const version = v => Number.isInteger(v) && v >= 0 && v <= 2147483647;
 function refuse(e, map) {
-  if (map[e.code]) throw new ServiceError(...map[e.code]);
+  if (map[e.code]) throw ServiceError.fromTuple(map[e.code]);
   throw e;
 }
 const check = ({ value, errors }) => {
@@ -86,13 +86,14 @@ export function createSupplierDesk(client) {
       if (!r.rows[0]) throw new ServiceError('NOT_FOUND', 404);
       const o = r.rows[0];
       const said = await client.query(
-        `SELECT ${carFields},EXISTS(SELECT 1 FROM fitment_evidence e WHERE e.part_id=f.part_id AND e.variant_id=f.variant_id AND e.active AND e.reviewed AND e.status='incompatible') AS "ruledOut"
+        `SELECT ${carFields},v.profile,EXISTS(SELECT 1 FROM fitment_evidence e WHERE e.part_id=f.part_id AND e.variant_id=f.variant_id AND e.active AND e.reviewed AND e.status='incompatible') AS "ruledOut"
          FROM supplier_fitment f JOIN vehicle_variants v ON v.id=f.variant_id WHERE f.organization_id=$1 AND f.part_id=$2 ORDER BY v.make,v.model,v.model_year,v.id`,
         [o.organizationId, o.partId],
       );
       return {
         ...present(o),
         fits: said.rows,
+        fitRevision: said.rows.map(row => row.id),
       };
     },
     /** Puts a part on sale: one from the catalogue (`partId`) or one the supplier describes (`part`). */
@@ -146,7 +147,8 @@ export function createSupplierDesk(client) {
       if (!isUuid(id)) throw new ServiceError('NOT_FOUND', 404);
       const fits = cars(input?.fits);
       if (
-        !allowed(input, ['version', 'seen', 'price', 'stock', 'fits']) ||
+        !allowed(input, ['version', 'seen', 'price', 'stock', 'fits', 'fitRevision']) ||
+        (input.fitRevision !== undefined && !cars(input.fitRevision)) ||
         !version(input.version) ||
         !version(input.seen) ||
         !fits
@@ -154,7 +156,7 @@ export function createSupplierDesk(client) {
         throw new ServiceError('INVALID_OFFER', 400);
       const { price, stock } = check(checkOffer(input));
       try {
-        const r = await client.query('SELECT save_supplier_offer($1,$2,$3,$4,$5,$6,$7) AS version', [
+        const r = await client.query('SELECT save_supplier_offer($1,$2,$3,$4,$5,$6,$7,$8) AS version', [
           ctx.accountId,
           id,
           input.version,
@@ -162,6 +164,7 @@ export function createSupplierDesk(client) {
           stock,
           input.seen,
           fits,
+          input.fitRevision ?? null,
         ]);
         return { id, version: r.rows[0].version };
       } catch (e) {

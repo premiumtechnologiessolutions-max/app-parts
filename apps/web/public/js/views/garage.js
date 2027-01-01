@@ -1,3 +1,8 @@
+import { specification, choicesFor } from '../specification.js';
+import { forgetSessionForms } from '../memory.js';
+import { removeQuotes } from '../quote-storage.js';
+import { clearPhoto } from '../owner-photo.js';
+import { photoControls, mountPhotos } from '../photo-controls.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -15,8 +20,8 @@ export async function garage({ reload }) {
     body: html`<div class="wrap narrow"><div class="head"><h1>${t.yourGarage}</h1>${cars.length ? html`<a class="btn sm" href="/garage/add">${t.addCar}</a>` : ''}</div>
   ${
     cars.length
-      ? html`<ul class="cars">${cars.map(
-          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c)}<a class="btn plain wide" href="/garage/${c.id}">${icon('pen')}${t.history}</a><div class="actions">
+      ? html`<a class="textlink" href="/requests">${store.lang === 'ar' ? 'طلبات القطع والردود' : 'Part requests and replies'}</a><ul class="cars">${cars.map(
+          c => html`<li class="carcard"><div class="mycar">${carLabel(c)}</div>${carPhoto(c, { personal: true })}${photoControls(c.id)}${specification(c)}<a class="btn plain wide" href="/garage/${c.id}">${icon('pen')}${t.history}</a><div class="actions">
    ${store.car?.id === c.id ? html`<span class="fit verified">${icon('check')}${t.active}</span>` : html`<button class="textlink" type="button" data-use="${c.id}">${t.use}</button>`}<button class="textlink" type="button" data-remove="${c.id}">${t.remove}</button></div></li>`,
         )}</ul><p class="small muted section">${t.photoNote}</p>`
       : empty(
@@ -32,6 +37,7 @@ export async function garage({ reload }) {
       : html`<div class="section">${otherPhone(cars.length > 0)}</div>`
   }</div>`,
     mount(root) {
+      mountPhotos(root, reload);
       const click = async e => {
         const use = e.target.closest('[data-use]'),
           rm = e.target.closest('[data-remove]');
@@ -42,6 +48,8 @@ export async function garage({ reload }) {
         if (rm && (await confirmBox(t.removeSure, t.remove))) {
           try {
             await api.removeCar(rm.dataset.remove);
+            clearPhoto(rm.dataset.remove);
+            removeQuotes(rm.dataset.remove);
             await refreshMe();
             toast(t.removed);
             reload();
@@ -77,6 +85,9 @@ function mountOtherPhone(box) {
     busy($('.btn:not([data-make])', form), async () => {
       try {
         await api.join(form.code.value.trim().slice(0, 60));
+        forgetSessionForms();
+        store.contact = {};
+        store.people = [];
         store.car = null;
         location.assign('/garage'); // everything this page knows is about someone else now
       } catch (err) {
@@ -106,7 +117,7 @@ export async function addCar({ query, go }) {
   const makeName = m => name(m.make, m.makeAr),
     modelName = m => name(m.model, m.modelAr);
   const [title, body] = !make
-    ? [t.make, picks(makes.map(m => [step({ make: m.make }), makeName(m)]).sort(byName))]
+    ? [t.make, picks(makes.map(m => [step({ make: m.make }), makeName(m), null, m.make]).sort(byName))]
     : !model
       ? [
           t.model,
@@ -125,7 +136,7 @@ export async function addCar({ query, go }) {
             ),
           ]
         : !car
-          ? [t.engine, picks(choices.map(v => [step({ engine: v.engine }), t.engineSize(v.engine)]))]
+          ? [t.engine, choicesFor(choices, step)]
           : [t.lastStep, carForm(car)];
   const so = [make && makeName(make), model && modelName(model), year].filter(Boolean).join(' ');
   return {
@@ -140,7 +151,7 @@ export async function addCar({ query, go }) {
               ${icon('search')}<input class="input" type="search" data-find maxlength="40" autocomplete="off" aria-label="${t.findCar}" placeholder="${t.findCar}" />
             </div>`
       }
-      <div data-picks>${body}</div>
+      <div data-picks>${body}</div><a class="textlink photo-note" href="/photos">${store.lang === 'ar' ? 'صور الموديلات ومصادرها · السنة والشكل ممكن يختلفوا' : 'Model photo credits · years and trims may differ'}</a>
       ${
         query.size
           ? html`<a class="textlink" href="${undo()}" data-undo>${t.back}</a>`
@@ -163,7 +174,7 @@ export async function addCar({ query, go }) {
                 `${makeName(m)} ${modelName(x)}`,
                 { make: m.make, ...x },
               ]
-            : [step({ make: m.make }), makeName(m)],
+            : [step({ make: m.make }), makeName(m), null, m.make],
         );
         $('[data-picks]', root).innerHTML = !e.target.value.trim()
           ? body.s
@@ -171,18 +182,28 @@ export async function addCar({ query, go }) {
             ? picks(found).s
             : html`<p class="section" role="status">${t.findCarNone}</p>`.s;
       });
+      const savePhoto = mountPhotos(root);
       $('form', root)?.addEventListener('submit', e => {
         e.preventDefault();
         const { nick, engine } = e.target;
-        busy($('.btn', e.target), async () => {
+        const tools = e.target.querySelector('.photo-tools');
+        busy($('[type=submit]', e.target), async () => {
+          tools.inert = true;
           try {
             const c = await api.addCar(car.id, { nickname: nick.value.trim(), engine: engine?.value });
             await refreshMe();
             store.car = c.id;
-            await go('/', { replace: true });
-            toast(t.carSaved);
+            const warning = savePhoto(c.id);
+            const search = query.get('search')?.slice(0, 80),
+              kind = query.get('partKind');
+            await go(search ? '/parts?' + new URLSearchParams({ q: search, ...(kind && { kind }) }) : '/', {
+              replace: true,
+            });
+            toast(warning || t.carSaved, !!warning);
           } catch (err) {
             fail(err);
+          } finally {
+            tools.inert = false;
           }
         });
       });
@@ -191,7 +212,11 @@ export async function addCar({ query, go }) {
 }
 const carForm = car =>
   html`<form class="stack section">
-    ${carPhoto(car)}
+    <div class="new-car-photo">
+    ${car.profile?.chassis && !car.credit ? '' : html`<div data-photo-original>${carPhoto(car)}</div>`}
+    <img class="car real personal" data-photo-preview alt="${store.lang === 'ar' ? 'معاينة صورة سيّارتك' : 'Your car photo preview'}" hidden>
+    ${photoControls()}</div>
+    ${specification(car)}
     ${
       car.engine
         ? ''
@@ -206,5 +231,5 @@ const carForm = car =>
           )
     }
     ${field('nick', t.nick, html`<input class="input" id="nick" name="nick" maxlength="80" aria-describedby="nick-h" />`, t.nickHint)}
-    <button class="btn wide">${t.saveCar}</button>
+    <button type="submit" class="btn wide">${t.saveCar}</button>
   </form>`;

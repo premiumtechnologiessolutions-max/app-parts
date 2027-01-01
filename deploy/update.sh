@@ -9,14 +9,14 @@ main() {
   needs_site
   image=$(setting PROJECT)-app
   [ -n "${SKIP_PULL:-}" ] || git pull --ff-only
+  require_staff_key
   say 'Backup first'
   dc exec -T backup sh /backup.sh now
   docker tag "$image:current" "$image:previous"
   say 'New version'
   dc build -q prepare
   if dc up -d --remove-orphans && healthy; then
-    docker image prune -f >/dev/null
-    say "Updated: https://$(setting SITE)"
+    say "Updated $(setting PROJECT) on this host"
     echo "Running commit $(commit)"
   else
     dc logs --tail 40 prepare app

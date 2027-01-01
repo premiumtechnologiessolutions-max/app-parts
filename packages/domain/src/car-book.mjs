@@ -4,12 +4,17 @@ import { parseDollars } from './money.mjs';
 // The driver's own book about their car: what was done, what it cost, what comes next. Everything in it is their word.
 // Dates are days as people say them, YYYY-MM-DD in Lebanon, and are counted without hours or time zones.
 const DAY = 86400000;
+/** @param {string} day */
 const at = day => Date.parse(day + 'T00:00:00Z');
+/** @param {unknown} v @returns {v is string} */
 export const isDay = v =>
   typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(at(v)).toJSON()?.slice(0, 10) === v;
+/** @param {string} day @param {number} n */
 export const addDays = (day, n) => new Date(at(day) + n * DAY).toISOString().slice(0, 10);
+/** @param {string} from @param {string} to */
 export const daysBetween = (from, to) => Math.round((at(to) - at(from)) / DAY);
-/** The same day some months later. The 31st becomes the last day of a shorter month. */
+/** The same day some months later. The 31st becomes the last day of a shorter month.
+ * @param {string} day @param {number} n */
 export function addMonths(day, n) {
   const [y, m, d] = day.split('-').map(Number),
     last = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
@@ -200,15 +205,25 @@ export const papers = Object.freeze({
     words: ['تأمين', 'insurance', 'assurance', 'بوليصة'],
   },
 });
-export const isTopic = k => Object.hasOwn(topics, k);
-export const isPaper = k => Object.hasOwn(papers, k);
-export const planFor = k => topics[k] ?? papers[k] ?? topics.other;
-/** What an entry or a reminder is called: its own words when it has some. */
+/** @param {unknown} k @returns {k is keyof typeof topics} */
+export const isTopic = k => typeof k === 'string' && Object.hasOwn(topics, k);
+/** @param {unknown} k @returns {k is keyof typeof papers} */
+export const isPaper = k => typeof k === 'string' && Object.hasOwn(papers, k);
+/** @param {unknown} k */
+export const planFor = k =>
+  isTopic(k) ? topics[k] : isPaper(k) ? { ...papers[k], kinds: [], km: [] } : topics.other;
+/** What an entry or a reminder is called: its own words when it has some.
+ * @param {{topic:string,label?:string}} entry @param {'ar'|'en'} lang */
 export const nameOfTopic = ({ topic, label }, lang) => label || planFor(topic)[lang];
-/** The page of the book that a kind of part belongs on. */
-export const topicOfKind = kind => Object.keys(topics).find(k => topics[k].kinds.includes(kind)) ?? 'other';
+/** The page of the book that a kind of part belongs on.
+ * @param {string} kind */
+export const topicOfKind = kind =>
+  Object.entries(topics).find(([, t]) => t.kinds.some(k => k === kind))?.[0] ?? 'other';
 
-/** Where the odometer probably is now. Without two readings at least two weeks apart nothing is guessed. */
+/** Where the odometer probably is now. Without two readings at least two weeks apart nothing is guessed.
+ * @typedef {{readOn:string,km:number,perDay:number|null}} Odometer
+ * @typedef {{dueKm:number|null,dueOn:string|null,everyKm?:number|null,everyMonths?:number|null}} Reminder
+ * @param {Odometer|null} odometer @param {string} day */
 export function estimateKm(odometer, day) {
   if (!odometer) return null;
   const days = Math.min(180, Math.max(0, daysBetween(odometer.readOn, day)));
@@ -218,10 +233,20 @@ export function estimateKm(odometer, day) {
 /**
  * How close something is. `left` counts what will run out first, `ratio` is how much of the way is gone, and `on` is
  * the day it is expected, which is only a guess (`about`) when it comes from kilometres.
- */
+
+ * @param {Odometer|null} odometer @param {string} day */
+export const staleReading = (odometer, day) => !!odometer && daysBetween(odometer.readOn, day) > 60;
+/** @param {Reminder} reminder @param {Odometer|null} odometer @param {string} day */
 export function dueState(reminder, odometer, day) {
-  const now = estimateKm(odometer, day),
-    pace = odometer?.perDay || null;
+  // An old reading only proves a threshold already reached. Calendar dates still count.
+  const stale = staleReading(odometer, day);
+  const now =
+      stale && odometer
+        ? reminder.dueKm !== null && odometer.km >= reminder.dueKm
+          ? odometer
+          : null
+        : estimateKm(odometer, day),
+    pace = stale ? null : odometer?.perDay || null;
   const kmLeft = reminder.dueKm === null || !now ? null : reminder.dueKm - now.km,
     daysLeft = reminder.dueOn === null ? null : daysBetween(day, reminder.dueOn);
   const kmDays = kmLeft === null || !pace ? null : Math.ceil(kmLeft / pace);
@@ -230,13 +255,14 @@ export function dueState(reminder, odometer, day) {
       late ||
       (kmLeft !== null && kmLeft <= Math.max(500, (pace ?? 0) * 14)) ||
       (daysLeft !== null && daysLeft <= 14);
+  /** @param {number|null} left @param {number|null|undefined} whole */
   const gone = (left, whole) => (left === null || !whole ? 0 : 1 - left / whole);
   const byKm = gone(kmLeft, reminder.everyKm),
     byDays = gone(daysLeft, reminder.everyMonths ? reminder.everyMonths * 30.4 : reminder.dueOn ? 365 : 0);
   const kmFirst =
     kmLeft !== null && (daysLeft === null || (kmDays !== null ? kmDays < daysLeft : byKm >= byDays));
   return {
-    state: late ? 'late' : soon ? 'soon' : 'fine',
+    state: /** @type {keyof typeof order} */ (late ? 'late' : soon ? 'soon' : 'fine'),
     kmLeft,
     daysLeft,
     first: kmFirst ? 'km' : 'days',
@@ -246,7 +272,8 @@ export function dueState(reminder, odometer, day) {
   };
 }
 const order = { late: 0, soon: 1, fine: 2 };
-/** Reminders with their state, the most pressing first. */
+/** Reminders with their state, the most pressing first.
+ * @template {Reminder} T @param {T[]} reminders @param {Odometer|null} odometer @param {string} day */
 export const byUrgency = (reminders, odometer, day) =>
   reminders
     .map(r => ({ ...r, due: dueState(r, odometer, day) }))
@@ -259,12 +286,15 @@ const spoken = [...Object.entries(topics), ...Object.entries(papers)].flatMap(([
 );
 const known = vocabulary(spoken.flatMap(s => s.words)),
   exact = new Set(spoken.flatMap(s => s.words));
-const digits = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+/** @param {string} s */
+const digits = s => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+/** @type {[RegExp,number][]} */
 const dayWords = [
   [/^(?:اول|awwal|awal) (?:مبارح|امبارح|mbere7|mbereh|embere7)/, -2],
   [/^(?:مبارح|امبارح|mbere7|mbereh|mbareh|embere7|yesterday|hier)/, -1],
   [/^(?:اليوم|هلق|هلا|lyom|lyoum|elyom|today|halla2|hala2)(?= |$)/, 0],
 ];
+/** @type {[RegExp,number][]} */
 const units = [
   [/^(?:سنتين|sentein|santen)/, 24],
   [/^(?:سنه|سنين|سنوات|sene|sne|sneh|year|years|an|ans)(?= |$)/, 12],
@@ -280,7 +310,8 @@ const pounds = /^(?:ليره|ليرات|مليون|ملايين|ll|lbp|lira|lera
 const did =
   /^(?:غير(?:ت|نا|تلها|تلو)?|بدل(?:ت|نا)?|عمل(?:ت|نا|تلها)?|صلح(?:ت|نا)?|ركب(?:ت|نا)?|شحن(?:ت)?|عبي(?:ت|نا)?|حطي(?:ت|نا)?|كان|هيدا|السياره|سيارتي|ghay+a?r(?:e?t|na)?|bad+a?l(?:e?t|na)?|3mel(?:e?t|na)?|sal+a?[7h](?:e?t|na)?|rak+a?b(?:e?t|na)?|7at+(?:ay)?t|changed|replaced|fixed|did|the|my|car|j'ai|changé)$/;
 
-/** The words that were not a number, a day or a verb, spelled as they were typed. */
+/** The words that were not a number, a day or a verb, spelled as they were typed.
+ * @param {unknown} text @param {Set<string>} words */
 const nameOf = (text, words) =>
   String(text)
     .replace(/[،؛!؟?]/g, ' ')
@@ -292,8 +323,10 @@ const nameOf = (text, words) =>
 /**
  * Reads what was done, when, at how many kilometres and for how much, in any order and either alphabet. What it does
  * not understand it leaves out: the form shows every field, so the driver corrects a guess instead of finding it later.
- */
+
+ * @param {unknown} text @param {string} day */
 export function readLine(text, day) {
+  /** @type {{topic:string|null,label:string,km:number|null,cost:number|null,on:string|null,everyKm:number|null,everyMonths:number|null,yearSaid?:boolean}} */
   const out = { topic: null, label: '', km: null, cost: null, on: null, everyKm: null, everyMonths: null };
   const line = normalizeTerm(digits(String(text ?? '')).slice(0, 200))
     .replace(/[،؛!؟?]/g, ' ')
@@ -307,7 +340,8 @@ export function readLine(text, day) {
     .trim();
   const words = line.split(' ').filter(Boolean),
     used = new Set(),
-    rest = i => words.slice(i).join(' ');
+    rest = /** @param {number} i */ i => words.slice(i).join(' ');
+  /** @param {number} i @param {number} [n] */
   const take = (i, n = 1) => {
     for (let k = i; k < i + n; k++) used.add(k);
   };
@@ -325,7 +359,7 @@ export function readLine(text, day) {
       /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}|\d{4}))?$|^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(w);
     if (written) {
       const [d, m, y] = written.slice(1).filter((x, k) => (written[1] ? k < 3 : k > 2)),
-        make = year => `${year}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+        make = /** @param {number} year */ year => `${year}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
       const year = y ? (y.length === 2 ? 2000 + Number(y) : Number(y)) : Number(day.slice(0, 4));
       if (isDay(make(year))) {
         out.on = make(year);
@@ -371,8 +405,9 @@ export function readLine(text, day) {
   }
   // The longest name wins: "زيت فيتاس" is the gearbox, not an oil change.
   const left = words.map((w, i) => (used.has(i) ? '' : w)),
-    strip = w => (w.length > 4 ? w.replace(/^(?:ال|لل)/, '') : w),
+    strip = /** @param {string} w */ w => (w.length > 4 ? w.replace(/^(?:ال|لل)/, '') : w),
     plain = left.map(strip);
+  /** @param {string[]} list */
   const find = list =>
     spoken
       .filter(s => list.some((_, i) => s.words.every((x, k) => list[i + k] === x)))
@@ -389,8 +424,10 @@ export function readLine(text, day) {
     out.label = nameOf(text, new Set(left.filter(w => w && w !== '$' && !paid.test(w) && !did.test(w))));
   // A paper is about the day it ends, so a day without a year is the next one. Work was done on the last one.
   if (out.on && !out.yearSaid) {
-    const year = Number(out.on.slice(0, 4)),
-      move = y => (isDay(y + out.on.slice(4)) ? y + out.on.slice(4) : out.on);
+    const date = out.on,
+      year = Number(date.slice(0, 4));
+    /** @param {number} y */
+    const move = y => (isDay(y + date.slice(4)) ? y + date.slice(4) : date);
     if (isPaper(out.topic) && out.on < day) out.on = move(year + 1);
     if (!isPaper(out.topic) && out.on > day) out.on = move(year - 1);
   }
@@ -400,16 +437,21 @@ export function readLine(text, day) {
 
 // ---- What the forms check, here and on the server
 
+/** @param {unknown} v @param {number} min @param {number} max */
 const whole = (v, min, max) => {
   const n = typeof v === 'number' ? v : Number(digits(String(v ?? '')).replace(/[\s,٬.]/g, '') || NaN);
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 };
+/** @param {unknown} v */
 const blank = v => v === undefined || v === null || String(v).trim() === '';
+/** @param {unknown} v */
 export const parseKm = v => whole(v, 0, 2000000);
-/** One entry. Kilometres, cost and "again in" may be left out; what is there must be right. */
+/** One entry. Kilometres, cost and "again in" may be left out; what is there must be right.
+ * @param {Record<string, unknown>} input @param {string} day */
 export function checkEntry(input, day) {
   const { topic, label, note, on, km, cost, everyKm, everyMonths } = input,
-    errors = {};
+    errors = /** @type {Record<string,string>} */ ({});
+  /** @param {string} name @param {unknown} v @param {(v:unknown)=>number|null} read @param {string} code */
   const optional = (name, v, read, code) => {
     if (blank(v)) return null;
     const value = read(v);
@@ -440,10 +482,11 @@ export function checkEntry(input, day) {
   if (value.everyKm && value.km === null) errors.km ??= 'KM_FOR_REMINDER';
   return { value, errors };
 }
-/** A reminder set by hand: a paper's last day, or anything else at a day or a number of kilometres. */
+/** A reminder set by hand: a paper's last day, or anything else at a day or a number of kilometres.
+ * @param {Record<string, unknown>} input @param {string} day */
 export function checkReminder(input, day) {
   const { topic, label, dueOn, dueKm, everyMonths, cost } = input,
-    errors = {},
+    errors = /** @type {Record<string,string>} */ ({}),
     paper = isPaper(topic);
   const value = {
     topic: paper || isTopic(topic) ? topic : null,
@@ -473,7 +516,8 @@ export function checkReminder(input, day) {
   return { value, errors };
 }
 
-/** Before the rain and before the heat, a short round of the car. Null in between. */
+/** Before the rain and before the heat, a short round of the car. Null in between.
+ * @param {string} day */
 export function season(day) {
   const month = Number(day.slice(5, 7));
   if (month >= 11 || month <= 2)

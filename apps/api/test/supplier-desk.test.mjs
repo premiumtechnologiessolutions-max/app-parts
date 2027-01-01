@@ -74,7 +74,13 @@ test('a second offer for the same part leads to the first one', async () => {
 test('an edit says what it was based on, and held stock is protected', async () => {
   const edit = { version: 1, seen: 3, price: '10', stock: '1', fits: [] };
   const { save } = createSupplierDesk(untouched);
-  for (const change of [{ seen: undefined }, { version: -1 }, { fits: 'all' }, { unitMinor: 1 }])
+  for (const change of [
+    { seen: undefined },
+    { version: -1 },
+    { fits: 'all' },
+    { fitRevision: [42] },
+    { unitMinor: 1 },
+  ])
     await assert.rejects(save(ctx, id, { ...edit, ...change }), { status: 400 });
   await assert.rejects(createSupplierDesk(failing('AP003')).save(ctx, id, edit), {
     status: 422,

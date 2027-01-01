@@ -1,3 +1,4 @@
+import { openingPageSize, openings } from './visits.mjs';
 import { ServiceError } from './service-error.mjs';
 import { isUuid } from './shop.mjs';
 import { governorates } from '../../../packages/domain/src/contact.mjs';
@@ -16,22 +17,37 @@ export function createPlaces(client) {
     /** Only places an admin has called. The ones that come to the car, then the ones open day and night, lead. */
     async list(query) {
       const kind = query.get('kind') || null,
-        governorate = query.get('governorate') || null;
-      if ((kind && !isService(kind)) || (governorate && !governorates.includes(governorate)))
+        governorate = query.get('governorate') || null,
+        requestedPage = query.get('page') ?? '1';
+      if (
+        (kind && !isService(kind)) ||
+        (governorate && !governorates.includes(governorate)) ||
+        !/^[1-9]\d{0,4}$/.test(requestedPage)
+      )
         throw new ServiceError('INVALID_FILTER', 400);
+      const page = Number(requestedPage);
       const [found, kinds] = await Promise.all([
         client.query(
-          `SELECT id,kinds,name,governorate,area,phone,comes,always,to_char(checked_at AT TIME ZONE 'Asia/Beirut','YYYY-MM-DD') AS "checkedOn"
+          `SELECT ${openings}, id,kinds,name,governorate,area,phone,comes,always,to_char(checked_at AT TIME ZONE 'Asia/Beirut','YYYY-MM-DD') AS "checkedOn"
            FROM service_places WHERE state='listed' AND ($1::text IS NULL OR $1=ANY(kinds)) AND ($2::text IS NULL OR governorate=$2)
-           ORDER BY comes DESC,always DESC,checked_at DESC,id LIMIT ${PAGE}`,
-          [kind, governorate],
+           ORDER BY comes DESC,always DESC,checked_at DESC,id LIMIT ${PAGE + 1} OFFSET $3`,
+          [kind, governorate, (page - 1) * PAGE],
         ),
         client.query(
           `SELECT k AS kind,count(*)::int AS n FROM service_places,unnest(kinds) k WHERE state='listed' AND ($1::text IS NULL OR governorate=$1) GROUP BY k`,
           [governorate],
         ),
       ]);
-      return { places: found.rows, kinds: Object.fromEntries(kinds.rows.map(r => [r.kind, r.n])) };
+      return {
+        places: found.rows.slice(0, PAGE).map(({ openings, ...p }) => ({
+          ...p,
+          openings: openings.slice(0, openingPageSize),
+          moreOpenings: openings.length > openingPageSize,
+        })),
+        kinds: Object.fromEntries(kinds.rows.map(r => [r.kind, r.n])),
+        page,
+        more: found.rows.length > PAGE,
+      };
     },
     async suggest(ctx, input) {
       const { value: v, errors } = checkPlace(input ?? {});

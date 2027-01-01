@@ -1,5 +1,7 @@
 // Per-device conveniences only. Anything that matters lives on the server.
+const fallback = new Map();
 const read = (k, d) => {
+  if (fallback.has(k)) return fallback.get(k) ?? d;
   try {
     return localStorage.getItem('ap.' + k) ?? d;
   } catch {
@@ -8,9 +10,10 @@ const read = (k, d) => {
 };
 const write = (k, v) => {
   try {
+    fallback.delete(k);
     v == null ? localStorage.removeItem('ap.' + k) : localStorage.setItem('ap.' + k, v);
   } catch {
-    /* private mode */
+    fallback.set(k, v);
   }
 };
 const parsed = (k, d) => {
@@ -32,6 +35,12 @@ export const store = {
   },
   set sound(on) {
     write('sound', on ? 'on' : 'off');
+  },
+  get large() {
+    return read('large', '0') === '1';
+  },
+  set large(v) {
+    write('large', v ? '1' : '0');
   },
   get lang() {
     return read('lang', 'ar') === 'en' ? 'en' : 'ar';
@@ -62,14 +71,16 @@ export const store = {
   },
   /** The driver's own people, kept on the phone too: their numbers are needed most where there is no signal. */
   get people() {
-    return parsed('people', []);
+    const value = parsed('people', []);
+    return Array.isArray(value) ? value : [];
   },
   set people(v) {
     write('people', JSON.stringify(v));
   },
   /** What was ticked on the round before a season, for one car and one season. */
   round(key) {
-    return parsed('rounds', {})[key] ?? [];
+    const entries = parsed('rounds', {})[key];
+    return Array.isArray(entries) ? entries : [];
   },
   setRound(key, done) {
     const rounds = Object.entries(parsed('rounds', {})).filter(([k]) => k !== key);

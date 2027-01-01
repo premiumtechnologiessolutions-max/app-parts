@@ -1,0 +1,17 @@
+# Use only through lib.sh with the 961-private project. The host's HTTPS proxy owns 80 and 443.
+services:
+  web:
+    profiles: [disabled]
+    ports: !reset []
+  app:
+    ports: ['127.0.0.1:19610:3000']
+    cpus: 1.0
+  db:
+    mem_limit: 1g
+    cpus: 1.0
+  prepare:
+    mem_limit: 512m
+    cpus: 1.0
+  backup:
+    mem_limit: 256m
+    cpus: 0.5

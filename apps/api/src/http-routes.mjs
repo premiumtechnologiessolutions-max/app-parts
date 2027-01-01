@@ -18,7 +18,7 @@ export const asFile = (type, text) => ({ [Symbol.for('file')]: { type, text } })
 const flood = { name: 'flood', perMinute: 1200 };
 const extra = { 413: { Connection: 'close' }, 429: { 'Retry-After': '60' } };
 
-export function createRoutes({ authenticate, limit = () => true, routes }) {
+export function createRoutes({ authenticate, limit = (_req, _rule, _who) => true, routes }) {
   const table = routes.map(r => ({
     ...r,
     pattern: new RegExp('^' + r.path.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'),
@@ -46,7 +46,7 @@ export function createRoutes({ authenticate, limit = () => true, routes }) {
       if (byAccount && route.limit) guard(route.limit, ctx.accountId);
       const body =
         ['POST', 'PUT', 'PATCH'].includes(req.method) && route.body !== false
-          ? await readJson(req)
+          ? await readJson(req, route.maxBytes)
           : undefined;
       const out = await route.handle({
         ctx,
@@ -59,7 +59,7 @@ export function createRoutes({ authenticate, limit = () => true, routes }) {
       const file = out?.[Symbol.for('file')];
       if (file) return { status: 200, headers: { 'Content-Type': file.type }, text: file.text };
       const headers = out?.[Symbol.for('headers')];
-      return { status: route.status ?? 200, headers, body: { data: headers ? out.data : out } };
+      return { status: route.status ?? 200, headers, body: { data: (headers ? out.data : out) ?? null } };
     } catch (e) {
       if (e instanceof ServiceError) return fail(e.status, e.code, extra[e.status], e.fields);
       throw e;

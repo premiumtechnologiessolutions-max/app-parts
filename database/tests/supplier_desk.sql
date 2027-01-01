@@ -14,7 +14,8 @@ BEGIN
  IF (SELECT (s.status,p.added_by=org) FROM supplier_offers s JOIN parts p ON p.id=s.part_id WHERE s.id=o) IS DISTINCT FROM ('active'::text,true) THEN RAISE EXCEPTION 'part not on sale, or not marked as the supplier''s'; END IF;
  BEGIN PERFORM publish_supplier_offer(gen_random_uuid(),seller,org,NULL,'tyre','DESK MAKER','ab 12','Synthetic','new',900,1,'{}'); RAISE EXCEPTION 'listed twice';
  EXCEPTION WHEN SQLSTATE 'AP002' THEN GET STACKED DIAGNOSTICS d=PG_EXCEPTION_DETAIL; IF d<>o::text THEN RAISE EXCEPTION 'wrong twin'; END IF; END;
- PERFORM publish_supplier_offer(u,seller,org,NULL,'tyre','desk maker','AB12','Synthetic','used',500,1,ARRAY[c1]);
+ PERFORM publish_supplier_offer(u,seller,org,NULL,'tyre','desk maker','AB12','Synthetic','used',500,1,'{}');
+ IF NOT EXISTS(SELECT FROM supplier_fitment WHERE organization_id=org AND variant_id=c1) THEN RAISE EXCEPTION 'second offer erased fitment'; END IF;
  IF (SELECT count(DISTINCT part_id) FROM supplier_offers WHERE id IN (o,u))<>1 THEN RAISE EXCEPTION 'one part became two'; END IF;
  IF EXISTS(SELECT 1 FROM fitment_evidence WHERE variant_id IN (c1,c2)) THEN RAISE EXCEPTION 'a claim became evidence'; END IF;
 
@@ -24,7 +25,10 @@ BEGIN
  BEGIN PERFORM save_supplier_offer(seller,o,1,1100,1,3,'{}'); RAISE EXCEPTION 'sold stock taken away'; EXCEPTION WHEN SQLSTATE 'AP003' THEN NULL; END;
  BEGIN PERFORM save_supplier_offer(seller,o,1,1100,5,4,'{}'); RAISE EXCEPTION 'wrote over stock it had not seen'; EXCEPTION WHEN serialization_failure THEN NULL; END;
  BEGIN PERFORM save_supplier_offer(other,o,1,1100,5,3,'{}'); RAISE EXCEPTION 'outsider changed a price'; EXCEPTION WHEN no_data_found THEN NULL; END;
- v:=save_supplier_offer(seller,o,1,1100,5,3,ARRAY[c2]);
+ v:=save_supplier_offer(seller,o,1,1100,5,3,ARRAY[c2],ARRAY[c1]);
+ BEGIN PERFORM save_supplier_offer(seller,u,1,550,1,1,'{}',ARRAY[c1]); RAISE EXCEPTION 'sibling erased an edit'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN PERFORM save_supplier_offer(seller,u,1,550,1,1,'{}'); RAISE EXCEPTION 'legacy client erased an edit'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ IF (SELECT unit_minor FROM supplier_offers WHERE id=u)<>500 THEN RAISE EXCEPTION 'partial price save'; END IF;
  IF v<>2 OR save_supplier_offer(seller,o,2,1100,5,5,ARRAY[c2])<>2 THEN RAISE EXCEPTION 'version should move only with price or stock'; END IF;
  IF (SELECT array_agg(variant_id) FROM supplier_fitment WHERE organization_id=org)<>ARRAY[c2] THEN RAISE EXCEPTION 'cars not replaced'; END IF;
  v:=change_offer_status(seller,org,o,2,'paused');

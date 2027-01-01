@@ -1,3 +1,4 @@
+import { bookingPanel, bindBooking } from '../booking-panel.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -30,6 +31,12 @@ export async function adminPlace(ctx) {
   if (!store.admin) return gate();
   const { id } = ctx.params,
     p = id ? await api.adminPlace(id) : null;
+  const authority = id
+    ? await api.operations('booking/' + id).catch(e => {
+        if (e.status !== 404) throw e;
+        return null;
+      })
+    : null;
   return page(
     'places',
     p?.name ?? a.places.add,
@@ -41,8 +48,10 @@ export async function adminPlace(ctx) {
         ${placeFields(p ?? {})}
         <button class="btn wide">${a.places.save}</button>
         ${p && p.state !== 'hidden' ? html`<button class="textlink" type="button" data-hide>${a.places.hide}</button>` : ''}
-      </form>`,
+      </form>
+      ${authority ? bookingPanel(authority) : ''}`,
     root => {
+      if (authority) bindBooking(root, authority, ctx.reload);
       const form = $('form', root),
         watch = watchForm(form, {
           labels: placeLabels(),

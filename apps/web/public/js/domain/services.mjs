@@ -17,27 +17,31 @@ export const services = Object.freeze({
   wash: { ar: 'غسيل', en: 'Car wash' },
 });
 export const roadside = Object.freeze(['tow', 'tyres', 'battery', 'keys']);
-export const isService = k => Object.hasOwn(services, k);
+/** @param {unknown} k @returns {k is keyof typeof services} */
+export const isService = k => typeof k === 'string' && Object.hasOwn(services, k);
 export const reportReasons = Object.freeze(['wrong_number', 'closed']);
 
+/** @param {unknown} v @param {number} min @param {number} max */
 const text = (v, min, max) => {
   const s = String(v ?? '')
     .trim()
     .replace(/\s+/g, ' ');
   return s.length >= min && s.length <= max ? s : null;
 };
+/** @template {Record<string,unknown>} T @param {Partial<Record<keyof T,string>>} codes @param {T} value */
 const read = (value, codes) => ({
   value,
   errors: Object.fromEntries(Object.entries(codes).filter(([k]) => value[k] === null)),
 });
-/** A place for the directory: from a customer who suggests it, or from the admin who called and lists it. */
+/** A place for the directory: from a customer who suggests it, or from the admin who called and lists it.
+ * @param {{kinds?:unknown,placeName?:unknown,governorate?:unknown,area?:unknown,phone?:unknown,comes?:unknown,always?:unknown}} input */
 export const checkPlace = ({ kinds, placeName, governorate, area, phone, comes, always }) => {
   const list = [...new Set([kinds].flat().filter(isService))];
   return read(
     {
       kinds: list.length && list.length <= 6 ? list : null,
       placeName: text(placeName, 2, 80),
-      governorate: governorates.includes(governorate) ? governorate : null,
+      governorate: typeof governorate === 'string' && governorates.includes(governorate) ? governorate : null,
       area: text(area, 2, 60),
       phone: normalizeLebanesePhone(phone),
       comes: !!comes,
@@ -52,7 +56,8 @@ export const checkPlace = ({ kinds, placeName, governorate, area, phone, comes, 
     },
   );
 };
-/** One of the driver's own people. */
+/** One of the driver's own people.
+ * @param {{kind?:unknown,personName?:unknown,phone?:unknown}} input */
 export const checkPerson = ({ kind, personName, phone }) =>
   read(
     {

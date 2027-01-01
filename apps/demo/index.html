@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>961 Auto Parts · جرّب التطبيق</title>
+    <meta
+      name="description"
+      content="جرّب اختيار القطعة ومقارنة العروض والتوصيل ودليل التأمين بلبنان. المخزون والطلبات للتجربة فقط."
+    />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/demo.css" />
+    <link rel="modulepreload" href="/tour.js" />
+  </head>
+  <body>
+    <nav class="sides" aria-label="اختار طريقة العرض">
+      <button type="button" data-side="tour" aria-pressed="true" disabled>جولة</button>
+      <button type="button" data-side="driver" aria-pressed="false" disabled>زبون</button>
+      <button type="button" data-side="shop" aria-pressed="false" disabled>صاحب محل</button>
+      <button type="button" data-side="admin" aria-pressed="false" disabled>إدارة</button>
+    </nav>
+    <main>
+      <section class="wait" aria-live="polite">
+        <b dir="ltr">961 AUTO PARTS</b>
+        <figure>
+          <img src="/img/models/Q466066.jpg" alt="BMW 3 Series" fetchpriority="high" />
+          <figcaption dir="ltr">
+            <a
+              href="https://commons.wikimedia.org/wiki/File:BMW_G20_(2022)_1X7A6120.jpg"
+              target="_blank"
+              rel="noopener"
+              >© Alexander Migl</a
+            >
+            ·
+            <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener"
+              >CC BY-SA 4.0</a
+            >
+          </figcaption>
+        </figure>
+        <h1>عم نحضّر جولتك</h1>
+        <p data-what>عم نجهّز السيارات والقطع…</p>
+        <div class="bar" role="progressbar" aria-label="التحميل" aria-valuemin="0" aria-valuemax="100">
+          <i></i>
+        </div>
+        <p data-note>المحلّات والطلبات للتجربة. بتبلّش جولة جديدة كلّ ما تعيد تحميل الصفحة.</p>
+        <button class="retry" hidden>جرّب مرّة تانية</button>
+        <button type="button" class="resume" hidden>ارجع للجولة</button>
+      </section>
+    </main>
+    <div class="said" role="status" hidden></div>
+    <script type="module" src="/page.js"></script>
+  </body>
+</html>

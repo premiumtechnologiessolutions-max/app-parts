@@ -1,13 +1,18 @@
 // Per-process token buckets. Enough for one instance; put a shared limiter at the edge before scaling out.
 export function createRateLimiter({ trustProxy = false, now = Date.now, maxKeys = 20000 } = {}) {
+  /** @type {Map<string,{tokens:number,at:number}>} */
   const buckets = new Map();
-  return (req, { name, perMinute }, who) => {
+  return /** @param {import('node:http').IncomingMessage} req @param {{name:string,perMinute:number}} rule @param {string|null} [who] */ (
+    req,
+    { name, perMinute },
+    who,
+  ) => {
     // Behind one trusted proxy, the last hop it appended is the only address the client cannot forge.
     const forwarded = trustProxy
       ? String(req.headers['x-forwarded-for'] ?? '')
           .split(',')
           .at(-1)
-          .trim()
+          ?.trim()
       : '';
     const key = name + '|' + (who ?? (forwarded || req.socket?.remoteAddress || 'unknown'));
     const t = now();
@@ -16,7 +21,10 @@ export function createRateLimiter({ trustProxy = false, now = Date.now, maxKeys 
     b.at = t;
     buckets.delete(key);
     buckets.set(key, b);
-    if (buckets.size > maxKeys) buckets.delete(buckets.keys().next().value);
+    if (buckets.size > maxKeys) {
+      const oldest = buckets.keys().next();
+      if (!oldest.done) buckets.delete(oldest.value);
+    }
     if (b.tokens < 1) return false;
     b.tokens -= 1;
     return true;

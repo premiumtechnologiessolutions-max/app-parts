@@ -2,18 +2,20 @@
 // All states are on show at /library when the app runs with demo data.
 import { html } from './html.js';
 import { t, pick, describe, money, carName } from './i18n.js';
-import { partPhoto, carPhoto, icon } from './visuals.js';
+import { partPhoto, carPhoto, makeLogo, icon } from './visuals.js';
 import { conditions, faces } from './vocabulary.js';
 import { kinds } from './domain/taxonomy.mjs';
 import { guide, guideSource } from './domain/guide.mjs';
 import { isMobile, spokenPhone } from './domain/phone.mjs';
 
+export const carText = (car, nickname) =>
+  [nickname, carName(car), car.year, car.engine && t.engineSize(car.engine)].filter(Boolean).join(' · ');
 export const carLabel = c =>
   html`<span><b>${c.nickname || carName(c)}</b><small>${c.nickname ? carName(c) + ' ' : ''}<span class="ltr">${c.year}</span>${c.engine ? html`${t.comma}${t.engineSize(c.engine)}` : ''}</small></span>`;
 /** A used part may have lost its number. That is said, never left blank. */
 export const partNo = p => (p.partNumber ? html`<span class="ltr">${p.partNumber}</span>` : t.noNumber);
 export const mine = c =>
-  html`<div class="mine">${c ? html`<a class="mycar" href="/garage">${carPhoto(c)}${carLabel(c)}<span class="swap">${t.changeCar}</span></a>` : html`<a class="mycar" href="/garage/add">${carPhoto(null)}<span><b>${t.addCar}</b><small>${t.addCarHint}</small></span>${icon('plus')}</a>`}</div>`;
+  html`<div class="mine">${c ? html`<a class="mycar" href="/garage">${carPhoto(c, { personal: true })}${carLabel(c)}<span class="swap">${t.changeCar}</span></a>` : html`<a class="mycar" href="/garage/add">${carPhoto(null)}<span><b>${t.addCar}</b><small>${t.addCarHint}</small></span>${icon('plus')}</a>`}</div>`;
 /** What a finder offers while someone types, from `suggest` in the domain. */
 export const suggestions = found =>
   found.map(
@@ -32,7 +34,7 @@ export const suggestions = found =>
   );
 /** Pass `offers` where suggest.js runs, so that the field says what it does. */
 export const finder = (q, offers = false) =>
-  html`<form class="finder" role="search" action="/parts">${icon('search')}<input class="input" name="q" type="search" maxlength="80" value="${q}" aria-label="${t.search}" placeholder="${t.search}" enterkeyhint="search" ${offers ? html`role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"` : ''}><button class="btn" aria-label="${t.searchGo}">${icon('next')}</button>${offers ? html`<ul class="suggest" id="suggest" role="listbox" aria-label="${t.offered}" hidden></ul>` : ''}</form>`;
+  html`<form class="finder" role="search" action="/parts">${icon('search')}<input class="input" name="q" type="search" maxlength="80" value="${q}" aria-label="${t.search}" placeholder="${t.partHint}" enterkeyhint="search" ${offers ? html`role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"` : ''}><button class="btn" aria-label="${t.searchGo}">${icon('next')}</button>${offers ? html`<ul class="suggest" id="suggest" role="listbox" aria-label="${t.offered}" hidden></ul>` : ''}</form>`;
 
 export const notice = (kind, body) => html`<p class="notice ${kind}">${body}</p>`;
 
@@ -52,32 +54,34 @@ export const fixList = (names, title = t.fixCount) =>
     )}
   </div>`;
 
-export const fitTag = fit =>
+export const fitTag = (fit, basis) =>
   fit
-    ? html`<span class="fit ${fit}"
-        >${icon(fitIcon[fit])}${fitWord(fit)}</span
+    ? html`<span class="fit ${fit}" data-basis="${basis ?? ''}"
+        >${icon(basis === 'unverified' ? 'triangle' : fitIcon[fit])}${fitWord(fit, basis)}</span
       >`
     : '';
-const fitWord = fit =>
-  ({ verified: t.fits, claimed: t.claimed, unknown: t.unknown, incompatible: t.never })[fit];
+const fitWord = (fit, basis) =>
+  fit === 'verified' && basis
+    ? (t.basis[basis] ?? t.unknown)
+    : { verified: t.fits, claimed: t.claimed, unknown: t.unknown, incompatible: t.never }[fit];
 // The tick, like the green, is kept for reviewed evidence. A supplier's word gets a speech bubble.
 const fitIcon = { verified: 'check', claimed: 'chat', unknown: 'triangle', incompatible: 'triangle' };
 
 /** Whether this part fits this car. Green is reserved for reviewed evidence. */
-export function fitBand(car, fit) {
+export function fitBand(car, fit, basis) {
   if (!car)
     return html`<a class="fitband none" href="/garage/add"
       >${carPhoto(null, { eager: true })}<span><b>${t.addCar}</b><small>${t.noCarAsk}</small></span
       ><i>${icon('plus')}</i></a
     >`;
-  return html`<div class="fitband ${fit}">
-    ${carPhoto(car, { eager: true })}<span
-      ><b>${fitWord(fit)}</b><small>${carName(car)} <span class="ltr">${car.year}</span></small></span
-    ><i>${icon(fitIcon[fit])}</i>
+  return html`<div class="fitband ${fit}" data-basis="${basis ?? ''}">
+    ${carPhoto(car, { eager: true, personal: true })}<span
+      ><b>${fitWord(fit, basis)}</b><small>${carName(car)} <span class="ltr">${car.year}</span></small></span
+    ><i>${icon(basis === 'unverified' ? 'triangle' : fitIcon[fit])}</i>
   </div>`;
 }
-export const fitAdvice = (car, fit) =>
-  !car || fit === 'verified'
+export const fitAdvice = (car, fit, basis) =>
+  !car || (fit === 'verified' && basis !== 'unverified')
     ? ''
     : notice(
         fit === 'incompatible' ? 'bad' : '',
@@ -127,14 +131,15 @@ const chip = (href, on, body) =>
 /** Tapping a filter that is on turns it off. `here` builds the link for a changed choice. */
 export const filters = ({ car, fit, condition, here }) =>
   html`<nav class="chips filters" aria-label="${t.filter}">
-    ${car ? chip(here({ fit: fit ? '' : 'mine' }), fit, t.fitsMine) : ''}${conditions
+    ${car ? ['reviewed', 'mine'].map(key => chip(here({ fit: fit === key ? '' : key }), fit === key, key === 'reviewed' ? t.partCheck.only : t.fitsMine)) : ''}${conditions
       .filter(c => c !== 'remanufactured' || condition === c)
       .map(c => chip(here({ condition: condition === c ? '' : c }), condition === c, t.condition[c]))}
   </nav>`;
 
+/** @param {ReturnType<typeof html>|string} [more] */
 const tile = (href, kind, name, more = '') =>
   html`<a href="${href}"
-    ><img src="/img/parts/${kind}.webp" width="480" height="480" alt="" loading="lazy" /><b>${name}</b>${more}</a
+    ><img src="/img/part-thumbs/${kind}.webp" width="240" height="240" alt="" loading="lazy" /><b>${name}</b>${more}</a
   >`;
 export const sectionTiles = () =>
   html`<div class="kinds sections">
@@ -187,7 +192,7 @@ export const guideCard = kind =>
 /** Answers to one question of the car wizard: [address, words, car to show]. */
 export const picks = (list, cls = '') =>
   html`<div class="pickgrid ${cls}">
-    ${list.map(([href, words, car]) => html`<a class="pick" href="${href}">${car ? carPhoto(car) : ''}${words}</a>`)}
+    ${list.map(([href, words, car, make]) => html`<a class="pick" href="${href}">${car ? carPhoto(car) : make ? makeLogo(make) : ''}${words}</a>`)}
   </div>`;
 
 /** What is being ordered, from whom, and for how much. */
@@ -197,7 +202,7 @@ export const orderBrief = (part, offer, quantity) =>
     <div>
       <h2>${pick(part.name)}</h2>
       <p class="small muted">${t.condition[offer.condition]}${t.comma}${t.pieces(quantity)}<br />${offer.supplier}</p>
-      ${fitTag(part.fit)}
+      ${fitTag(part.fit, part.fitBasis)}
     </div>
     <span class="price">${money(BigInt(offer.unitMinor) * BigInt(quantity))}</span>
   </div>`;
@@ -228,20 +233,37 @@ export const priceLines = (totalMinor, deliveryMinor = null, due = t.pay) =>
     </div>
   </dl>`;
 
+export const pageFrom = query =>
+  /^[1-9][0-9]{0,7}$/.test(query.get('page')) ? Number(query.get('page')) : 1;
+export function pager({ page = 1, truncated }, href) {
+  if (page === 1 && !truncated) return '';
+  return html`<nav class="pager" aria-label="${t.pageNav}">
+    ${page > 1 ? html`<a rel="prev" class="btn sm plain" href="${href(page - 1)}">${t.prevPage}</a>` : ''}
+    <span aria-current="page">${t.pageLabel} ${page}</span>
+    ${truncated ? html`<a rel="next" class="btn sm plain" href="${href(page + 1)}">${t.nextPage}</a>` : ''}
+  </nav>`;
+}
+
 /** Maker and number lead, because every part of one kind shares a name and a photograph. */
 export const partCard = (p, condition) =>
   html`<li>
-    <a class="partcard" href="/parts/${p.id}${condition ? '?condition=' + condition : ''}"
+    <a class="partcard" href="/parts/${p.id}${p.claim ? '?offer=' + p.claim.offer : condition ? '?condition=' + condition : ''}"
       >${partPhoto(p.kind)}
       <div>
         <h3>${p.manufacturer}</h3>
         <p class="small muted">${describe(p.description)}<br />${partNo(p)}</p>
-        ${fitTag(p.fit)}
+        ${referenceMatch(p.matchedReference)}
+        ${fitTag(p.fit, p.fitBasis)}
+        ${p.claim ? html`<p class="small">${t.condition[p.claim.condition]} · <bdi>${money(p.claim.unitMinor)}</bdi></p>` : ''}
         ${p.offers ? priceTags(p.prices) : html`<p class="small muted">${t.noOffers}</p>`}
       </div></a
     >
   </li>`;
 
+export const referenceMatch = hit =>
+  hit && (hit.kind !== 'number' || hit.exact)
+    ? html`<p class="reference-hit small">${t.partCheck[hit.kind]} · ${hit.exact ? t.partCheck.same : t.partCheck.partial}<bdi dir="ltr">${hit.value}</bdi></p>`
+    : '';
 export const partCards = (items, condition) =>
   html`<ul class="cards">
     ${items.map(p => partCard(p, condition))}
@@ -360,7 +382,7 @@ export const againButton = seconds =>
  * Proving a phone number, one step at a time. Behaviour is in phone-proof.js. `second` is true when the screen
  * already has a more important button, and `shown` is the code itself, which only the demo gives away.
  */
-export function proofPanel(state, { phone, again = 0, shown, second = false }) {
+export function proofPanel(state, { phone, again = 0, shown = undefined, second = false }) {
   const said = spokenPhone(phone),
     main = `btn wide ${second ? 'plain' : ''}`,
     change = html`<button class="textlink" type="button" data-change>${t.proof.change}</button>`;

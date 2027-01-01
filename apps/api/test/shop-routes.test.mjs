@@ -107,8 +107,16 @@ test('part filters are checked before the database is asked', async t => {
     'kind=nope',
     'condition=broken',
     'fit=mine',
+    'fit=reviewed',
     'fit=verified&variant=' + offer,
     'sort=price',
+    'page=0',
+    'page=-1',
+    'page=1.1',
+    'page=0001',
+    'page=1&page=2',
+    'page=&page=2',
+    'page=999999999',
   ])
     assert.equal((await call('/v1/shop/parts?' + q)).status, 400, q);
 });

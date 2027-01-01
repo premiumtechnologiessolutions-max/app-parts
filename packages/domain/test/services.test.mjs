@@ -45,3 +45,10 @@ test('every warning light says what to do in both languages and points to things
     for (const lang of ['ar', 'en']) assert.ok(l[lang].length === 3 && l[lang].every(s => s.length > 1), k);
   }
 });
+
+test('a personal contact requires a service code string', () => {
+  for (const kind of [['tow'], 'constructor', null]) {
+    const { errors } = checkPerson({ kind, personName: 'Test', phone: '70 123 456' });
+    assert.deepEqual(errors, { kind: 'INVALID_SERVICE' });
+  }
+});

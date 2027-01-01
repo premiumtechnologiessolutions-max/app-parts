@@ -1,6 +1,7 @@
 // Which photograph stands for a car, in the app and in the picture a shared link shows.
 // A photo is used only for the generation it shows; every other car gets an unbranded one of the same shape.
 // A model whose year is not chosen yet shows its newest photo.
+/** @type {Array<[string,string,number,number,string]>} */
 export const generations = [
   ['Toyota', 'Corolla', 1998, 2002, 'toyota-corolla-2001'],
   ['Toyota', 'Corolla', 2014, 2018, 'toyota-corolla-2016'],
@@ -25,6 +26,7 @@ export const generations = [
   ['Mitsubishi', 'L200', 2019, 2023, 'mitsubishi-l200-2019'],
   ['Mitsubishi', 'Lancer', 2008, 2017, 'mitsubishi-lancer-2016'],
 ];
+/** @param {{make:string,model:string,year?:number,body?:string}|null} c */
 export const photoOf = c =>
   generations.findLast(
     g => c && g[0] === c.make && g[1] === c.model && (!c.year || (c.year >= g[2] && c.year <= g[3])),

@@ -1,4 +1,5 @@
 // Reusable pieces of the directory, the driver's own people and the warning lights.
+import { openSlots } from './visits.js';
 import { html } from './html.js';
 import { store } from './store.js';
 import { t, pick, when } from './i18n.js';
@@ -38,7 +39,7 @@ export const placeRow = (p, { kept = false, plain = false } = {}) =>
     <p class="small muted">${kindWords(p.kinds)}<br />${p.area}${t.comma}${t.gov[p.governorate]}</p>
     ${p.comes || p.always ? html`<p class="tags">${p.comes ? html`<span class="tag">${v.comes}</span>` : ''}${p.always ? html`<span class="tag"><span class="ltr">${v.always}</span></span>` : ''}</p>` : ''}
     ${reach(p.phone)}
-    <p class="small muted">${v.checked(when(p.checkedOn + 'T12:00:00'))}</p>
+    ${plain ? '' : openSlots(p)}<p class="small muted">${v.checked(when(p.checkedOn + 'T12:00:00'))}</p>
     ${
       plain
         ? ''

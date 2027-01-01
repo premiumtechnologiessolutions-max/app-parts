@@ -88,3 +88,10 @@ test('only a used part may come without a number, and only when that is said', (
   ])
     assert.deepEqual(check(more, condition).errors, { number: 'INVALID_NUMBER' });
 });
+
+test('part kinds cannot be supplied as an array or inherited property', () => {
+  const part = { kind: 'oil_filter', maker: 'Test', number: 'A1', description: 'Filter' };
+  assert.deepEqual(checkNewPart(part, kinds, 'new').errors, {});
+  for (const kind of [['oil_filter'], 'constructor', 'toString', { name: 'oil_filter' }])
+    assert.equal(checkNewPart({ ...part, kind }, kinds, 'new').errors.kind, 'INVALID_KIND');
+});

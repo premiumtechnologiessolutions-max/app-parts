@@ -1,13 +1,16 @@
 // Reusable pieces of the car's book. Downloaded once there is a car to write about.
+import { usdText } from './domain/money.mjs';
 import { html } from './html.js';
 import { store } from './store.js';
 import { t, money, when } from './i18n.js';
+import { w } from './expense-words.js';
 import { b } from './book-words.js';
 import { icon, partPhoto } from './visuals.js';
 import { field, notice } from './components.js';
 import {
   byUrgency,
   estimateKm,
+  staleReading,
   isPaper,
   nameOfTopic,
   papers,
@@ -87,7 +90,7 @@ export const dueList = (reminders, odometer, options) =>
 
 /** The one line that everything can be written in. */
 export const quickLine = (label = b.ask, hint = b.askHint) =>
-  html`<form class="quick stack" data-quick>
+  html`<form class="quick-entry stack" data-quick>
     <div class="field">
       <label for="line">${label}</label>
       <small id="line-h">${hint}</small>
@@ -172,18 +175,18 @@ export const entryForm = (d, km) => {
   const paper = isPaper(d.topic),
     money$ = field(
       'cost',
-      b.cost,
+      d.orderId ? t.installedCost : b.cost,
       text(
         'cost',
         'text',
-        html`dir="ltr" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="cost-e" value="${d.cost === null || d.cost === undefined ? '' : d.cost / 100}"`,
+        html`dir="ltr" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="cost-e" value="${d.cost === null || d.cost === undefined ? '' : usdText(d.cost)}"`,
       ),
     );
   return html`<form class="panel stack writing" data-entry novalidate>
     <div class="head">
       <h2>${d.topic ? html`${topicFace(d.topic)}${planFor(d.topic)[store.lang]}` : b.notUnderstood}</h2>
       <div class="actions">
-        ${d.topic ? html`<button class="textlink" type="button" data-retopic>${b.change}</button>` : ''}<button
+        ${d.topic && !d.orderId ? html`<button class="textlink" type="button" data-retopic>${b.change}</button>` : ''}<button
           class="textlink"
           type="button"
           data-cancel
@@ -192,6 +195,7 @@ export const entryForm = (d, km) => {
         </button>
       </div>
     </div>
+    ${d.orderId ? html`<p class="small muted" data-install-hint>${t.installedHint}</p>` : ''}
     <div data-fix></div>
     ${d.topic ? html`<input type="hidden" name="topic" value="${d.topic}" />` : topicPick(null)}
     ${d.topic === 'other' ? field('label', b.whatLabel, text('label', 'text', html`maxlength="80" autocomplete="off" aria-describedby="label-e" value="${d.label ?? ''}"`)) : ''}
@@ -214,12 +218,13 @@ export const entryForm = (d, km) => {
 
 /** Where the odometer is, or a word about why we ask. */
 export const odometerCard = odometer => {
-  const now = estimateKm(odometer, today());
+  const stale = staleReading(odometer, today()),
+    now = stale ? null : estimateKm(odometer, today());
   return html`<section class="odo panel">
     <div>
       <h2>${b.odometer}</h2>
-      <p class="kms">${now ? kmNow(now) : ''}</p>
-      <p class="small muted">${now ? html`${b.odometerHow(odometer.perDay)}<br />${b.readOn(dayWords(odometer.readOn))}` : b.odometerNone}</p>
+      <p class="kms">${stale ? b.km(odometer.km) : now ? kmNow(now) : ''}</p>
+      <p class="small muted">${stale ? html`${b.readOn(dayWords(odometer.readOn))} · ${w.stale}` : now ? html`${b.odometerHow(odometer.perDay)}<br />${b.readOn(dayWords(odometer.readOn))}` : b.odometerNone}</p>
     </div>
     <button class="btn plain sm" type="button" data-odo>${b.update}</button>
   </section>`;
@@ -245,7 +250,7 @@ export const entryRow = (e, { own = true } = {}) =>
   </li>`;
 /** What the car cost in one year, and on what. The bars are drawn through the CSSOM. */
 export const spentCard = (year, list) => {
-  const sum = list.reduce((n, x) => n + x.cost, 0);
+  const sum = list.reduce((n, x) => n + BigInt(x.cost), 0n);
   return html`<section class="panel stack">
     <p class="sumline"><span class="label">${b.spent(year)}</span><span class="price">${money(sum)}</span></p>
     <ul class="bars">

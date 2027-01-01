@@ -2,7 +2,7 @@ import { html } from './html.js';
 import { api } from './api.js';
 import { t, pick } from './i18n.js';
 import { $, fail } from './ui.js';
-import { groupCars, saidCars, keepCars } from './supplier-components.js';
+import { groupCars, saidCars, keepCars, typeCode } from './supplier-components.js';
 
 const options = (select, list) => {
   select.innerHTML =
@@ -16,7 +16,23 @@ export function mountCarPicker(root, makes, { years = api.years } = {}) {
   const box = $('.carpicker', root),
     kept = $('[name=cars]', box),
     [make, model, from, to] = ['Make', 'Model', 'From', 'To'].map(x => $('#pick' + x, box)),
-    add = $('[data-add]', box);
+    add = $('[data-add]', box),
+    type = $('#pickType', box);
+  // Never spread a year-range claim to different engines, body types or generic rows.
+  const candidates = () => {
+    const [low, high] = [Number(from.value), Number(to.value)].sort((a, b) => a - b);
+    return cars.filter(c => c.year >= low && c.year <= high);
+  };
+  const choose = () => {
+    const types = [...new Set(candidates().map(typeCode))];
+    const specific = types.some(Boolean);
+    type.parentElement.hidden = !specific;
+    options(type, specific ? types.map(code => [code || '?', code || t.engineUnsure]) : []);
+    add.disabled = !from.value || !to.value || specific;
+  };
+  type.onchange = () => {
+    add.disabled = !type.value;
+  };
   let cars = [];
   const paint = () => {
     $('.said', box).innerHTML = saidCars(groupCars(makes, pickedCars(kept.value))).join('');
@@ -30,7 +46,7 @@ export function mountCarPicker(root, makes, { years = api.years } = {}) {
     const all = [...new Set(cars.map(c => c.year))].map(y => [y, y]);
     options(from, all);
     options(to, all);
-    add.disabled = true;
+    choose();
   };
   kept.addEventListener('input', paint); // restored after a reload or a change of language
   make.addEventListener('change', () => {
@@ -54,11 +70,11 @@ export function mountCarPicker(root, makes, { years = api.years } = {}) {
   });
   from.addEventListener('change', () => {
     if (!to.value) to.value = from.value;
-    add.disabled = !from.value;
+    choose();
   });
   to.addEventListener('change', () => {
     if (!from.value) from.value = to.value;
-    add.disabled = !to.value;
+    choose();
   });
   box.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -68,8 +84,9 @@ export function mountCarPicker(root, makes, { years = api.years } = {}) {
       const gone = b.dataset.drop.split(',');
       return set(had.filter(c => !gone.includes(c.id)));
     }
-    const [low, high] = [Number(from.value), Number(to.value)].sort((a, c) => a - c);
-    set([...had, ...cars.filter(c => c.year >= low && c.year <= high && !had.some(h => h.id === c.id))]);
+    if (b !== add || add.disabled) return;
+    const selection = type.value === '?' ? '' : type.value;
+    set([...had, ...candidates().filter(c => typeCode(c) === selection && !had.some(h => h.id === c.id))]);
   });
   paint();
 }

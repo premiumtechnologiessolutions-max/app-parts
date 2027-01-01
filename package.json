@@ -1,7 +1,7 @@
 {
   "name": "app-parts",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -19,24 +19,48 @@
     "push:keys": "node scripts/push-keys.mjs",
     "whatsapp:template": "node scripts/whatsapp-template.mjs",
     "invite": "node scripts/invite-supplier.mjs",
+    "owner": "node scripts/owner.mjs",
     "invite:admin": "node scripts/invite-admin.mjs",
     "test": "node --test packages/domain/test/*.test.mjs",
     "test:all": "node --test packages/domain/test/*.test.mjs packages/later/test/*.test.mjs apps/api/test/*.test.mjs apps/web/test/*.test.mjs packages/assets/test/*.test.mjs packages/catalog/test/*.test.mjs prototypes/test/copy.test.mjs",
+    "test:markets": "node apps/api/test/markets.mjs",
     "test:race": "node apps/api/test/race.mjs",
     "test:load": "node apps/api/test/load.mjs",
     "test:e2e": "node apps/web/test/e2e.mjs",
     "test:admin": "node apps/web/test/admin.mjs",
     "test:book": "node apps/web/test/book.mjs",
+    "typecheck": "tsc --project jsconfig.json && tsc --project jsconfig.app.json",
+    "verify": "npm run lint && npm run typecheck && npm run test:all",
+    "demo:studio": "node scripts/studio/serve.mjs",
+    "test:studio": "node apps/web/test/studio.mjs",
+    "test:search": "node apps/api/test/search-load.mjs",
+    "test:operations": "node apps/web/test/checkout-retry.mjs && node apps/web/test/supplier-drafts.mjs && node apps/web/test/staff-access.mjs && node apps/web/test/operations.mjs",
+    "test:catalogue": "node apps/api/test/catalogue.mjs",
+    "test:resilience": "node apps/web/test/resilience.mjs",
+    "test:global": "node apps/web/test/global.mjs",
+    "test:driver": "node apps/web/test/driver.mjs",
     "test:look": "node apps/web/test/look.mjs",
     "tokens": "node scripts/build-tokens.mjs",
     "share": "node scripts/share-domain.mjs",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "demo:build": "node apps/demo/build.mjs",
+    "demo:stage": "node apps/demo/stage.mjs",
+    "demo:pack": "node apps/demo/pack.mjs",
+    "test:offline": "node apps/demo/test-offline.mjs",
+    "test:demo": "node apps/demo/test.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^10.0.1",
+    "@noble/hashes": "^2.5.1",
+    "@types/node": "22.20.8",
+    "@types/pg": "8.20.0",
+    "@types/web-push": "3.6.4",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
   }
 }

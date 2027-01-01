@@ -7,8 +7,9 @@ import { kinds } from './domain/taxonomy.mjs';
 import { services } from './domain/services.mjs';
 import { partNo, reach, notice } from './components.js';
 import { groupCars } from './supplier-components.js';
+import { staffSections } from './staff.js';
 
-const minutesSince = at => Math.max(0, Math.round((Date.now() - new Date(at)) / 60000));
+const minutesSince = at => Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000));
 const names = groups => groups.map(g => html`<strong>${g.name}</strong> <span class="ltr">${g.years}</span>`);
 const joined = list => list.map((x, i) => html`${i ? t.comma : ''}${x}`);
 /** Cars as one line of plain words, for a question. */
@@ -27,7 +28,11 @@ export const adminTabs = current =>
   links(
     'desktabs',
     a.tabs,
-    Object.entries(a.tab).map(([k, words]) => [k, k === 'home' ? '/admin' : '/admin/' + k, words]),
+    (staffSections() ?? Object.keys(a.tab)).map(k => [
+      k,
+      k === 'home' ? '/admin' : '/admin/' + k,
+      k === 'searches' ? a.missed : a.tab[k],
+    ]),
     current,
   );
 export const choiceChips = (words, current, href, counts = {}) =>
@@ -242,7 +247,7 @@ export const errorLine = e =>
   </li>`;
 export const logLine = e => {
   const detail = { ...e.detail, kind: pick(kinds[e.detail.kind]) },
-    said = html`<strong>${e.who}</strong> ${a.did[e.action](detail)}`,
+    said = html`<strong>${e.who}</strong> ${Object.hasOwn(a.did, e.action) ? a.did[e.action](detail) : a.did.other_event()}`,
     to = about.part.includes(e.action)
       ? '/admin/parts/'
       : about.supplier.includes(e.action)

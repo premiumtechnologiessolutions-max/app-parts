@@ -1,3 +1,4 @@
+import { myVisits, mountVisits } from '../visits.js';
 import { html } from '../html.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
@@ -88,19 +89,31 @@ export function mountPlaces(root, { places, kind, reload }) {
   });
 }
 
+const directoryLink = (kind, page = 1) => {
+  const params = new URLSearchParams();
+  if (kind) params.set('kind', kind);
+  if (page > 1) params.set('page', String(page));
+  return params.size ? `/services?${params}` : '/services';
+};
+
 export async function servicesPage({ query, go, reload }) {
   const kind = isService(query.get('kind')) ? query.get('kind') : '',
-    governorate = governorates.includes(store.governorate) ? store.governorate : '';
-  const [people, { places, kinds }] = await Promise.all([api.people(), api.places({ kind, governorate })]);
+    governorate = governorates.includes(store.governorate) ? store.governorate : '',
+    requestedPage = query.get('page') ?? '1';
+  const [people, { places, kinds, page = 1, more }, visits] = await Promise.all([
+    api.people(),
+    api.places({ kind, governorate, page: /^[1-9]\d{0,4}$/.test(requestedPage) ? requestedPage : '1' }),
+    api.visits().catch(() => null),
+  ]);
   const kept = p => people.some(x => x.phone === p.phone),
     chip = (k, words, n) =>
-      html`<a href="${k ? '/services?kind=' + k : '/services'}" ${k === kind ? html`aria-current="page"` : ''}>${words}${n ? html` <b class="count quiet">${n}</b>` : ''}</a>`;
+      html`<a href="${directoryLink(k)}" ${k === kind ? html`aria-current="page"` : ''}>${words}${n ? html` <b class="count quiet">${n}</b>` : ''}</a>`;
   return {
     title: v.title,
     body: html`<div class="wrap split">
       <div class="stack">
-        <h1>${v.title}</h1>
-        <p class="muted">${v.sub}</p>
+        <h1>${v.title}</h1><a class="insurance-link" href="/insurance">${icon('admin')}${store.lang === 'ar' ? 'قارن تأمين سيّارتك' : 'Compare car insurance'}${icon('next')}</a>
+        <p class="muted">${v.sub}</p>${myVisits(visits)}
         ${people.length ? html`<section><h2>${v.mine}</h2><ul class="rows">${people.map(c.personRow)}</ul></section>` : ''}
         <div class="field">
           <label for="where">${v.where}</label>
@@ -120,6 +133,14 @@ export async function servicesPage({ query, go, reload }) {
                 html`<span class="mark">${icon('services')}</span>`,
               )
         }
+        ${
+          page > 1 || more
+            ? html`<nav class="actions" aria-label="${v.pages}">
+                ${page > 1 ? html`<a class="btn plain" rel="prev" href="${directoryLink(kind, page - 1)}">${v.previous}</a>` : ''}
+                ${more ? html`<a class="btn plain" rel="next" href="${directoryLink(kind, page + 1)}">${v.next}</a>` : ''}
+              </nav>`
+            : ''
+        }
       </div>
       <div class="stack">
         ${c.personForm({ kind, open: !people.length })}
@@ -130,9 +151,10 @@ export async function servicesPage({ query, go, reload }) {
       root.querySelector('.chips [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
       $('#where', root).addEventListener('change', e => {
         store.governorate = e.target.value;
-        go(location.pathname + location.search, { replace: true });
+        go(directoryLink(kind), { replace: true });
       });
       mountPeople(root, { people, reload });
+      mountVisits(root, reload, false, kind);
       mountPlaces(root, { places, kind, reload });
     },
   };

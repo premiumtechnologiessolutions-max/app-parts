@@ -1,4 +1,5 @@
 import { ServiceError } from './service-error.mjs';
+/** @param {import('node:http').IncomingMessage} req @param {number} [maxBytes] @returns {Promise<unknown>} */
 export async function readJson(req, maxBytes = 16384) {
   if (!/^application\/json(?:\s*;.*)?$/i.test(req.headers['content-type'] ?? ''))
     throw new ServiceError('UNSUPPORTED_MEDIA_TYPE', 415);

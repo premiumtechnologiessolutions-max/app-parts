@@ -21,7 +21,7 @@ export function isPushEndpoint(endpoint, testOrigin) {
 }
 
 /** Remembers which devices asked to be told. */
-export function createPushSubscriptions(client, { testOrigin } = {}) {
+export function createPushSubscriptions(client, { testOrigin = undefined } = {}) {
   return {
     async save(ctx, input) {
       const { endpoint, p256dh, auth, lang } = input ?? {};
@@ -54,7 +54,7 @@ export function createPushSubscriptions(client, { testOrigin } = {}) {
 }
 
 /** Encrypts and posts one notice. Resolves to the push service's status code. */
-export function createPushSender({ vapid, testOrigin, post = fetch }) {
+export function createPushSender({ vapid, testOrigin = undefined, post = fetch }) {
   return async ({ endpoint, p256dh, auth }, notice) => {
     if (!isPushEndpoint(endpoint, testOrigin)) return 410;
     const r = generateRequestDetails({ endpoint, keys: { p256dh, auth } }, JSON.stringify(notice), {
@@ -68,7 +68,7 @@ export function createPushSender({ vapid, testOrigin, post = fetch }) {
     const res = await post(endpoint, {
       method: 'POST',
       headers: r.headers,
-      body: r.body,
+      body: r.body ? new Uint8Array(r.body) : null,
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
     });

@@ -87,7 +87,7 @@ export function createAdmin(client) {
         23503: ['UNKNOWN_REFERENCE', 422],
         ...more,
       }[e.code];
-      if (known) throw new ServiceError(...known);
+      if (known) throw ServiceError.fromTuple(known);
       throw e;
     }
   };

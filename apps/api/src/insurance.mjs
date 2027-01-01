@@ -1,7 +1,9 @@
 import { market } from '../../../packages/domain/src/market.mjs';
 import { ServiceError } from './service-error.mjs';
+/** @param {Pick<import('pg').Pool,'query'>} db */
 export function insurance(db) {
   return {
+    /** @param {{accountId:string}|null} ctx */
     async ratings(ctx) {
       const { rows } = await db.query(
         'SELECT insurer,count(*)::int AS votes,round(avg(stars),1)::float AS score,max(stars) FILTER(WHERE account_id=$2) AS mine FROM insurer_scores WHERE market=$1 AND EXISTS(SELECT 1 FROM listed_insurers p WHERE p.code=insurer) GROUP BY insurer',
@@ -9,11 +11,13 @@ export function insurance(db) {
       );
       return rows;
     },
+    /** @param {{accountId:string}} ctx @param {{insurer?:unknown,stars?:unknown}|null} input */
     async rate(ctx, input) {
       const { insurer, stars } = input ?? {};
       if (
         typeof insurer !== 'string' ||
         !/^[a-z][a-z0-9_]{1,39}$/.test(insurer) ||
+        typeof stars !== 'number' ||
         !Number.isInteger(stars) ||
         stars < 0 ||
         stars > 5

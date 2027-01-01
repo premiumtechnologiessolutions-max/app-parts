@@ -21,6 +21,7 @@ import {
 } from '../supplier-components.js';
 import { gate } from './supplier.js';
 
+/** @param {ReturnType<typeof html>|string} [more] */
 const input = (name, value, more = '') =>
   html`<input class="input" id="${name}" name="${name}" autocomplete="off" aria-describedby="${name}-h ${name}-e" value="${value}" ${more} />`;
 const cars = v => pickedCars(v.cars).map(c => c.id);
@@ -116,7 +117,7 @@ export async function addPart(ctx) {
         ${finder(q)}
         ${items.length ? html`<ul class="rows">${items.map(p => html`<li><a class="partrow" href="/supplier/parts/add?part=${p.id}">${partPhoto(p.kind)}<div><h3>${pick(p.name)}</h3><p class="small muted">${p.manufacturer} ${partNo(p)}<br />${describe(p.description)}</p>${referenceMatch(p.matchedReference)}</div></a></li>`)}</ul>` : ''}
         ${q && !items.length ? html`<p><strong>${t.noneFor(q)}</strong></p>` : ''}
-        ${q ? html`<a class="btn plain" href="/supplier/parts/add?${new URLSearchParams({ new: 1, number })}">${icon('plus')}${t.desk.newPart}</a>` : ''}
+        ${q ? html`<a class="btn plain" href="/supplier/parts/add?${new URLSearchParams({ new: '1', number })}">${icon('plus')}${t.desk.newPart}</a>` : ''}
       </div>`,
       mount(root) {
         $('.finder', root).addEventListener('submit', e => {

@@ -14,7 +14,7 @@ const allowed = (input, keys) =>
 const cars = list => (Array.isArray(list) && list.length <= maxCars && list.every(isUuid) ? list : null);
 const version = v => Number.isInteger(v) && v >= 0 && v <= 2147483647;
 function refuse(e, map) {
-  if (map[e.code]) throw new ServiceError(...map[e.code]);
+  if (map[e.code]) throw ServiceError.fromTuple(map[e.code]);
   throw e;
 }
 const check = ({ value, errors }) => {

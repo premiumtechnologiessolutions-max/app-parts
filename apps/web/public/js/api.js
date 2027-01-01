@@ -94,7 +94,7 @@ export const api = {
   publishEntry: (section, body) => call('POST', '/v1/admin/operations/' + section, body),
   stock: variant => call('GET', '/v1/shop/stock' + query({ variant })),
   parts: f => call('GET', '/v1/shop/parts' + query(f)),
-  part: (id, variant, { condition, offer, page } = {}) =>
+  part: (id, variant, { condition = undefined, offer = undefined, page = undefined } = {}) =>
     call('GET', `/v1/shop/parts/${encodeURIComponent(id)}` + query({ variant, condition, offer, page })),
   me: () => mine('/v1/me', nobody),
   /** The buyer feed ranks decisions first, before its page limit. Skip it on visits with no open order. */

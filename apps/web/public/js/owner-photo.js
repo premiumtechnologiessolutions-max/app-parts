@@ -1,5 +1,7 @@
 // Private to this browser. Only the resized pixels are kept, not the original file or its GPS tags.
+/** @param {string} id */
 const key = id => 'ap.owner.photo.' + id;
+/** @param {string} id */
 export function ownerPhoto(id) {
   try {
     const value = localStorage.getItem(key(id));
@@ -8,6 +10,7 @@ export function ownerPhoto(id) {
     return null;
   }
 }
+/** @param {string} id */
 export function clearPhoto(id) {
   try {
     localStorage.removeItem(key(id));
@@ -16,10 +19,12 @@ export function clearPhoto(id) {
   }
   return true;
 }
+/** @param {string} id @param {string} photo */
 export function storePhoto(id, photo) {
   if (!id || !photo.startsWith('data:image/jpeg;base64,')) throw Error('photo');
   localStorage.setItem(key(id), photo);
 }
+/** @param {File} file */
 export async function compressedPhoto(file) {
   if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12000000)
     throw Error('file');
@@ -30,6 +35,7 @@ export async function compressedPhoto(file) {
     area.width = Math.max(1, Math.round(frame.width * scale));
     area.height = Math.max(1, Math.round(frame.height * scale));
     const ctx = area.getContext('2d');
+    if (!ctx) throw Error('canvas');
     // Composite transparent artwork on paper before exporting opaque JPEG.
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, area.width, area.height);

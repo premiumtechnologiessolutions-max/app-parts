@@ -4,7 +4,8 @@ import { ar } from './locales/ar.js';
 import { en } from './locales/en.js';
 const words = { ar, en };
 export const dictionaries = words;
-export const t = new Proxy({}, { get: (_, k) => words[store.lang][k] });
+/** @type {typeof ar | typeof en} */
+export const t = new Proxy(ar, { get: (_, k) => words[store.lang][k] });
 export const errorText = e => t.err[e?.code] ?? t.err.other;
 export const pick = o => o?.[store.lang] ?? '';
 export const carName = c =>

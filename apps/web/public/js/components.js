@@ -136,6 +136,7 @@ export const filters = ({ car, fit, condition, here }) =>
       .map(c => chip(here({ condition: condition === c ? '' : c }), condition === c, t.condition[c]))}
   </nav>`;
 
+/** @param {ReturnType<typeof html>|string} [more] */
 const tile = (href, kind, name, more = '') =>
   html`<a href="${href}"
     ><img src="/img/part-thumbs/${kind}.webp" width="240" height="240" alt="" loading="lazy" /><b>${name}</b>${more}</a
@@ -381,7 +382,7 @@ export const againButton = seconds =>
  * Proving a phone number, one step at a time. Behaviour is in phone-proof.js. `second` is true when the screen
  * already has a more important button, and `shown` is the code itself, which only the demo gives away.
  */
-export function proofPanel(state, { phone, again = 0, shown, second = false }) {
+export function proofPanel(state, { phone, again = 0, shown = undefined, second = false }) {
   const said = spokenPhone(phone),
     main = `btn wide ${second ? 'plain' : ''}`,
     change = html`<button class="textlink" type="button" data-change>${t.proof.change}</button>`;

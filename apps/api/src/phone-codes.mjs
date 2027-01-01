@@ -29,12 +29,12 @@ const answers = {
 const only = (input, keys) =>
   input && typeof input === 'object' && Object.keys(input).every(k => keys.includes(k));
 
-export function createPhoneCodes(client, { send, logger = console } = {}) {
+export function createPhoneCodes(client, { send = undefined, logger = console } = {}) {
   const run = async (sql, args) => {
     try {
       return (await client.query(`SELECT ${sql} AS answer`, args)).rows[0].answer;
     } catch (e) {
-      if (answers[e.code]) throw new ServiceError(...answers[e.code]);
+      if (answers[e.code]) throw ServiceError.fromTuple(answers[e.code]);
       throw e;
     }
   };

@@ -49,7 +49,7 @@ const only = (input, keys) =>
   !Array.isArray(input) &&
   Object.keys(input).every(k => keys.includes(k));
 function translate(e, map) {
-  if (map[e.code]) throw new ServiceError(...map[e.code]);
+  if (map[e.code]) throw ServiceError.fromTuple(map[e.code]);
   throw e;
 }
 

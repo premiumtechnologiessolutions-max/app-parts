@@ -59,6 +59,7 @@ export async function adminParts({ query, go }) {
 
 // Whoever goes through a catalogue uses one source for many parts, so the last one is offered again.
 let lastSource = '';
+/** @param {ReturnType<typeof html>|string} [more] */
 const input = (name, value, more = '') =>
   html`<input class="input" id="${name}" name="${name}" autocomplete="off" aria-describedby="${name}-h ${name}-e" value="${value}" ${more} />`;
 
@@ -148,7 +149,7 @@ export async function adminPartPage(ctx) {
           try {
             const { source } = watch.values();
             const saved = await api.reviewFit(p.id, { cars: chosen.map(c => c.id), status, source });
-            lastSource = source.trim();
+            lastSource = String(source).trim();
             toast(a.reviewed(saved.cars));
             // Nothing left to decide here: back to the list for the next one.
             if (claimed.length && claimed.every(c => chosen.some(x => x.id === c.id)))

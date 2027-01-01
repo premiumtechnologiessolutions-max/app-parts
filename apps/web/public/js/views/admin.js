@@ -24,7 +24,8 @@ export const gate = (note = '') => ({
   title: t.admin,
   body: html`<div class="wrap narrow stack">${note}${empty(a.denied, a.deniedBody, '', 'battery')}</div>`,
 });
-/** The frame of every admin screen. `body` is a list of sections. */
+/** The frame of every admin screen. `body` is a list of sections.
+ * @param {ReturnType<typeof html>|string} [more] */
 export const page = (tab, title, body, mount, more = '') => ({
   title,
   body: html`<div class="wrap">
@@ -39,7 +40,7 @@ export const page = (tab, title, body, mount, more = '') => ({
   },
 });
 /** Runs one change from a button: asks first when there is something to ask, says what happened, shows the result. */
-export async function act(button, { ask, yes, stop = true, work, said, reload }) {
+export async function act(button, { ask = undefined, yes = undefined, stop = true, work, said, reload }) {
   if (ask && !(await confirmBox(ask, yes, { stop }))) return;
   await busy(button, async () => {
     try {

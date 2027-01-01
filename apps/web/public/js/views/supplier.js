@@ -14,7 +14,8 @@ import { deskTabs, deskOrder, doneOrder, alertsBox, phoneForm } from '../supplie
 
 const tidyCode = s => s.trim().slice(0, 60);
 
-/** Shown on a device that belongs to no shop: a used link, a stranger, or an iPhone app with its own storage. */
+/** Shown on a device that belongs to no shop: a used link, a stranger, or an iPhone app with its own storage.
+ * @param {{go: typeof import("../app.js").go}} context @param {ReturnType<typeof html>|string} [note] */
 export function gate({ go }, note = '') {
   return {
     title: t.supplierTitle,
@@ -92,6 +93,7 @@ function mountAlerts(root) {
 
 export async function supplier(ctx) {
   const token = new URLSearchParams(location.hash.slice(1)).get('invite');
+  /** @type {ReturnType<typeof html>|string} */
   let note = '';
   if (token) {
     history.replaceState(history.state, '', location.pathname); // keep the one-time token out of history

@@ -11,10 +11,10 @@ import { fixList } from './components.js';
  */
 export function watchForm(
   form,
-  { labels, check, title, onInput = () => {}, groups = {}, read = f => Object.fromEntries(new FormData(f)) },
+  { labels, check, title = undefined, onInput = _values => {}, groups = {}, read = undefined },
 ) {
   let tried = false; // after the first press, the list of what is left stays on screen
-  const values = () => read(form);
+  const values = () => (read ? read(form) : Object.fromEntries(new FormData(form)));
   // By id: several boxes of one question share their name.
   const at = name => (name ? $('#' + name, form) : null);
   const show = (name, code) => {

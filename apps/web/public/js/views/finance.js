@@ -55,7 +55,9 @@ function overview(r, go, title) {
     mount(root) {
       root.querySelector('[data-filter]').onsubmit = e => {
         e.preventDefault();
-        const filters = new URLSearchParams(new FormData(e.target));
+        const filters = new URLSearchParams();
+        for (const [key, value] of new FormData(e.target))
+          if (typeof value === 'string') filters.append(key, value);
         const diff = Date.parse(filters.get('to')) - Date.parse(filters.get('from'));
         if (
           !(diff >= 0 && diff <= 365 * 86400000) ||

@@ -162,13 +162,13 @@ export async function insurancePage({ query }) {
      ? html`<section class="tariff">
  ${price.amounts.length > 1 ? html`<p class="small">${t.coverChoice.prompt}</p>` : ''}
  <table>
- <caption>${price.rows ? txt('تعرفة منشورة بالدولار', 'Published rates in USD') : txt('مثال من RTF بالدولار', 'RTF example in USD')}</caption>
+ <caption>${'rows' in price ? txt('تعرفة منشورة بالدولار', 'Published rates in USD') : txt('مثال من RTF بالدولار', 'RTF example in USD')}</caption>
  <thead><tr><th scope="col">${txt('القسط السنوي', 'Annual premium')}</th><th scope="col">${kind === 'b' ? txt('سقف الإصابات', 'Injury limit') : kind === 'm' ? txt('سقف الأضرار', 'Property limit') : txt('سقف التغطية', 'Coverage limit')}</th></tr></thead>
  <tbody>${price.amounts.map((amount, index) => html`<tr><th scope="row"><bdi>${dollars(amount)}</bdi></th><td>${price.limits.length === 1 ? html`<bdi>${dollars(price.limits[index])}</bdi>` : html`<button type="button" data-limit="${index}" aria-pressed="${index === 0}"><bdi>${dollars(price.limits[index])}</bdi></button>`}</td></tr>`)}</tbody>
  </table>
  ${price.amounts.length > 1 ? html`<p class="small" data-difference role="status">${t.coverChoice.first}</p>` : ''}
  <p class="small">${txt('لسيارة ركّاب خصوصية. أكّد السعر والتغطية قبل الشراء.', 'Private passenger cars. Confirm price and cover before buying.')}</p>
- ${price.rows ? price.rows.map(row => html`<p class="small">${link(row.source, txt('المصدر', 'Source') + ' · USD ' + dollars(row.ceiling))} · ${txt('لغاية', 'through')} <bdi>${row.until}</bdi></p>`) : html`${link(price.source, txt('تعرفة RTF', 'RTF tariff'))} <time class="small" datetime="${price.checked}">${new Date(price.checked).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}</time>`}</section>`
+ ${'rows' in price ? price.rows.map(row => html`<p class="small">${link(row.source, txt('المصدر', 'Source') + ' · USD ' + dollars(row.ceiling))} · ${txt('لغاية', 'through')} <bdi>${row.until}</bdi></p>`) : html`${link(price.source, txt('تعرفة RTF', 'RTF tariff'))} <time class="small" datetime="${price.checked}">${new Date(price.checked).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}</time>`}</section>`
      : ''
  }
  <div class="policy-actions">
@@ -391,7 +391,15 @@ export async function insurancePage({ query }) {
         };
         q.onsubmit = e => {
           e.preventDefault();
-          const result = quoteFromFields(Object.fromEntries(new FormData(q)));
+          const values = new FormData(q);
+          const field = name => String(values.get(name) ?? '');
+          const result = quoteFromFields({
+            premium: field('premium'),
+            deductible: field('deductible'),
+            limit: field('limit'),
+            validUntil: field('validUntil'),
+            exclusions: field('exclusions'),
+          });
           if ('error' in result) {
             const input = q.elements[result.error];
             return warn(

@@ -19,7 +19,9 @@ const pool = new Pool({
   statement_timeout: 5000,
 });
 // An idle connection dropping must not take the process down.
-pool.on('error', e => console.error({ code: 'DATABASE_IDLE_ERROR', sqlState: e.code }));
+pool.on('error', e =>
+  console.error({ code: 'DATABASE_IDLE_ERROR', sqlState: 'code' in e ? e.code : undefined }),
+);
 const codes = { test: createTestCodes, whatsapp: () => createWhatsAppCodes(config.whatsapp) };
 const site = await loadSite(fileURLToPath(new URL('../../web/public', import.meta.url)));
 const server = createApplication({
@@ -41,7 +43,10 @@ try {
   await pool.query('SELECT 1');
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(config.port, config.host, resolve);
+    server.listen(config.port, config.host, () => {
+      server.off('error', reject);
+      resolve(undefined);
+    });
   });
 } catch (e) {
   await pool.end();

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { ServiceError } from './service-error.mjs';
 
-/** What is left of an error once nothing in it can be about a person: no long numbers, no addresses, no typed text. */
+/** What is left of an error once nothing in it can be about a person: no long numbers, no addresses, no typed text.
+ * @param {unknown} message */
 export const plainError = message =>
   String(message ?? '')
     .replace(/https?:\/\/\S+/g, 'URL')
@@ -12,9 +13,11 @@ export const plainError = message =>
     .trim()
     .slice(0, 300);
 
-/** Errors on people's phones: counted here and shown to the admins, because otherwise nobody hears of them. */
+/** Errors on people's phones: counted here and shown to the admins, because otherwise nobody hears of them.
+ * @param {Pick<import('pg').Pool,'query'>} client @param {{logger?:Pick<Console,'error'>}} [options] */
 export function createPhoneErrors(client, { logger } = {}) {
   return {
+    /** @param {{place?:unknown,release?:unknown,message?:unknown}|null} input */
     async note(input) {
       const { place, release } = input ?? {},
         message = plainError(input?.message);

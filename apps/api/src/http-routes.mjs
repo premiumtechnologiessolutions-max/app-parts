@@ -18,7 +18,7 @@ export const asFile = (type, text) => ({ [Symbol.for('file')]: { type, text } })
 const flood = { name: 'flood', perMinute: 1200 };
 const extra = { 413: { Connection: 'close' }, 429: { 'Retry-After': '60' } };
 
-export function createRoutes({ authenticate, limit = () => true, routes }) {
+export function createRoutes({ authenticate, limit = (_req, _rule, _who) => true, routes }) {
   const table = routes.map(r => ({
     ...r,
     pattern: new RegExp('^' + r.path.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'),

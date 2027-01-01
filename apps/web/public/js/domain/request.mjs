@@ -1,6 +1,7 @@
 import { normalizeLebanesePhone } from './phone.mjs';
 // Only catalogue-like references belong in the supplier queue. Empty means
 // the driver accepts replies for the category. Null means invalid or private.
+/** @param {unknown} value */
 export function requestReference(value) {
   if (typeof value !== 'string' || value.length > 48 || !/^[A-Za-z0-9 .\-/]*$/.test(value)) return null;
   if (!value.trim()) return '';

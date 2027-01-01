@@ -9,7 +9,7 @@ import { partNo, reach, notice } from './components.js';
 import { groupCars } from './supplier-components.js';
 import { staffSections } from './staff.js';
 
-const minutesSince = at => Math.max(0, Math.round((Date.now() - new Date(at)) / 60000));
+const minutesSince = at => Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000));
 const names = groups => groups.map(g => html`<strong>${g.name}</strong> <span class="ltr">${g.years}</span>`);
 const joined = list => list.map((x, i) => html`${i ? t.comma : ''}${x}`);
 /** Cars as one line of plain words, for a question. */

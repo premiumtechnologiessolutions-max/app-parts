@@ -472,6 +472,7 @@ export const symptoms = Object.freeze([
   { id: 'loud', zone: 'exhaust', ar: 'صوتها صار عالي', en: 'It got loud' },
   { id: 'service', zone: 'service', ar: 'صار وقت تغيير الزيت', en: 'It’s due an oil change' },
 ]);
+/** @param {string} text */
 export function normalizeTerm(text) {
   return text
     .toLowerCase()
@@ -487,6 +488,7 @@ export function normalizeTerm(text) {
 }
 // Recognise reported problems before fuzzy matching. These are routing rules only.
 // No observed symptom establishes which component (if any) a driver should buy.
+/** @type {Record<string,string>} */
 const shortcutRoutes = {
   squeal: 'critical',
   no_start: 'no-start',
@@ -498,11 +500,13 @@ const shortcutRoutes = {
   loud: 'inspection',
   service: 'oil-change',
 };
+/** @param {string} text */
 const phrases = text =>
   normalizeTerm(text)
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 const shortcuts = new Map(symptoms.flatMap(s => [s.ar, s.en].map(x => [phrases(x), shortcutRoutes[s.id]])));
+/** @param {string} input */
 export function searchIntent(input) {
   const q = phrases(input);
   if (shortcuts.has(q)) return shortcuts.get(q);
@@ -561,7 +565,8 @@ export function searchIntent(input) {
   return null;
 }
 
-/** Search hints for descriptions only. Both sides mentioned means no unilateral filter. */
+/** Search hints for descriptions only. Both sides mentioned means no unilateral filter.
+ * @param {string} input */
 export function searchSide(input) {
   const words = phrases(input).split(' ');
   const left = words.some(w =>
@@ -571,12 +576,20 @@ export function searchSide(input) {
   return left === right ? '' : left ? 'left' : 'right';
 }
 // The first two words of each row are the kind's own names.
-const index = Object.entries(kinds).map(([kind, k]) => [kind, [k.ar, k.en, ...k.aliases].map(normalizeTerm)]);
+/** @type {[keyof typeof kinds,string[]][]} */
+const index = Object.entries(kinds).map(([kind, k]) => [
+  /** @type {keyof typeof kinds} */ (kind),
+  [k.ar, k.en, ...k.aliases].map(normalizeTerm),
+]);
+/** @type {[string,string[]][]} */
 const sections = Object.entries(sectionWords).map(([zone, words]) => [zone, words.map(normalizeTerm)]);
+/** @param {string} zone */
 export function kindsInZone(zone) {
-  return Object.keys(kinds).filter(k => kinds[k].zone === zone);
+  return index.filter(([k]) => kinds[k].zone === zone).map(([k]) => k);
 }
+/** @param {string} word @param {string} name */
 const typed = (word, name) => name === word || (word.length >= 3 && name.startsWith(word));
+/** @param {string[]} words @param {string} term */
 const says = (words, term) => words.some(w => w.split(' ').some(x => typed(term, x)));
 
 // Cars, makers and small talk that sound like a part. A test reads every name in the car list.
@@ -621,6 +634,7 @@ const letters = Object.fromEntries(
     W: 'W',
   }).flatMap(([sound, written]) => [...written].map(c => [c, sound])),
 );
+/** @param {string} word */
 const sound = word =>
   word
     .replace(/^[wو](?=.)/, 'W') // wheel is not hello
@@ -640,15 +654,18 @@ const vowels = 'aiueo';
 const near = new Set(['kq', 'gj', 'gk', 'gq', 'gx', 'sS', 'Sj', 'hx', 'mn', 'dt', 'bf', 'sz', 'dz']);
 for (const pair of [...near]) near.add(pair[1] + pair[0]);
 // ق is a catch in the throat in Lebanon, so people leave it out or write a vowel: 2shat, eshat, قشاط.
+/** @param {string} c */
 const drop = c => (vowels.includes(c) ? 0.25 : c === 'q' ? 0.3 : '3h'.includes(c) ? 0.5 : 1);
+/** @param {string} a @param {string} b */
 const swap = (a, b) => {
   if (a === b) return 0;
-  const vowel = vowels.includes(a) + vowels.includes(b);
+  const vowel = Number(vowels.includes(a)) + Number(vowels.includes(b));
   if (vowel === 2) return 0.2;
   if (vowel === 1 && (a === 'q' || b === 'q')) return 0.3;
   return near.has(a + b) ? 0.5 : 1;
 };
-/** Edit distance over sounds. A vowel costs little: Arabic leaves most of them out and everyone spells them apart. */
+/** Edit distance over sounds. A vowel costs little: Arabic leaves most of them out and everyone spells them apart.
+ * @param {string} a @param {string} b */
 function distance(a, b) {
   const rows = [[0]];
   for (let j = 1; j <= b.length; j++) rows[0][j] = rows[0][j - 1] + drop(b[j - 1]);
@@ -667,8 +684,10 @@ function distance(a, b) {
   }
   return rows[a.length][b.length];
 }
+/** @param {string} s */
 const consonants = s => s.replace(/[aiueo]/g, '');
-/** Words with how they sound, for `heard` to look through. */
+/** Words with how they sound, for `heard` to look through.
+ * @param {string[]} words */
 export function vocabulary(words) {
   return [...new Set(words)]
     .map(word => ({ word, sound: sound(word.replaceAll(' ', '')) }))
@@ -680,7 +699,8 @@ const spoken = vocabulary([
   ...sections.flatMap(([, words]) => words),
   ...index.flatMap(([, [ar, en, ...aliases]]) => [...ar.split(' '), ...en.split(' '), ar, en, ...aliases]),
 ]);
-/** The word we know that sounds most like this one, or null. The shorter a word, the closer it must be. */
+/** The word we know that sounds most like this one, or null. The shorter a word, the closer it must be.
+ * @param {string} term */
 export function heard(term, among = spoken) {
   // Different digits side by side are a part number. In chat a digit is a letter, alone or doubled: ba55a5.
   if (term.length < 3 || term.length > 24 || /[^\p{L}\d]|(\d)(?!\1)\d/u.test(term)) return null;
@@ -705,7 +725,8 @@ export function heard(term, among = spoken) {
  * The kinds a search means. A full name wins ("ردياتير" is the radiator, not its fan), then a word for a
  * whole section ("بريك"), then whichever kinds share the most words with what was typed. A word nobody listed is
  * read as the one it sounds like, and counts for less than a word that was typed as we know it.
- */
+
+ * @param {string} query */
 export function matchKinds(query) {
   if (searchIntent(query)) return [];
   // The generic French suffix otherwise outscores the actual part noun.
@@ -727,6 +748,7 @@ export function matchKinds(query) {
   const named = index.filter(([, words]) => words.slice(0, 2).includes(whole)).map(([kind]) => kind);
   if (named.length) return named;
   const ofSection = Object.fromEntries(sections);
+  /** @type {[keyof typeof kinds,number][]} */
   const scored = index.map(([kind, words]) => [
     kind,
     terms.reduce(
@@ -744,12 +766,14 @@ const written = [
 /**
  * Words we know that the letters so far could become. Those that are written the same come first, and then only a
  * word that sounds exactly the same may join them: "bat" is battery and بطارية, and not boot.
- */
+
+ * @param {string} start */
 function finish(start) {
   if (start.length < 2 || notParts.has(start) || /(\d)(?!\1)\d|[^\p{L}\d]/u.test(start)) return [];
   const same = written.filter(w => w.startsWith(start)).sort((a, b) => a.length - b.length),
     said = sound(start),
     bones = consonants(said);
+  /** @param {{sound:string}} w */
   const far = w => Math.min(...[-1, 0, 1].map(n => distance(said, w.sound.slice(0, said.length + n))));
   const alike =
     start.length > 2 && said.length > 1 && bones
@@ -764,7 +788,8 @@ function finish(start) {
 /**
  * What to offer while someone is still typing: {zone} for a word that means a whole section, or a {kind} of part.
  * A word that has only begun is finished first, "batar" as بطارية, and read as a misspelling only if none fits.
- */
+
+ * @param {string} query */
 export function suggest(query, most = 6) {
   if (searchIntent(query)) return [];
   // A completed position is a filter, not the beginning of another part name.
@@ -773,11 +798,13 @@ export function suggest(query, most = 6) {
     if (matches.length === 1) return [{ kind: matches[0] }].slice(0, most);
   }
   const words = normalizeTerm(query).slice(0, 80).split(/\s+/),
-    last = words.pop(),
+    last = words.pop() ?? '',
     start = last.length > 4 ? last.replace(/^ال/, '') : last,
     found = finish(start).map(w => matchKinds([...words, w].join(' ')));
-  const out = new Map(),
-    later = [];
+  /** @type {Map<string,{zone:string}|{kind:keyof typeof kinds}>} */
+  const out = new Map();
+  /** @type {(keyof typeof kinds)[]} */
+  const later = [];
   for (const list of found.length ? found : [matchKinds(query)]) {
     const zone = list.length > 1 && zones.find(z => list.join() === kindsInZone(z).join());
     if (zone) {
@@ -788,6 +815,6 @@ export function suggest(query, most = 6) {
   for (const kind of later) if (!out.has('kind:' + kind)) out.set('kind:' + kind, { kind });
   // Words already finished decide what the last one may mean: "disk br" is a brake disc.
   const before = words.length ? matchKinds(words.join(' ')) : [],
-    both = [...out.values()].filter(x => before.includes(x.kind));
+    both = [...out.values()].filter(x => 'kind' in x && before.includes(x.kind));
   return (both.length ? both : [...out.values()]).slice(0, most);
 }

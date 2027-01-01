@@ -48,7 +48,7 @@ export function mountBookCard(root, car, go) {
 }
 export function spendLink(car) {
   const data = car.spending?.month === today().slice(0, 7) ? car.spending : null;
-  const currencies = ['USD', 'LBP'].filter(k => data && BigInt(data[k]) > 0n);
+  const currencies = /** @type {const} */ (['USD', 'LBP']).filter(k => data && BigInt(data[k]) > 0n);
   return html`<a class="spend-link" href="/garage/${car.id}/expenses"><span>${w.current}
  <b>${currencies.length ? currencies.map(k => html`<bdi dir="ltr">${expenseValue(data[k], k)} ${k}</bdi>`) : w.add}</b></span>${icon('next')}</a>`;
 }

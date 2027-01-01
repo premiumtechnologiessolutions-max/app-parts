@@ -10,7 +10,7 @@ import { createPageHeads } from './page-heads.mjs';
 /** The site and its API as one server. Whoever calls is a device with a session cookie, or nobody. */
 export function createApplication({
   client,
-  logger,
+  logger = console,
   site = null,
   limit,
   secureCookies = false,

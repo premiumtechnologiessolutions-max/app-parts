@@ -111,6 +111,7 @@ export async function library() {
   // The samples would mislead a customer, so the page exists only beside the demo banner.
   if (!store.demo) throw Object.assign(new Error('missing'), { code: 'NOT_FOUND', status: 404 });
   const l = t.lib;
+  /** @param {ReturnType<typeof html>|string} [state] */
   const input = (id, state = '') => html`<input class="input" id="${id}" ${state} />`;
   return {
     title: l.title,

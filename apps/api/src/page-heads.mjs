@@ -36,7 +36,7 @@ const escape = s =>
 const share = name => `/img/share/${name}.jpg`;
 
 /** The lines of a page's head. `origin` makes its addresses whole, which chats and search engines insist on. */
-export function renderHead({ title, says, image, path, product, hidden }, origin) {
+export function renderHead({ title, says, image, path = null, product = null, hidden }, origin) {
   const name = title.includes('961 Auto Parts') ? title : `${title} | ${BRAND}`,
     meta = (key, value, kind = 'property') => `<meta ${kind}="${key}" content="${escape(value)}" />`;
   return [

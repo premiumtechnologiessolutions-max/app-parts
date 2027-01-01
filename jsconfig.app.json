@@ -1,0 +1,15 @@
+{
+  "extends": "./jsconfig.json",
+  "compilerOptions": {
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "useUnknownInCatchVariables": false
+  },
+  "include": [
+    "packages/domain/src/**/*.mjs",
+    "apps/api/src/**/*.mjs",
+    "apps/web/public/js/**/*.js",
+    "apps/web/public/js/**/*.mjs",
+    "packages/catalog/*.mjs"
+  ]
+}

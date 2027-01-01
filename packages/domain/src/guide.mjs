@@ -8,6 +8,7 @@ export const guideSource = Object.freeze({
   writtenOn: '2026-12-21',
   reviewedBy: null,
 });
+/** @type {Record<keyof typeof kinds, [[string,string],[string,string],[string,string]]>} */
 const entries = {
   brake_pads: [
     ['بتكبس عالديسك لتوقّف السيارة', 'Press on the disc to stop the car'],
@@ -353,11 +354,12 @@ const entries = {
     ['الطول ونوع التعليقة', 'Length and type of hook'],
   ],
 };
+/** @param {[string,string]} pair */
 const say = ([ar, en]) => ({ ar, en });
 export const guide = Object.freeze(
   Object.fromEntries(
     Object.keys(kinds).map(kind => {
-      const [does, check, match] = entries[kind].map(say);
+      const [does, check, match] = entries[/** @type {keyof typeof kinds} */ (kind)].map(say);
       return [kind, { does, check, match }];
     }),
   ),

@@ -17,7 +17,9 @@ import { countLate } from './install.js';
 // `alone`, marks a screen that opens without the server: it is needed most where there is no signal.
 const catalogueShape = q => (q.has('kind') || q.has('q') ? 'cards' : q.has('zone') ? 'finds' : 'tiles');
 const wizardShape = q => (q.has('year') ? 'form' : 'wizard');
-const routes = [
+/** @typedef {{params:Record<string,string>,query:URLSearchParams,go:typeof go,refresh:typeof refresh,reload:()=>Promise<void>,staffNote?:string,initialized:typeof booted}} ScreenContext
+ * @type {Array<[string, (context:ScreenContext)=>Promise<{title:string,body:ReturnType<typeof html>,failed?:boolean,offline?:boolean}|void>,string,string|((params:URLSearchParams)=>string),string?]>} */
+const screens = [
   ['/', home, 'home', 'home'],
   ['/parts', async ctx => (await import('./views/catalogue.js')).catalogue(ctx), 'parts', catalogueShape],
   ['/requests', async ctx => (await import('./views/requests.js')).requests(ctx, false), 'parts', 'form'],
@@ -29,7 +31,7 @@ const routes = [
   ],
   ['/parts/:id', async ctx => (await import('./views/shop.js')).partPage(ctx), 'parts', 'part'],
   ['/order/:offer', async ctx => (await import('./views/checkout.js')).checkout(ctx), 'parts', 'form'],
-  ['/orders', async ctx => (await import('./views/orders.js')).orders(ctx), 'orders', 'rows'],
+  ['/orders', async () => (await import('./views/orders.js')).orders(), 'orders', 'rows'],
   ['/orders/:id', async ctx => (await import('./views/orders.js')).orderPage(ctx), 'orders', 'order'],
   ['/garage', async ctx => (await import('./views/garage.js')).garage(ctx), 'garage', 'cars'],
   [
@@ -60,7 +62,7 @@ const routes = [
     'services',
     'form',
   ],
-  ['/lights', async ctx => (await import('./views/lights.js')).lightsPage(ctx), 'services', 'rows', 'alone'],
+  ['/lights', async () => (await import('./views/lights.js')).lightsPage(), 'services', 'rows', 'alone'],
   ['/roadside', roadside, '', 'form', 'alone'],
   // Loaded only when asked for: customers never download these.
   ['/supplier', async ctx => (await import('./views/supplier.js')).supplier(ctx), 'shop', 'order'],
@@ -104,7 +106,7 @@ const routes = [
   ],
   [
     '/admin/suppliers',
-    async ctx => (await import('./views/admin-suppliers.js')).adminSuppliers(ctx),
+    async () => (await import('./views/admin-suppliers.js')).adminSuppliers(),
     'admin',
     'rows',
   ],
@@ -120,7 +122,7 @@ const routes = [
     'admin',
     'form',
   ],
-  ['/admin/places', async ctx => (await import('./views/admin-places.js')).adminPlaces(ctx), 'admin', 'rows'],
+  ['/admin/places', async () => (await import('./views/admin-places.js')).adminPlaces(), 'admin', 'rows'],
   [
     '/admin/places/add',
     async ctx => (await import('./views/admin-places.js')).adminPlace({ ...ctx, params: {} }),
@@ -133,8 +135,9 @@ const routes = [
     'admin',
     'form',
   ],
-  ['/library', async ctx => (await import('./views/library.js')).library(ctx), '', 'tiles'],
-].map(([p, view, tab, shape, alone]) => ({
+  ['/library', async () => (await import('./views/library.js')).library(), '', 'tiles'],
+];
+const routes = screens.map(([p, view, tab, shape, alone]) => ({
   name: p.replace(/{?:\w+/g, ':id'),
   view,
   alone: !!alone,
@@ -187,7 +190,7 @@ function chrome(tab) {
     const same = [...previous.querySelectorAll('a,button')].find(
       el => el.tagName === active.tagName && el.getAttribute('href') === active.getAttribute('href'),
     );
-    same?.focus({ preventScroll: true });
+    if (same instanceof HTMLElement) same.focus({ preventScroll: true });
   }
   // Added to a home screen from here, the app opens on the shop instead of the garage.
   $('link[rel=manifest]').href = tab === 'shop' ? '/shop.webmanifest' : '/app.webmanifest';
@@ -249,7 +252,7 @@ async function render({ keepScroll = false, restore = false, recheckStaff = true
   };
   if (!keepScroll) depart(); // a page that is only being refreshed goes on working until its new self arrives
   const path = location.pathname,
-    hit = routes.map(r => [r, r.re.exec(path)]).find(r => r[1]);
+    hit = routes.map(r => /** @type {const} */ ([r, r.re.exec(path)])).find(r => r[1]);
   chrome(hit?.[0].tab);
   const main = $('#main');
   let page,
@@ -346,6 +349,7 @@ async function render({ keepScroll = false, restore = false, recheckStaff = true
   }
   if (mine !== turn) return; // a newer navigation won
   depart();
+  if (!page) return;
   shown = !page.failed;
   if (shown && history.state?.moduleRetry) {
     const state = { ...history.state };
@@ -442,7 +446,13 @@ export function go(to, { replace = false } = {}) {
 // Browsers sometimes stop scrolling as soon as a control is partly in view.
 // Allow room for sticky actions, including when the keyboard follows an error link.
 document.addEventListener('focusin', ({ target }) => {
-  if (!target.closest('main') || target.matches('main') || target.closest('.buybar')) return;
+  if (
+    !(target instanceof Element) ||
+    !target.closest('main') ||
+    target.matches('main') ||
+    target.closest('.buybar')
+  )
+    return;
   requestAnimationFrame(() => {
     if (document.activeElement !== target || !target.matches(':focus-visible')) return;
     const box = target.closest('.segment,.offer') ?? target;
@@ -459,6 +469,7 @@ document.addEventListener('focusin', ({ target }) => {
 });
 
 document.addEventListener('click', e => {
+  if (!(e.target instanceof Element)) return;
   if (e.target.closest('[data-type]')) {
     store.large = !store.large;
     document.documentElement.classList.toggle('large-type', store.large);
@@ -479,7 +490,7 @@ document.addEventListener('click', e => {
     return;
   }
   const jump = e.target.closest('[data-focus]');
-  if (jump) {
+  if (jump instanceof HTMLElement) {
     document.getElementById(jump.dataset.focus)?.focus();
     return;
   }
@@ -487,7 +498,7 @@ document.addEventListener('click', e => {
     retryScreen();
     return;
   }
-  const a = e.target.closest('a[href]');
+  const a = e.target.closest('a');
   const href = a?.getAttribute('href');
   if (
     !href?.startsWith('/') ||

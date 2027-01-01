@@ -26,6 +26,7 @@ const sources = {
     'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml',
   zone: 'https://data.iana.org/time-zones/tzdb/zone.tab',
 };
+/** @param {string} url @param {string} [owner] */
 const review = (url, owner = 'market operations') => ({
   url,
   owner,
@@ -60,6 +61,9 @@ const lb = {
   terminology: 'ar-LB',
   settlement: { code: 'USD', digits: 2 },
 };
+/** @param {string} code @param {string} prefix @param {string} ar @param {string} en
+ * @param {string} zone @param {string} currency @param {number} digits
+ * @param {Partial<typeof lb>} [local] */
 function pack(code, prefix, ar, en, zone, currency, digits, local = {}) {
   return {
     code,
@@ -89,7 +93,7 @@ function pack(code, prefix, ar, en, zone, currency, digits, local = {}) {
     covers: [],
     roadside: [],
     emergency: {},
-    emergencySources: {},
+    emergencySources: /** @type {Record<string,Source>} */ ({}),
     support: null,
     privacy: null,
     retention: null,
@@ -99,6 +103,7 @@ function pack(code, prefix, ar, en, zone, currency, digits, local = {}) {
     ...local,
   };
 }
+/** @template T @param {T} obj @returns {T} */
 const freeze = obj => {
   if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
     Object.values(obj).forEach(freeze);
@@ -106,7 +111,11 @@ const freeze = obj => {
   }
   return obj;
 };
+/** @typedef {ReturnType<typeof review>} Source
+ * @typedef {ReturnType<typeof pack>} Country
+ * @param {Source|undefined} r */
 function validSource(r) {
+  /** @param {unknown} x */
   const date = x =>
     typeof x === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(x) &&
@@ -124,12 +133,16 @@ function validSource(r) {
     r.checked < r.reviewBy
   );
 }
+/** @param {Country[]} packs */
 export function validatePacks(packs) {
   const codes = new Set(),
     brands = new Set();
   for (const p of packs) {
+    /** @param {{code:string,digits:number}} x */
     const validMoney = x =>
       /^[A-Z]{3}$/.test(x?.code) && Number.isInteger(x.digits) && x.digits >= 0 && x.digits <= 4;
+    /** @type {Record<string,Source>} */
+    const emergencySources = p.emergencySources;
     if (
       !/^[A-Z]{2}$/.test(p.code) ||
       codes.has(p.code) ||
@@ -141,7 +154,7 @@ export function validatePacks(packs) {
       !validMoney(p.localCurrency) ||
       (p.settlement !== null && !validMoney(p.settlement)) ||
       !p.languages.length ||
-      p.languages.some(l => !p.directions[l.split('-')[0]]) ||
+      p.languages.some(l => !Object.hasOwn(p.directions, l.split('-')[0])) ||
       !p.zone ||
       !Array.isArray(p.fulfilment.methods) ||
       !Array.isArray(p.address.divisions) ||
@@ -151,7 +164,7 @@ export function validatePacks(packs) {
       ) ||
       Object.values(p.reference).some(r => !validSource(r)) ||
       Object.entries(p.emergency).some(
-        ([key, n]) => !/^\d{2,6}$/.test(String(n)) || !validSource(p.emergencySources[key]),
+        ([key, n]) => !/^\d{2,6}$/.test(String(n)) || !validSource(emergencySources[key]),
       )
     )
       throw new TypeError('Invalid country pack');
@@ -171,6 +184,7 @@ export const packs = freeze(
     pack('SA', '966', 'السعودية', 'Saudi Arabia', 'Asia/Riyadh', 'SAR', 2),
   ]),
 );
+/** @param {string} code */
 export function country(code) {
   const p = packs.find(p => p.code === code);
   if (!p) throw new RangeError('Unsupported MARKET_CODE');
@@ -178,7 +192,10 @@ export function country(code) {
 }
 // A release is separate from a pack. LB is the grandfathered engineering deployment.
 export const markets = freeze(packs.map(p => ({ ...p, active: p.code === 'LB' })));
-export const market = freeze({ ...markets.find(p => p.active), currency: country('LB').settlement.code });
+const live = markets.find(p => p.active);
+if (!live?.settlement) throw new Error('Missing active market settlement currency');
+export const market = freeze({ ...live, currency: live.settlement.code });
+/** @param {{evidence:Record<string,Source & {status:string}>}} p @param {number} asOf */
 export function blockers(p, asOf) {
   if (!Number.isFinite(asOf)) throw new RangeError('Expected timestamp');
   return requirements.filter(key => {
@@ -200,10 +217,11 @@ export function deployment(code = 'LB', mode = 'active') {
 }
 
 // Plain decimal string to exact integer minor units. Currency is never inferred from the brand.
+/** @param {string} iso @param {unknown} text @param {string} [denomination] */
 export function marketAmount(iso, text, denomination = 'localCurrency') {
   const pack = country(iso);
   if (
-    !['localCurrency', 'settlement'].includes(denomination) ||
+    (denomination !== 'localCurrency' && denomination !== 'settlement') ||
     !pack[denomination] ||
     typeof text !== 'string' ||
     text.length > 24

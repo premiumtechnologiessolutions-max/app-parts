@@ -4,14 +4,24 @@
     "checkJs": true,
     "noEmit": true,
     "strict": true,
+    "maxNodeModuleJsDepth": 0,
     "target": "ES2023",
     "module": "NodeNext",
-    "types": []
+    "types": ["node"]
   },
   "include": [
     "apps/web/public/js/quote-storage.js",
     "apps/web/public/js/insurance-data.js",
-    "packages/domain/src/money.mjs",
-    "packages/domain/src/fitment.mjs"
+    "apps/web/public/js/owner-photo.js",
+    "apps/web/public/js/html.js",
+    "packages/domain/src/**/*.mjs",
+    "apps/api/src/service-error.mjs",
+    "apps/api/src/installation.mjs",
+    "apps/api/src/config.mjs",
+    "apps/api/src/insurance.mjs",
+    "apps/api/src/rate-limit.mjs",
+    "apps/api/src/memo.mjs",
+    "apps/api/src/json-body.mjs",
+    "apps/api/src/phone-errors.mjs"
   ]
 }

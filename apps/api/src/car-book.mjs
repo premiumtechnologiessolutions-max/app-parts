@@ -24,7 +24,7 @@ const refuse = e => {
     22008: ['INVALID_DAY', 422],
     54000: ['BOOK_FULL', 409],
   }[e.code];
-  if (known) throw new ServiceError(...known);
+  if (known) throw ServiceError.fromTuple(known);
   throw e;
 };
 const near = detail => {

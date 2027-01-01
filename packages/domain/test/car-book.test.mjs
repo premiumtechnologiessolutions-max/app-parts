@@ -9,6 +9,7 @@ import {
   estimateKm,
   isDay,
   papers,
+  planFor,
   readLine,
   rounds,
   season,
@@ -160,6 +161,18 @@ test('an entry says everything that is wrong at once', () => {
   assert.deepEqual(checkEntry({ topic: 'other', on: day }, day).errors, { label: 'INVALID_WHAT' });
   assert.equal(checkEntry({ ...good, km: '٨٤٠٠٠' }, day).value.km, 84000);
 });
+test('paper renewals offer dates without mileage suggestions or replacement parts', () => {
+  for (const topic of Object.keys(papers)) {
+    const plan = planFor(topic);
+    assert.deepEqual(plan.km, []);
+    assert.deepEqual(plan.kinds, []);
+    assert.deepEqual(plan.months, topic === 'insurance' ? [6, 12] : [12]);
+    assert.ok(plan.ar && plan.en);
+  }
+  assert.ok(planFor('oil').km.length);
+  assert.equal(planFor('constructor'), topics.other);
+});
+
 test('a reminder needs something to wait for, and it lies ahead', () => {
   const check = o => checkReminder({ topic: 'insurance', ...o }, day).errors;
   assert.deepEqual(check({ dueOn: '2027-01-01', cost: '300' }), {});

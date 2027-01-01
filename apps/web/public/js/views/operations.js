@@ -10,6 +10,7 @@ import { carPhoto } from '../visuals.js';
 import { gate } from './admin.js';
 
 const tr = (ar, en) => (store.lang === 'ar' ? ar : en);
+/** @param {ReturnType<typeof html>|string} [attrs] */
 const field = (name, label, value = '', type = 'text', attrs = '', required = true) => html`<label>${label}
 <input class="input" name="${name}" type="${type}" value="${value}" dir="auto" ${attrs} ${required ? html`required` : ''}></label>`;
 const list = (key, label, chosen, options, locked = false) =>
@@ -217,7 +218,7 @@ export async function operations({ query, go, reload }) {
       : {};
   const demand = section === 'stock' ? await api.operations('demand') : [];
   const link = (n = 1, search = q, tab = section) =>
-    '/admin/operations?' + new URLSearchParams({ section: tab, q: search, page: n });
+    '/admin/operations?' + new URLSearchParams({ section: tab, q: search, page: String(n) });
   const add = tr('أضف سجلّ', 'Add record');
   return {
     title,

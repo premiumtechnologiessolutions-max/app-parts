@@ -104,7 +104,8 @@ try {
   assert.ok(driver.url().endsWith('/garage/' + car.id));
   assert.equal(await driver.locator('#km').inputValue(), '84000');
   assert.equal(await driver.locator('#cost').inputValue(), '45');
-  assert.equal(await driver.locator('#on').inputValue(), addDays(today(), -1));
+  const oilDay = await driver.locator('#on').inputValue();
+  assert.equal(oilDay, addDays(today(), -1));
 
   // The reminder is the driver's choice, so it is asked for and never assumed.
   await driver.locator('[data-entry] .btn.wide').click();
@@ -148,7 +149,17 @@ try {
   await driver.locator('#cost').fill('220');
   await driver.locator('[data-entry] .btn.wide').click();
   await driver.locator('.due.soon', { hasText: 'تأمين' }).waitFor();
-  assert.match(await driver.locator('.sumline').textContent(), /335/);
+  // The oil change was yesterday in Beirut. On January 1 it belongs to the previous year.
+  const year = Number(today().slice(0, 4));
+  const oilYear = Number(oilDay.slice(0, 4));
+  const { spent } = await call(driver, 'GET', '/v1/me/cars/' + car.id);
+  assert.equal(
+    spent.reduce((total, row) => total + Number(row.cost), 0),
+    33500,
+  );
+  assert.ok(spent.some(row => row.topic === 'oil' && row.year === oilYear && Number(row.cost) === 4500));
+  assert.ok((await driver.locator('.sumline .label').textContent()).includes(String(year)));
+  assert.equal(await driver.locator('.sumline .price').textContent(), oilYear === year ? '$335' : '$290');
 
   // The odometer moves on: the oil is near now, and the car on its road with it.
   await driver.locator('[data-odo]').click();

@@ -52,7 +52,12 @@ test('one name everywhere, and it never reads backwards in Arabic', () => {
 test('punctuation belongs to the language: no Arabic comma is written into markup', () => {
   const js = new URL('../public/js/', import.meta.url);
   for (const f of readdirSync(js, { recursive: true }))
-    if (/\.js$/.test(f) && !/^locales|-words\.js$/.test(f))
+    if (
+      f.endsWith('.js') &&
+      !f.startsWith('locales/') &&
+      !f.startsWith('locales\\') &&
+      !f.endsWith('-words.js')
+    )
       for (const line of readFileSync(new URL(f, js), 'utf8').split('\n'))
         assert.ok(
           !line.replace(/\/[/*].*|^\s*\*.*/, '').includes('،') || /replace\(/.test(line),

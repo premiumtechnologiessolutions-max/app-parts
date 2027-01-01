@@ -16,6 +16,7 @@ import { createSessions } from '../../api/src/session.mjs';
 import { loadSite } from '../../api/src/static-site.mjs';
 import { grantTables } from '../../../scripts/table-rights.mjs';
 import { importCars } from '../../../scripts/import-cars.mjs';
+import { routePatterns } from './route-patterns.mjs';
 
 const url = new URL(process.env.DATABASE_URL);
 assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
@@ -846,11 +847,7 @@ try {
       '/admin/suppliers/:id': sample.org,
       '/car/:token': shared.token,
     };
-    const router = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8')
-      .split('const routes = [')[1]
-      .split('].map(')[0];
-    const paths = Array.from(router.matchAll(/\[\s*'(\/[^']*)'/g), x => x[1]);
-    assert.ok(paths.length >= 40);
+    const paths = routePatterns();
     const tablet = await screen(driver, 768, 'ar');
     let buttons = 0,
       forms = 0,
